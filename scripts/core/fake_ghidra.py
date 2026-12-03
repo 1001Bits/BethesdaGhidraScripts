@@ -202,6 +202,7 @@ class FunctionDefinitionDataType(DataType):
         self.return_type = DefaultDataType()
         self.arguments = []
         self.calling_convention = None
+        self.varargs = False
 
     def setReturnType(self, datatype):
         self.return_type = datatype
@@ -217,6 +218,9 @@ class FunctionDefinitionDataType(DataType):
 
     def setCallingConvention(self, name):
         self.calling_convention = name
+
+    def setVarArgs(self, enabled):
+        self.varargs = bool(enabled)
 
     def param_names(self):
         return [a.getName() for a in self.arguments]

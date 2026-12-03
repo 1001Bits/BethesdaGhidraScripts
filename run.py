@@ -12,11 +12,13 @@ Usage:
   python run.py all        Full pipeline: setup + build + open Ghidra
   python run.py clean      Remove only the generated pipeline project/state
 """
+import contextlib
 import json
 import importlib.metadata
 import hashlib
 import os
 import platform
+import re
 import shutil
 import stat
 import subprocess
@@ -174,11 +176,17 @@ from ghidra_project import (  # noqa: E402
 
 # Supported runtime versions -- defined in scripts/core/version_catalog.py so the
 # importer-identity check can name the exact staging directory in its errors.
-# Each tuple: (key, game, version_label, exe_subdir, script_name, source)
+# Each tuple: (key, game, version_label, exe_subdir, script_name, source); a
+# runtime without CommonLib headers has script_name None and is improved by
+# scripts/generic_pipeline.py instead of a generated importer.
 from version_catalog import (  # noqa: E402
     VERSION_CATALOG,
+    entry_for_exe_dir,
     entry_for_importer,
     generation_target,
+    generic_entry_for_program,
+    has_importer,
+    pipeline_program_path,
 )
 
 API_HEADERS = {
@@ -391,6 +399,12 @@ def _discover_games():
     return {g for g, _, _ in _discover_exes()}
 
 
+def _generic_games():
+    """Games whose every catalogued runtime is header-less (no importer)."""
+    with_importer = {entry[1] for entry in VERSION_CATALOG if has_importer(entry)}
+    return {entry[1] for entry in VERSION_CATALOG} - with_importer
+
+
 def _project_exists():
     gpr = PROJECTS_DIR / GHIDRA_PROJECT_NAME / f"{GHIDRA_PROJECT_NAME}.gpr"
     return gpr.is_file()
@@ -403,7 +417,7 @@ def _scripts_exist(games):
     # permanently incomplete and immediately goes stale when a version is
     # added to VERSION_CATALOG.
     for entry in VERSION_CATALOG:
-        if entry[1] not in games:
+        if entry[1] not in games or not has_importer(entry):
             continue
         exe_present, script_present, _ = _version_status(entry)
         if exe_present and not script_present:
@@ -928,6 +942,44 @@ def _generate_true_f4vr_scripts(only_version):
         cwd=str(REPO_DIR), check=True)
 
 
+def _finish_layout_check(check):
+    if check is None:
+        return
+    try:
+        import layout_baseline
+        layout_baseline.finish(
+            check, REPO_DIR / "build" / "evidence" / "layout_diff", top=3)
+    except Exception as exc:
+        print(f"  WARNING: layout check skipped: {type(exc).__name__}: {exc}")
+
+
+@contextlib.contextmanager
+def _layout_check(game, only_version=None):
+    """Report what one generation step changed in its importers' layouts.
+
+    Each importer the step may rewrite is baselined first (a JSON snapshot in
+    build/layout_baselines/); afterwards every rewritten importer is diffed
+    against it, a summary is printed and the full list goes to
+    build/evidence/layout_diff/.  Advisory only: a failing check is a warning
+    and never blocks or fails generation.
+    """
+    check = None
+    try:
+        import layout_baseline
+        check = layout_baseline.begin(
+            layout_baseline.importers_for(game, only_version, GHIDRA_SCRIPTS_DIR),
+            REPO_DIR / "build" / "layout_baselines")
+    except Exception as exc:
+        print(f"  WARNING: layout check skipped: {type(exc).__name__}: {exc}")
+    try:
+        yield
+    except Exception:
+        # A step that failed part-way may still have rewritten some importers.
+        _finish_layout_check(check)
+        raise
+    _finish_layout_check(check)
+
+
 def generate_scripts(games=None, only_version=None):
     """Generate import scripts.
 
@@ -941,11 +993,20 @@ def generate_scripts(games=None, only_version=None):
     if not games:
         print("  No executables found -- nothing to generate.")
         return
+    # A header-less runtime (Fallout 76) has no importer to generate; the
+    # headless step runs its generic pipeline.
+    header_less = set(games) & _generic_games()
+    games = set(games) - header_less
+    if not games:
+        print("  {}: no CommonLib headers -- nothing to generate.".format(
+            ", ".join(sorted(header_less))))
+        return
 
     _assert_submodules_clean()
 
     _prepare_binary_artifacts(games)
-    prep_rc = _prepare_generation(games)
+    prep_rc = _prepare_generation(
+        games, only_version if "starfield" in games else None)
     if prep_rc != 0:
         raise RuntimeError(
             f"generation prerequisites failed (exit {prep_rc}); no import "
@@ -959,68 +1020,157 @@ def generate_scripts(games=None, only_version=None):
     if "skyrim" in games:
         print("  Skyrim {} ...".format(only_version.upper() if only_version
                                        else "SE / AE / VR"))
-        subprocess.run(
-            [sys.executable,
-             str(SCRIPTS_DIR / "commonlibsse" / "parse_commonlib_types.py"),
-             *only],
-            cwd=str(REPO_DIR), check=True)
-        # CommonLibVR: compiles each runtime with its own ENABLE_SKYRIM_* define.
-        # Only VR diverges from the powerof3 result, and only VR has anchors to
-        # verify the layout against, so that is the one runtime emitted here --
-        # it is the only source of true VR structs and vtable slots.
-        _generate_true_vr_scripts(only_version)
+        with _layout_check("skyrim", only_version):
+            subprocess.run(
+                [sys.executable,
+                 str(SCRIPTS_DIR / "commonlibsse" / "parse_commonlib_types.py"),
+                 *only],
+                cwd=str(REPO_DIR), check=True)
+            # CommonLibVR: compiles each runtime with its own ENABLE_SKYRIM_*
+            # define.  Only VR diverges from the powerof3 result, and only VR
+            # has anchors to verify the layout against, so that is the one
+            # runtime emitted here -- it is the only source of true VR structs
+            # and vtable slots.
+            _generate_true_vr_scripts(only_version)
     if "f4" in games:
         print("  Fallout 4 {} ...".format(only_version.upper() if only_version
                                           else "OG / NG / AE / VR"))
-        subprocess.run(
-            [sys.executable,
-             str(SCRIPTS_DIR / "commonlibf4" / "parse_commonlib_types.py"),
-             *only],
-            cwd=str(REPO_DIR), check=True)
-        # F4 OG and VR use disjoint ID namespaces from NG/AE -- CommonLibF4
-        # IDs don't resolve there.  When AE (or NG) and OG/VR binaries are
-        # both present, port AE-known function names across via masked
-        # byte-signature matching so OG/VR scripts apply function names
-        # instead of types-only.  Skipped when the helper script isn't
-        # present (e.g. on a branch where the F4 OG/NG/VR support hasn't
-        # landed yet); no-op when AE/NG inputs aren't installed.
-        bytesig_port = SCRIPTS_DIR / "commonlibf4" / "run_bytesig_port.py"
-        if bytesig_port.is_file():
-            print("  Fallout 4 cross-version byte-signature port ...")
+        with _layout_check("f4", only_version):
             subprocess.run(
-                [sys.executable, str(bytesig_port)],
+                [sys.executable,
+                 str(SCRIPTS_DIR / "commonlibf4" / "parse_commonlib_types.py"),
+                 *only],
                 cwd=str(REPO_DIR), check=True)
-        # CommonLibF4VR: the only source of true F4VR struct + vtable layouts.
-        _generate_true_f4vr_scripts(only_version)
+            # F4 OG and VR use disjoint ID namespaces from NG/AE -- CommonLibF4
+            # IDs don't resolve there.  When AE (or NG) and OG/VR binaries are
+            # both present, port AE-known function names across via masked
+            # byte-signature matching so OG/VR scripts apply function names
+            # instead of types-only.  Skipped when the helper script isn't
+            # present (e.g. on a branch where the F4 OG/NG/VR support hasn't
+            # landed yet); no-op when AE/NG inputs aren't installed.
+            bytesig_port = SCRIPTS_DIR / "commonlibf4" / "run_bytesig_port.py"
+            if bytesig_port.is_file():
+                print("  Fallout 4 cross-version byte-signature port ...")
+                subprocess.run(
+                    [sys.executable, str(bytesig_port)],
+                    cwd=str(REPO_DIR), check=True)
+            # CommonLibF4VR: the only source of true F4VR struct + vtable layouts.
+            _generate_true_f4vr_scripts(only_version)
     if "starfield" in games:
-        print("  Starfield (auto-detect 1.16.x) ...")
-        subprocess.run(
-            [sys.executable,
-             str(SCRIPTS_DIR / "commonlibsf" / "parse_commonlib_types.py")],
-            cwd=str(REPO_DIR), check=True)
+        runtime = _sf_runtime(only_version)
+        print("  Starfield 1.16.{} ...".format(runtime.key))
+        with _layout_check("starfield", runtime.key):
+            subprocess.run(
+                [sys.executable,
+                 str(SCRIPTS_DIR / "commonlibsf" / "parse_commonlib_types.py"),
+                 "--only", runtime.key],
+                cwd=str(REPO_DIR), check=True)
     if "fnv" in games:
-        print("  Fallout New Vegas 1.4.0.525 (x86) ...")
-        subprocess.run(
-            [sys.executable,
-             str(SCRIPTS_DIR / "commonlibnvse" / "parse_commonlib_types.py")],
-            cwd=str(REPO_DIR), check=True)
+        debug_symbols = _fnv_debug_symbols()
+        print("  Fallout New Vegas 1.4.0.525 (x86), Xbox debug symbols {} ...".format(
+            "on" if debug_symbols else "off"))
+        with _layout_check("fnv", only_version):
+            subprocess.run(
+                [sys.executable,
+                 str(SCRIPTS_DIR / "commonlibnvse" / "parse_commonlib_types.py")]
+                + ([] if debug_symbols else ["--no-debug-symbols"]),
+                cwd=str(REPO_DIR), check=True)
+
+
+# Set by the interactive menu; ``build``/``all`` never prompt.
+_INTERACTIVE = False
+
+
+def _fnv_debug_symbols():
+    """Whether the FNV importer may use names and types from the Xbox debug builds.
+
+    ``BGS_FNV_DEBUG_SYMBOLS`` (or ``--no-fnv-debug-symbols``) decides when set;
+    otherwise the interactive menu asks, and a non-interactive run keeps them.
+    """
+    value = os.environ.get("BGS_FNV_DEBUG_SYMBOLS")
+    if value is not None:
+        return value.strip().lower() not in ("0", "no", "false", "off")
+    if not _INTERACTIVE:
+        return True
+    try:
+        answer = input("  Fallout NV: also use names and types recovered from the "
+                       "Xbox debug builds? (Y/n) > ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    choice = answer not in ("n", "no")
+    # Ask once per session.
+    os.environ["BGS_FNV_DEBUG_SYMBOLS"] = "1" if choice else "0"
+    return choice
+
+
+def _headless_targets(game=None, version=None):
+    """``(importer targets, header-less targets)`` among the staged exes.
+
+    Importer targets are ``(game, version, exe)`` for run_headless.py (which
+    applies a generated CommonLib importer); header-less targets are
+    ``(catalog entry, exe)`` for scripts/generic_pipeline.py.  A folder of a
+    header-less game that the catalog does not list (the 32-bit 2014 ESO
+    client) has neither and is skipped.
+    """
+    importer, generic = [], []
+    header_less_games = _generic_games()
+    for staged_game, staged_version, exe in _discover_exes():
+        if (game and staged_game != game) or (version and staged_version != version):
+            continue
+        entry = entry_for_exe_dir(staged_game, staged_version)
+        if entry is not None and not has_importer(entry):
+            generic.append((entry, exe))
+        elif entry is None and staged_game in header_less_games:
+            print(f"  exes/{staged_game}/{staged_version}: not a supported version; skipped")
+        else:
+            importer.append((staged_game, staged_version, exe))
+    return importer, generic
+
+
+def _generic_pipeline_command(entry, exe):
+    """Import, analyze and improve a header-less runtime in the pipeline
+    project, the way run_headless.py imports and improves the others."""
+    return [sys.executable, str(SCRIPTS_DIR / "generic_pipeline.py"),
+            "--runtime", entry[0], "--exe", str(exe),
+            "--project-dir", str(PROJECTS_DIR / GHIDRA_PROJECT_NAME),
+            "--project-name", GHIDRA_PROJECT_NAME,
+            "--program-path", pipeline_program_path(entry, Path(exe).name),
+            "--import", "--create-project", "--apply"]
 
 
 def run_headless(game=None, version=None, import_only=False):
     _header("Headless Ghidra Import")
     _configure_java_home_override()
-    args = [sys.executable, str(SCRIPTS_DIR / "run_headless.py")]
-    if game:
-        args.append(str(game))
-    if version:
-        if not game:
-            raise ValueError("a version filter requires a game filter")
-        args.append(str(version))
+    if version and not game:
+        raise ValueError("a version filter requires a game filter")
+    importer, generic = _headless_targets(game, version)
+    rc = 0
+    # With nothing staged at all, run_headless.py still reports that itself.
+    if importer or not generic:
+        args = [sys.executable, str(SCRIPTS_DIR / "run_headless.py")]
+        if game:
+            args.append(str(game))
+        if version:
+            args.append(str(version))
+        if import_only:
+            args.append("--import-only")
+        rc = subprocess.run(
+            args,
+            cwd=str(REPO_DIR)).returncode
     if import_only:
-        args.append("--import-only")
-    return subprocess.run(
-        args,
-        cwd=str(REPO_DIR)).returncode
+        return rc
+    project_dir = PROJECTS_DIR / GHIDRA_PROJECT_NAME
+    for entry, exe in generic:
+        _header(f"{entry[2]}: generic pipeline (no CommonLib headers)")
+        if not _wait_for_unlock(project_dir, GHIDRA_PROJECT_NAME,
+                                f"the {entry[2]} pipeline"):
+            rc = rc or PROJECT_LOCKED_EXIT
+            continue
+        step_rc = _run_project_step(
+            _generic_pipeline_command(entry, exe), project_dir,
+            GHIDRA_PROJECT_NAME, f"the {entry[2]} pipeline", cwd=str(REPO_DIR))
+        rc = rc or step_rc
+    return rc
 
 
 def _prepare_binary_artifacts(games):
@@ -1033,20 +1183,30 @@ def _prepare_binary_artifacts(games):
             print(f"  Prepared identity-bound artifact: {result.name}")
 
 
-def sf_shift_check(preflight=False):
+def _sf_runtime(only_version=None):
+    """The Starfield runtime a generation step targets (1.16.244 by default);
+    a selector of another game means the default."""
+    sys.path.insert(0, str(SCRIPTS_DIR / "commonlibsf"))
+    import sf_runtimes
+    return sf_runtimes.get(only_version if only_version in sf_runtimes.KEYS else None)
+
+
+def sf_shift_check(preflight=False, only_version=None):
     """Pre-generation SF shift-map check.
 
-    Idempotent: cheap no-op when the user's SF PE version already has
+    Idempotent: cheap no-op when the target's SF PE version already has
     matching reference + shift artifacts.  First run on a non-1.16.236
     build creates a clean generic Ghidra analysis, dumps target-bound vtable
     layouts, and builds a versioned map before any CommonLib importer exists.
     """
-    sf_dir = EXES_ROOT / "starfield" / "sf"
+    runtime = _sf_runtime(only_version)
+    sf_dir = EXES_ROOT.joinpath(*runtime.exe_dir)
     if not sf_dir.is_dir() or not any(sf_dir.glob("*.exe")):
         return 0  # No SF binary, skip entirely
     _header("SF Shift-Map Check")
     args = [sys.executable,
-            str(SCRIPTS_DIR / "commonlibsf" / "sf_shift_check.py")]
+            str(SCRIPTS_DIR / "commonlibsf" / "sf_shift_check.py"),
+            "--only", runtime.key]
     if preflight:
         args.append("--preflight")
     return subprocess.run(
@@ -1054,21 +1214,22 @@ def sf_shift_check(preflight=False):
         cwd=str(REPO_DIR), check=False).returncode
 
 
-def _prepare_generation(games):
+def _prepare_generation(games, only_version=None):
     """Build/validate derived prerequisites before emitting import scripts."""
     if "starfield" not in games:
         return 0
     # Fast path: a version/hash/layout-bound map (or the anchor reference) is
     # already ready.  Exit 2 asks us to create a clean generic program first.
-    rc = sf_shift_check(preflight=True)
+    rc = sf_shift_check(preflight=True, only_version=only_version)
     if rc == 0:
         return 0
     if rc != 2:
         return rc
-    rc = run_headless("starfield", "sf", import_only=True)
+    rc = run_headless("starfield", _sf_runtime(only_version).exe_dir[1],
+                      import_only=True)
     if rc != 0:
         return rc
-    return sf_shift_check(preflight=True)
+    return sf_shift_check(preflight=True, only_version=only_version)
 
 
 def _finalize_build(rc, games):
@@ -1179,7 +1340,10 @@ def clean_project():
 # =====================================================================
 
 def _version_status(entry):
-    """Return (exe_present, script_present, exe_path) for a catalog entry."""
+    """Return (exe_present, script_present, exe_path) for a catalog entry.
+
+    ``script_present`` is None for a header-less runtime: it has no importer.
+    """
     _, game, _, subdir, script_name, _ = entry
     ver_dir = EXES_ROOT / subdir
     exe = None
@@ -1188,8 +1352,16 @@ def _version_status(entry):
                 if "unpacked" not in f.name.lower()]
         if exes:
             exe = exes[0]
-    script_present = (GHIDRA_SCRIPTS_DIR / script_name).is_file()
+    script_present = ((GHIDRA_SCRIPTS_DIR / script_name).is_file()
+                      if script_name else None)
     return (exe is not None), script_present, exe
+
+
+def _script_mark(script_ok):
+    """Status column: generated importer present, missing, or none needed."""
+    if script_ok is None:
+        return "n/a"
+    return "✓" if script_ok else "·"
 
 
 def _print_status():
@@ -1222,13 +1394,14 @@ def _print_status():
 
     # Versions (catalog-driven)
     print()
-    print("  Supported versions  (legend: + fork-added beyond doodlum upstream)")
+    print("  Supported versions  (legend: + fork-added beyond doodlum upstream;")
+    print("                       script n/a = no headers, generic pipeline)")
     print(f"    {'':<25} {'exe':<5} {'script':<7} src")
     for entry in VERSION_CATALOG:
         _, game, label, subdir, script_name, source = entry
         exe_ok, script_ok, _ = _version_status(entry)
         exe_mark    = "✓" if exe_ok else "·"
-        script_mark = "✓" if script_ok else "·"
+        script_mark = _script_mark(script_ok)
         src_mark    = "+ fork" if source == "fork" else "upstream"
         print(f"    {label:<25} {exe_mark:<5} {script_mark:<7} {src_mark}")
 
@@ -1532,6 +1705,13 @@ def _run_enrichment_sequence(label, pdir, pname, program_path):
               "CommonLib apply and reconciler were not started.")
         return False
 
+    # A header-less runtime has no CommonLib importer to apply or reconcile;
+    # its own passes (name tables, Function ID, discovery) follow instead.
+    generic = (None if import_script_name else
+               generic_entry_for_program(program_path))
+    if generic is not None:
+        return _offer_generic_passes(generic, pdir, pname, program_path)
+
     # CommonLib is now safe to add its broader type/name coverage.  A failed
     # apply must not cascade into reconciliation against a partial program.
     if not _offer_commonlib_apply(
@@ -1684,6 +1864,9 @@ def _infer_commonlib_script(program_name):
     if 'starfieldvr' in n or 'starfield_vr' in n:
         return None
     if 'starfield' in n:
+        # 1.16.244 is the default Starfield importer; 1.16.236 has its own.
+        if re.search(r'1[._-]?16[._-]?236', n):
+            return 'CommonLibImport_SF_236.py'
         return 'CommonLibImport_SF.py'
     if 'fallout4vr' in n or 'fallout4_vr' in n:
         return 'CommonLibImport_F4_VR.py'
@@ -1752,6 +1935,17 @@ def _preferred_importer(script_name):
     return script_name
 
 
+def _catalog_entry_for_program(program_path):
+    """The catalog entry an option 9 program belongs to, or None: by the
+    importer its name infers, else by a header-less runtime's own hints."""
+    name = Path(program_path).name
+    suggested = _infer_commonlib_script(name)
+    if suggested is None:
+        return generic_entry_for_program(name)
+    matches = [entry for entry in VERSION_CATALOG if entry[4] == suggested]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _local_target_pe_candidates(program_path):
     """Return local exact-identity candidates for an option 9 program.
 
@@ -1761,10 +1955,9 @@ def _local_target_pe_candidates(program_path):
     packed and identity-bound unpacked files are passed because a Combined
     project commonly records a deleted temporary Steamless path.
     """
-    suggested = _infer_commonlib_script(Path(program_path).name)
-    matches = [entry for entry in VERSION_CATALOG if entry[4] == suggested]
-    if len(matches) == 1:
-        target_dir = EXES_ROOT / matches[0][3]
+    entry = _catalog_entry_for_program(program_path)
+    if entry is not None:
+        target_dir = EXES_ROOT / entry[3]
         if target_dir.is_dir():
             found = sorted(path for path in target_dir.glob("*.exe")
                            if path.is_file())
@@ -1809,11 +2002,10 @@ def _recovery_dir(program_path):
     ``recovered/`` subfolder that discovery never globs (but that
     ``_local_target_pe_candidates`` offers).
     """
-    suggested = _infer_commonlib_script(Path(program_path).name)
-    matches = [entry for entry in VERSION_CATALOG if entry[4] == suggested]
-    if len(matches) != 1:
+    entry = _catalog_entry_for_program(program_path)
+    if entry is None:
         return EXES_ROOT / RECOVERED_DIR_NAME
-    ver_dir = EXES_ROOT / matches[0][3]
+    ver_dir = EXES_ROOT / entry[3]
     staged = ([f for f in ver_dir.glob("*.exe")
                if f.is_file() and "unpacked" not in f.name.lower()]
               if ver_dir.is_dir() else [])
@@ -1922,6 +2114,8 @@ _COMMONLIB_APPLY_SCRIPTS = {
     'CommonLibImport_F4_240.py': ('apply_f4_to_user_project.py',  ['--version', '240']),
     'CommonLibImport_FNV.py':    ('apply_fnv_to_user_project.py', []),
     'CommonLibImport_SF.py':     ('apply_sf_to_user_project.py',  []),
+    # Same applier; the script itself is passed with --script.
+    'CommonLibImport_SF_236.py': ('apply_sf_to_user_project.py',  []),
 }
 
 
@@ -2055,6 +2249,49 @@ def _offer_commonlib_apply(
     return True
 
 
+def _offer_generic_passes(entry, pdir, pname, program_path):
+    """Option 9 after the RTTI walk, for a header-less runtime (Fallout 76).
+
+    Runs scripts/generic_pipeline.py on the program without its import and
+    RTTI steps: false Function ID names reset, the PE-only name tables, Function
+    ID names and the discovery drivers.  The steps verify the program against
+    the staged executable.  A dry run changes no program; it writes only the
+    PE-only tables and evidence.
+    """
+    print()
+    print("-" * 60)
+    print(f"  {entry[2]}: apply the header-less passes? (recommended)")
+    print("-" * 60)
+    print("  There are no CommonLib headers for this game.  These passes name")
+    print("  functions from the executable itself: RTTI destructors and")
+    print("  constructors, functions that print their own name, MSVC runtime")
+    print("  functions (Function ID) and the discovery drivers.  Only")
+    print("  placeholder names are replaced.")
+    print()
+    try:
+        ans = input("  Apply now? (Y/n, d = dry run) > ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    if ans == "n":
+        return True
+    cmd = [sys.executable, str(SCRIPTS_DIR / "generic_pipeline.py"),
+           "--runtime", entry[0], "--project-dir", str(pdir),
+           "--project-name", str(pname), "--program-path", program_path,
+           "--skip", "rtti"]
+    if ans != "d":
+        cmd.append("--apply")
+    if not _wait_for_unlock(pdir, pname, f"the {entry[2]} passes"):
+        return False
+    _header(f"{entry[2]} header-less passes")
+    rc = _run_project_step(cmd, pdir, pname, f"the {entry[2]} passes",
+                           cwd=str(REPO_DIR))
+    if rc != 0:
+        print(f"  {entry[2]} passes failed (exit {rc}).")
+        return False
+    return True
+
+
 def _run_vtable_reconciler(
         pdir, pname, program_path, *, import_script_name=None):
     """Reconcile stale CommonLib slot names with the inferred exact importer.
@@ -2142,7 +2379,7 @@ def _version_submenu():
             _, game, label, subdir, script_name, source = entry
             exe_ok, script_ok, _ = _version_status(entry)
             exe_mark    = "✓" if exe_ok else "·"
-            script_mark = "✓" if script_ok else "·"
+            script_mark = _script_mark(script_ok)
             src_mark    = "+ fork" if source == "fork" else "upstream"
             print(f"  {i:<3} {label:<25} {exe_mark:<5} {script_mark:<7} {src_mark}")
         print(f"  a   Process all versions whose exe is present")
@@ -2175,14 +2412,16 @@ def _version_submenu():
         exe_ok, script_ok, exe_path = _version_status(entry)
         if not exe_ok:
             print(f"  {label}: exe not found at exes/{subdir}/")
-            print(f"  Drop a Starfield/Skyrim/Fallout4 .exe in that subdir, then retry.")
+            print(f"  Drop the game's .exe in that subdir, then retry.")
             continue
         print(f"  Processing {label} ...")
         version = Path(subdir).name
         # Each runtime is a full clang AST + layout cycle, so generate only
         # the one the user picked (Starfield/FNV parsers are single-runtime
-        # already and ignore the filter).
-        generate_scripts({game}, only_version=version)
+        # already and ignore the filter).  A header-less runtime has nothing
+        # to generate; run_headless runs its generic pipeline.
+        if has_importer(entry):
+            generate_scripts({game}, only_version=version)
         rc = run_headless(game, version)
         return _finalize_build(rc, {game})
 
@@ -2194,6 +2433,8 @@ def _describe_command(cmd):
 
 
 def _run_menu():
+    global _INTERACTIVE
+    _INTERACTIVE = True
     _print_status()
     _show_menu()
     exit_code = 0
@@ -2375,6 +2616,9 @@ def main():
     _configure_utf8_console()
     _enable_log_tee()
     args = sys.argv[1:]
+    if "--no-fnv-debug-symbols" in args:
+        args.remove("--no-fnv-debug-symbols")
+        os.environ["BGS_FNV_DEBUG_SYMBOLS"] = "0"
     if not args:
         # A supported interpreter is not necessarily a prepared interpreter.
         # Bootstrap its exact locked wheels before any menu action can import
@@ -2396,7 +2640,7 @@ def main():
             raise SystemExit(1)
     else:
         print(f"Unknown command: {args[0]}")
-        print("Usage: python run.py [setup|build|all|clean]")
+        print("Usage: python run.py [setup|build|all|clean] [--no-fnv-debug-symbols]")
         sys.exit(1)
 
 

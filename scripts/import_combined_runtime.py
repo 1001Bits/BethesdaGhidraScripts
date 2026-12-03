@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Import and fully analyze one exact PE in a Combined Ghidra project."""
+"""Import and fully analyze one exact PE in a Combined Ghidra project.
+
+``all`` refuses a program that is already analyzed; ``ensure`` (the generic
+pipeline's step) leaves it alone instead, so a pipeline can be re-run.
+"""
 from __future__ import annotations
 
 import argparse
@@ -46,13 +50,19 @@ def _find(root, exact_path):
 
 
 def _folder(root, path):
+    """``(folder, folder path, program name)``, creating missing folders.
+
+    ``/Folder/program`` is the Combined layout; the in-repo pipeline project
+    nests one level deeper (``/<game>/<version>/program``).
+    """
     parts = [part for part in path.strip("/").split("/") if part]
-    if len(parts) != 2:
-        raise ValueError("--program-path must be /folder/program")
-    folder = root.getFolder(parts[0])
-    if folder is None:
-        folder = root.createFolder(parts[0])
-    return folder, parts[0], parts[1]
+    if len(parts) < 2:
+        raise ValueError("--program-path must be /folder[/subfolder]/program")
+    folder = root
+    for name in parts[:-1]:
+        child = folder.getFolder(name)
+        folder = child if child is not None else folder.createFolder(name)
+    return folder, "/" + "/".join(parts[:-1]), parts[-1]
 
 
 def _bind(program, expected, stage):
@@ -79,6 +89,10 @@ def _set_analysis_policy(program):
     options = program.getOptions(Program.ANALYSIS_PROPERTIES)
     options.setBoolean("Decompiler Parameter ID", False)
     options.setBoolean("Aggressive Instruction Finder", False)
+    # Import-time Function ID names game bodies after MFC/ConcRT/linker
+    # library code (reset_fid_false_names.py removes hundreds of them);
+    # apply_fid_names.py names the real runtime functions afterwards.
+    options.setBoolean("Function ID", False)
 
 
 def _import(project, source, program_path, expected, monitor):
@@ -99,14 +113,14 @@ def _import(project, source, program_path, expected, monitor):
         finally:
             program.release(consumer)
 
-    folder, folder_name, program_name = _folder(root, program_path)
+    folder, folder_path, program_name = _folder(root, program_path)
     if folder.getFile(program_name) is not None:
         raise RuntimeError("refusing to overwrite {}".format(program_path))
     log = MessageLog()
     results = (ProgramLoader.builder()
                .source(java.io.File(str(source)))
                .project(project)
-               .projectFolderPath("/" + folder_name)
+               .projectFolderPath(folder_path)
                .name(program_name)
                .loaders(PeLoader.class_)
                .addLoaderArg("-loader-loadLibraries", "false")
@@ -220,34 +234,81 @@ def _analyze(project, program_path, expected, monitor, force=False):
                 str(release_error)[:200]))
 
 
+def _program_stage(project, program_path, expected, monitor):
+    """The pipeline stage recorded by an existing, identity-verified program."""
+    from ghidra.program.model.listing import Program
+    import java.lang
+
+    domain_file = _find(project.getProjectData().getRootFolder(), program_path)
+    if domain_file is None:
+        raise RuntimeError("{} is not present".format(program_path))
+    consumer = java.lang.Object()
+    program = open_program(domain_file, consumer, monitor, write=False)
+    try:
+        verify_ghidra_program(program, [expected])
+        return program.getOptions(Program.PROGRAM_INFO).getString(
+            STAGE_OPTION, "") or ""
+    finally:
+        program.release(consumer)
+
+
+def needs_analysis(stage):
+    """``ensure`` analyzes only a program this script imported and never
+    finished analyzing; anything else (analyzed, enriched, or imported by
+    other means) is left alone."""
+    return stage == "imported-v1"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("import", "analyze", "all"))
+    parser.add_argument("action", choices=("import", "analyze", "all", "ensure"),
+                        help="ensure = import when absent, then analyze only a "
+                             "fresh 'imported-v1' program (safe to repeat)")
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--program-path", required=True)
     parser.add_argument("--project-dir", default="C:/GhidraProjects")
     parser.add_argument("--project-name", default="Combined")
+    parser.add_argument("--create-project", action="store_true",
+                        help="create the project when it does not exist (the "
+                             "repo's own pipeline project; never a user's)")
     parser.add_argument("--force-reanalyze", action="store_true",
                         help="analyze a program that is already past the "
                              "'imported-v1' stage (runs every analyzer over "
                              "existing enrichment)")
+    parser.add_argument("--max-heap", help="JVM heap for the run, e.g. 12g "
+                                           "(the default is too small for a full "
+                                           "analysis of a 100+ MB executable)")
     args = parser.parse_args()
+    if args.action == "ensure" and args.force_reanalyze:
+        parser.error("ensure never re-analyzes; use 'analyze --force-reanalyze'")
 
     source = args.source.resolve()
     if not source.is_file():
         parser.error("source does not exist: {}".format(source))
     expected = inspect_pe(str(source))
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from pyghidra.launcher import HeadlessPyGhidraLauncher
+    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
+    if args.max_heap:
+        launcher.add_vmargs("-Xmx" + args.max_heap)
+    launcher.start()
     from ghidra.util.task import ConsoleTaskMonitor
 
     monitor = ConsoleTaskMonitor()
-    with open_user_project(
-            Path(args.project_dir), args.project_name) as project:
-        if args.action in ("import", "all"):
+    project_dir = Path(args.project_dir)
+    if args.create_project:
+        project_dir.mkdir(parents=True, exist_ok=True)
+    with open_user_project(project_dir, args.project_name,
+                           create=args.create_project) as project:
+        if args.action in ("import", "all", "ensure"):
             _import(project, source, args.program_path, expected, monitor)
-        if args.action in ("analyze", "all"):
+        if args.action == "ensure":
+            stage = _program_stage(project, args.program_path, expected, monitor)
+            if not needs_analysis(stage):
+                print("{} is already past import (stage {!r}); it is never "
+                      "analyzed again.".format(args.program_path, stage or "<unset>"))
+                return
+        if args.action in ("analyze", "all", "ensure"):
             _analyze(project, args.program_path, expected, monitor,
                      force=args.force_reanalyze)
 

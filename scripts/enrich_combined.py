@@ -101,9 +101,18 @@ APPLY_STEPS = [
     ("starfield", "Starfield apply -> 1.16.236",
      "apply_sf_to_user_project.py",
      ["--program-path", "/Starfield/Starfield 1.16.236"]),
+    # E: Fallout 76 has no headers, so no importer: the header-less pipeline
+    # (RTTI walk, FID reset, PE-only name tables, FID names, discovery) runs on
+    # the already imported and analyzed program -- import it first with
+    # `generic_pipeline.py --runtime fo76 --import --only analyze`.
+    ("fallout76", "Fallout 76 Project76Profile generic pipeline",
+     "generic_pipeline.py",
+     ["--runtime", "fo76",
+      "--program-path", "/Fallout76/Project76Profile.exe", "--apply"]),
 ]
 
-# D: RTTI vtable pipeline -- slow, run only when --rtti is given.
+# D: RTTI vtable pipeline -- slow, run only when --rtti is given.  Fallout 76
+# is absent: its generic pipeline step runs the RTTI walk itself.
 RTTI_TARGETS = [
     "/Fallout4/Fallout4_AE_1_11_191.exe",
     "/Fallout4/Fallout4_1_11_221.exe",

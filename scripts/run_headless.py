@@ -22,10 +22,14 @@ Layout:
   exes/f4/221/Fallout4.exe                 -> CommonLibImport_F4_221.py
   exes/f4/240/Fallout4.exe                 -> CommonLibImport_F4_240.py
   exes/f4/vr/Fallout4VR.exe                -> CommonLibImport_F4_VR.py
-  exes/starfield/sf/Starfield.exe          -> CommonLibImport_SF.py
+  exes/starfield/244/Starfield.exe         -> CommonLibImport_SF.py      (1.16.244, default)
+  exes/starfield/sf/Starfield.exe          -> CommonLibImport_SF_236.py  (1.16.236)
   exes/fnv/og/FalloutNV.exe                -> CommonLibImport_FNV.py
 
 All binaries are stored in one Ghidra project under /<game>/<version>/ folders.
+A runtime without CommonLib headers (exes/fo76/profile, Fallout 76) has no
+importer: it is skipped here, and run.py runs scripts/generic_pipeline.py for
+it into the same project.
 """
 import os
 import json
@@ -154,6 +158,7 @@ from importer_binding import (  # noqa: E402
     ImporterBindingError,
     accepts_manifest as _importer_accepts_manifest,
 )
+from version_catalog import entry_for_exe_dir, has_importer  # noqa: E402
 from pyghidra_result import (  # noqa: E402
     end_outer_transaction,
     require_script_success,
@@ -199,8 +204,10 @@ def script_for(game: str, version: str) -> Path:
     if game == 'skyrim' and version == '17104':
         return SCRIPTS_DIR / "CommonLibImport_AE_1_7_104.py"
     if game == 'starfield':
-        # Single-version pipeline; <version> directory name (e.g. "sf" or
-        # "1-16-236-0") is ignored at script-lookup time.
+        # exes/starfield/sf holds 1.16.236 (CommonLibImport_SF_236.py); every
+        # other directory is the default 1.16.244 target.
+        if version == 'sf':
+            return SCRIPTS_DIR / "CommonLibImport_SF_236.py"
         return SCRIPTS_DIR / "CommonLibImport_SF.py"
     if game == 'fnv':
         # Single-version pipeline (FNV 1.4.0.525 is the only build); the
@@ -233,6 +240,11 @@ def discover_targets(filter_game=None, filter_ver=None):
                 raise RuntimeError(
                     "ambiguous target folder {}: expected one original .exe, found {}"
                     .format(ver_dir, ", ".join(p.name for p in exes)))
+            entry = entry_for_exe_dir(game, version)
+            if entry is not None and not has_importer(entry):
+                print("{}/{}: {} has no CommonLib importer; run.py runs "
+                      "scripts/generic_pipeline.py for it".format(game, version, entry[2]))
+                continue
             if game not in PROJECT_NAME:
                 continue
             targets.append((game, version, exes[0]))

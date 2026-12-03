@@ -87,16 +87,18 @@ def lock_message(project_dir, project_name) -> str:
     return '\n'.join(lines)
 
 
-def open_user_project(project_dir, project_name):
+def open_user_project(project_dir, project_name, create=False):
     """``pyghidra.open_project`` with a human answer when the project is locked.
 
     Raises ``SystemExit(PROJECT_LOCKED_EXIT)`` after printing the explanation, so
     a locked project ends the step cleanly instead of as a Java stack trace.
+    ``create`` is only for the repo's own pipeline project; a user's project
+    must already exist.
     """
     import pyghidra
 
     try:
-        return pyghidra.open_project(project_dir, project_name, create=False)
+        return pyghidra.open_project(project_dir, project_name, create=create)
     except Exception as exc:  # noqa: BLE001  (pyghidra raises a Java exception)
         if not is_lock_error(exc):
             raise

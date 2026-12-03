@@ -742,7 +742,10 @@ def sanitize_symbol_name(raw):
         if char == '(' and angle == 0 and quote == 0:
             end = index
             break
-    declarator = re.match(r'\((?:\s*__\w+)?\s*[*&]+\s*([^()]+)\)', text[end:])
+    # Only a calling convention may precede the '*': '(__int64*,int)' is an
+    # argument list, not a declarator named ',int'.
+    declarator = re.match(r'\((?:\s*(?:' + '|'.join(_MSVC_CALLCONVS) + r'))?'
+                          r'\s*[*&]+\s*([^()]+)\)', text[end:])
     if declarator:
         # ``int (__cdecl* Foo::ptr)(void)``: the name is inside the declarator.
         return '_'.join(declarator.group(1).split())
@@ -1280,16 +1283,22 @@ def apply_structured_sig(sd, func_name, addr, fm, source_type=SOURCE_VERIFIED):
     """Apply a structured signature using FunctionDefinitionDataType.
 
     sd is [ret_type, [[pname, ptype], ...], is_static] with pipeline type
-    descriptors that resolve_type() understands.  Bypasses CParserUtils
-    entirely — no C parsing errors.
+    descriptors that resolve_type() understands, optionally followed by
+    a calling convention and a varargs flag (x86 signatures, where the
+    convention is not implied by the member/static split).  Bypasses
+    CParserUtils entirely — no C parsing errors.
     """
-    ret_pipeline, params_list, is_static = sd
+    ret_pipeline, params_list, is_static = sd[:3]
+    convention = sd[3] if len(sd) > 3 else None
+    varargs = bool(sd[4]) if len(sd) > 4 else False
     simple_name = func_name.split('::')[-1] if '::' in func_name else func_name
     fdef = FunctionDefinitionDataType(CategoryPath('/'), simple_name, dtm)
     is_member = _is_member_function(func_name, is_static)
-    if _PSIZE == 4 and is_member:
+    if convention is None and _PSIZE == 4 and is_member:
+        convention = '__thiscall'
+    if convention:
         try:
-            fdef.setCallingConvention('__thiscall')
+            fdef.setCallingConvention(convention)
         except Exception:
             pass
     ret_dt = resolve_type(ret_pipeline)
@@ -1306,16 +1315,18 @@ def apply_structured_sig(sd, func_name, addr, fm, source_type=SOURCE_VERIFIED):
         param_defs.append(ParameterDefinitionImpl(pname, pdt, ''))
     if param_defs:
         fdef.setArguments(param_defs)
+    if varargs:
+        fdef.setVarArgs(True)
     cmd = ApplyFunctionSignatureCmd(addr, fdef, source_type, True, False)
     if not cmd.applyTo(currentProgram):
         # A rejected command used to be counted as an applied signature.
         raise RuntimeError('ApplyFunctionSignatureCmd failed for ' + func_name +
                            ': ' + str(cmd.getStatusMsg()))
-    if _PSIZE == 4 and is_member:
+    if convention:
         f = fm.getFunctionAt(addr)
         if f:
             try:
-                f.setCallingConvention('__thiscall')
+                f.setCallingConvention(convention)
             except Exception:
                 pass
     return True
@@ -2141,8 +2152,10 @@ def _import_symbols():
         if addr is None:
             count_invalid += 1
             continue
-        raw_name = s['n']
-        sname = sanitize_symbol_name(raw_name)
+        # 'symbol_text': the full original text of a name the generator
+        # already reduced to its plain qualified form.
+        raw_name = s.get('symbol_text') or s['n']
+        sname = sanitize_symbol_name(s['n'])
         if not sname:
             count_invalid += 1
             continue
@@ -2618,9 +2631,10 @@ def _import_fallback_symbols():
         # vanished).  Apply the sanitised NAME; keep the full text as evidence.
         # Overloads then share one NAME at different addresses, exactly like
         # undecorated fallback names always have; the plate comment keeps the
-        # distinguishing full text.
-        raw_name = s['n']
-        sname = sanitize_symbol_name(raw_name)
+        # distinguishing full text ('symbol_text' when the generator already
+        # stored the plain name).
+        raw_name = s.get('symbol_text') or s['n']
+        sname = sanitize_symbol_name(s['n'])
         if not sname:
             count_invalid += 1
             continue
@@ -2734,6 +2748,64 @@ run()
 '''
 
 
+# Optional pass, spliced in front of the final run() only when the generator
+# received struct descriptions: an importer generated without them stays
+# byte-identical.  A description is ONE line; an analyst's description is
+# never replaced -- the line is appended, and only an earlier line with the
+# same leading ``<marker>:`` (this pass's own stamp) is swapped for the new one.
+STRUCT_DESCRIPTION_PASS = '''
+def _merge_struct_description(dt, text):
+    existing = dt.getDescription() or ''
+    marker = text.split(':', 1)[0] + ':'
+    lines = [line for line in existing.splitlines() if not line.startswith(marker)]
+    lines.append(text)
+    merged = '\\n'.join(lines)
+    if merged == existing:
+        return False
+    dt.setDescription(merged)
+    return True
+
+
+def _apply_struct_descriptions():
+    monitor.setMessage('Applying struct descriptions...')
+    applied = 0
+    for full_name, text in sorted(STRUCT_DESCRIPTIONS.items()):
+        dt = created.get(full_name)
+        if dt is None:
+            continue
+        try:
+            if _merge_struct_description(dt, text):
+                applied += 1
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except Exception:
+            _note_failure('Struct descriptions', full_name)
+    print('Struct descriptions: {} of {} applied'.format(
+        applied, len(STRUCT_DESCRIPTIONS)))
+    _finish_pass('Struct descriptions', len(STRUCT_DESCRIPTIONS))
+
+
+# run() calls _import_types() by name: chaining the pass here keeps it inside
+# the datatype transaction.
+_import_types_before_descriptions = _import_types
+
+
+def _import_types():
+    _import_types_before_descriptions()
+    _apply_struct_descriptions()
+
+'''
+
+
+def _footer_with_struct_descriptions(footer: str) -> str:
+    """Splice ``STRUCT_DESCRIPTION_PASS`` in front of the final ``run()``."""
+    head, separator, tail = footer.rstrip().rpartition('\nrun()')
+    if not separator or tail or '\ndef _import_types():' not in head:
+        raise ValueError('struct descriptions need a footer that defines '
+                         '_import_types() and ends with run()')
+    return head + '\n' + STRUCT_DESCRIPTION_PASS + '\nrun()\n'
+
+
 # ---------------------------------------------------------------------------
 # Script generation
 # ---------------------------------------------------------------------------
@@ -2821,7 +2893,7 @@ def _mark_namespace_functions_static(symbols: list, namespace_owners: set) -> in
             continue
         owner = sanitize_symbol_name(name).rsplit('::', 1)[0]
         if owner in namespace_owners:
-            symbol['sd'] = [sd[0], sd[1], 1]
+            symbol['sd'] = [sd[0], sd[1], 1] + list(sd[3:])
             fixed += 1
     if fixed:
         print('  Marked {} namespace-scope functions static (no this)'.format(fixed))
@@ -2871,6 +2943,7 @@ def generate_script(
     address_lib_map: Optional[Dict[int, int]] = None,
     target_manifest=None,
     target_binary_path: Optional[str] = None,
+    struct_descriptions: Optional[Dict[str, str]] = None,
 ) -> Tuple[int, int]:
     """Generate a self-contained Ghidra import script.
 
@@ -2899,6 +2972,12 @@ def generate_script(
         sidecar ``{source, artifact}``; only exact analyzed-artifact hashes are
         accepted at runtime. ``target_binary_path`` is a convenience that is
         inspected with :mod:`binary_identity` during generation.
+    struct_descriptions:
+        Optional ``{full_name: one-line text}`` stamped into the datatype
+        description of those records (e.g. the binary layout check's
+        verdict), merged with -- never replacing -- an analyst's description.
+        Absent or empty, the script is byte-identical to one generated
+        without the argument.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     version_rva_key, _version_id_key = version_keys(version)
@@ -3075,6 +3154,28 @@ def generate_script(
     lines.append(']')
     lines.append('')
 
+    # Optional per-record descriptions: emitted (with the pass that applies
+    # them) only when there is at least one for an emitted record.
+    if struct_descriptions:
+        emitted = {st['full_name'] for st in structs.values()
+                   if st.get('record_kind') != 'namespace'}
+        descriptions = {}
+        for full_name, text in struct_descriptions.items():
+            text = str(text or '')
+            if '\n' in text or '\r' in text:
+                raise ValueError(
+                    'struct description for {} must be one line'.format(full_name))
+            if text and full_name in emitted:
+                descriptions[full_name] = text
+        if descriptions:
+            footer = _footer_with_struct_descriptions(footer)
+            lines.append('STRUCT_DESCRIPTIONS = {')
+            for full_name in sorted(descriptions):
+                lines.append('    {}: {},'.format(
+                    repr(full_name), repr(descriptions[full_name])))
+            lines.append('}')
+            lines.append('')
+
     # Namespace-scope free functions are stored by the clang layer as methods
     # of a 'namespace' pseudo-record.  They are NOT members: inserting a
     # 'this' shifts every argument register.  An owner spelling (full name or
@@ -3132,22 +3233,23 @@ def generate_script(
                 _primary_name_rvas.setdefault(
                     sanitize_symbol_name(s.get('n')), {}).setdefault(
                         int(s[version_rva_key]), set()).add(
-                            _decorated_params(s.get('n')))
+                            _decorated_params(s.get('symbol_text') or s.get('n')))
         _primary_name_rvas.pop('', None)
 
         def _conflicts_with_primary(symbol):
             rva = symbol.get(version_rva_key)
             if rva is None:
                 return False
+            original = symbol.get('symbol_text') or symbol.get('n')
             clean = sanitize_symbol_name(symbol.get('n'))
-            if clean == symbol.get('n'):
+            if clean == original:
                 # Undecorated: the per-game driver already compared this exact
                 # name against its primary names; its policy is not ours.
                 return False
             claimed = _primary_name_rvas.get(clean)
             if not claimed or int(rva) in claimed:
                 return False
-            params = _decorated_params(symbol.get('n'))
+            params = _decorated_params(original)
             return params is not None and any(
                 params in lists for lists in claimed.values())
 

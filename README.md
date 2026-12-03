@@ -25,15 +25,20 @@ exes/f4/ng/Fallout4.exe           Fallout 4 NG (1.10.984)
 exes/f4/ae/Fallout4.exe           Fallout 4 AE (1.11.191)
 exes/f4/221/Fallout4.exe          Fallout 4 AE (1.11.221)
 exes/f4/vr/Fallout4VR.exe         Fallout 4 VR (1.2.72)   — types only
-exes/starfield/sf/Starfield.exe   Starfield    (1.16.236 / 1.16.242 / 1.16.244) — labels + vtables
+exes/starfield/244/Starfield.exe  Starfield    (1.16.244, default) — labels + vtables
+exes/starfield/sf/Starfield.exe   Starfield    (1.16.236, older build) — labels + vtables
 exes/fnv/og/FalloutNV.exe         Fallout NV   (1.4.0.525, x86) — xNVSE-sourced
+exes/fo76/profile/Project76Profile.exe  Fallout 76   (0.1.1065 Project76Profile dev build) — no headers, generic pipeline
 ```
 
 Fallout New Vegas now flows through the same pipeline as the other versions
 (symbol source: xNVSE headers + optional `scripts/commonlibnvse/refs/fnv_names.csv`
 overlay). Menu option 9 (improve-existing) still works against any other FNV
 project you have lying around, but option 7 (full rebuild) handles FNV
-end-to-end like Skyrim / F4 / Starfield.
+end-to-end like Skyrim / F4 / Starfield. Names and types recovered from the
+Xbox debug builds are optional: the menu asks before generating FNV, and
+`python run.py build --no-fnv-debug-symbols` (or `BGS_FNV_DEBUG_SYMBOLS=0`)
+leaves them out.
 
 3. Run:
 
@@ -91,7 +96,7 @@ The status panel at the top shows what's installed and detected. Menu options:
 | **6** | Opens Ghidra with the project loaded. |
 | **7** | Runs options 4 + 5 back-to-back. Use this after updating submodules or replacing an executable. |
 | **8** | Deletes the Ghidra project and state file so the next import starts from scratch. |
-| **9** | Picks an existing Ghidra project (yours, not the BGS one) and runs the generic RTTI-walk vtable-naming pipeline against it. Works on any MSVC PE that Ghidra has finished auto-analyzing (x64 or x86), including binaries this repo has no CommonLib for -- Fallout New Vegas, modded engine builds, etc. Only renames functions whose name is still Ghidra's default `FUN_*` placeholder; never overwrites imported or user-set symbols. When an exact CommonLib importer is identifiable, the guided flow reuses that importer automatically for safe stale-slot reconciliation; it never asks the user to choose another version or perform a redundant dry run, and skips reconciliation when no AST slot map exists. |
+| **9** | Picks an existing Ghidra project (yours, not the BGS one) and runs the generic RTTI-walk vtable-naming pipeline against it. Works on any MSVC PE that Ghidra has finished auto-analyzing (x64 or x86), including binaries this repo has no CommonLib for -- Fallout New Vegas, modded engine builds, etc. Only renames functions whose name is still Ghidra's default `FUN_*` placeholder, or a slot name an earlier run spelled wrongly for a template class; never overwrites imported or user-set symbols. When an exact CommonLib importer is identifiable, the guided flow reuses that importer automatically for safe stale-slot reconciliation; it never asks the user to choose another version or perform a redundant dry run, and skips reconciliation when no AST slot map exists. |
 | **10** | Exports symbols from an improved project as JSON, map, or x64dbg-compatible data. It can also build, round-trip validate, and package an exact-executable synthetic public-symbol PDB. |
 
 **First-time setup:** run **1**, then **2**, then **7**. After that, **6** opens Ghidra with everything
@@ -193,8 +198,9 @@ Windows when the source contains a SteamStub `.bind` section.
 | Fallout 4 NG   | `exes/f4/ng`        | `1-10-984-0`       | `libxse/commonlibf4`                              |
 | Fallout 4 AE   | `exes/f4/ae`, `exes/f4/221` | `1-11-191-0` / `1-11-221-0` | `libxse/commonlibf4` (+ 1.11.221 PDB publics) |
 | Fallout 4 VR   | `exes/f4/vr`        | `1-2-72-0` (csv)   | `libxse/commonlibf4`                              |
-| Starfield      | `exes/starfield/sf` | `1-16-236-0` / `1-16-242-0` / `1-16-244-0` (V5, auto) | `Starfield-Reverse-Engineering/CommonLibSF`       |
+| Starfield      | `exes/starfield/244` (1.16.244), `exes/starfield/sf` (1.16.236) | `1-16-244-0` / `1-16-236-0` (V5, auto) | `Starfield-Reverse-Engineering/CommonLibSF`       |
 | Fallout NV     | `exes/fnv/og`       | n/a — xNVSE hardcoded VAs | `xNVSE/NVSE` (x86) + optional `refs/fnv_names.csv` |
+| Fallout 76     | `exes/fo76/profile` | n/a — none exists  | none: RTTI, PE-only name tables, Function ID and discovery drivers (`scripts/generic_pipeline.py`) |
 
 You don't need all of them. The script detects which executables are present
 and only generates and runs what's needed.

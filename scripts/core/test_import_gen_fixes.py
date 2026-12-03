@@ -261,6 +261,43 @@ def test_namespace_free_function_gets_no_this(tmp_path):
     assert ns['NAMESPACE_OWNERS'] == frozenset(['MagicSystem', 'RE::MagicSystem'])
 
 
+def test_signature_can_carry_calling_convention_and_varargs(tmp_path):
+    manifest = _manifest([0x1000, 0x1100, 0x1200, 0x1300])
+    program = fg.Program(manifest)
+    for rva in (0x1000, 0x1100, 0x1200, 0x1300):
+        program.add_function(rva)
+    structs = [_struct('NS::Util', PREFIX + '/NS/Util', size=0, kind='namespace')]
+    symbols = [
+        {'n': 'FreeFn', 't': 'func', 'a': 0x1000,
+         'sd': ['void', [['p0', 'u32']], 1, '__cdecl', 1]},
+        {'n': 'Cls::Method', 't': 'func', 'a': 0x1100,
+         'sd': ['void', [['p0', 'u32']], 0, '__thiscall']},
+        # member of an unknown class: an untyped this, the convention kept
+        {'n': 'HolderMethod', 't': 'func', 'a': 0x1200,
+         'sd': ['void', [['this', 'ptr'], ['p0', 'u32']], 1, '__thiscall']},
+        # a namespace-owned free function keeps its explicit convention
+        {'n': 'Util::Helper', 't': 'func', 'a': 0x1300,
+         'sd': ['void', [], 0, '__fastcall']},
+    ]
+    program, ns = _run(tmp_path, program=program, manifest=manifest, structs=structs,
+                       symbols=symbols)
+    free_fn = program.function_at(0x1000).fdef
+    assert (free_fn.calling_convention, free_fn.varargs) == ('__cdecl', True)
+    assert free_fn.param_names() == ['p0']
+    method = program.function_at(0x1100).fdef
+    assert method.calling_convention == '__thiscall'
+    assert method.param_names() == ['this', 'p0']
+    assert method.varargs is False
+    holder = program.function_at(0x1200).fdef
+    assert holder.calling_convention == '__thiscall'
+    assert holder.param_names() == ['this', 'p0']
+    helper = program.function_at(0x1300).fdef
+    assert helper.calling_convention == '__fastcall'
+    assert helper.param_names() == []
+    emitted = {s['n']: s for s in ns['SYMBOLS']}
+    assert emitted['Util::Helper']['sd'] == ['void', [], 1, '__fastcall']
+
+
 def test_record_with_a_namespace_twin_keeps_this(tmp_path):
     structs = [_struct('RE::Util', PREFIX + '/RE/Util', size=0, kind='namespace'),
                _struct('Other::Util', PREFIX + '/Other')]
@@ -470,6 +507,41 @@ def test_decorated_fallback_name_is_deduplicated_against_primary(tmp_path, capsy
     assert 'Dropped 1 fallback symbols' in capsys.readouterr().out
 
 
+def test_presanitised_names_keep_their_full_text_and_overload_policy(tmp_path, capsys):
+    """A driver may store the plain name and the full text in 'symbol_text':
+    the importer still applies the plain name with the full text in the plate
+    comment, and the duplicate-claim test still reads the argument list."""
+    symbols = [{'n': 'TESFile::CloseTES', 'symbol_text': 'TESFile::CloseTES(bool)',
+                't': 'func', 'a': 0x1000}]
+    fallback = [
+        # the primary's own name and arguments elsewhere: dropped
+        {'n': 'TESFile::CloseTES', 't': 'func', 'a': 0x1200,
+         'symbol_text': 'public: void __cdecl TESFile::CloseTES(bool) __ptr64'},
+        # its const overload is another function: kept
+        {'n': 'TESFile::CloseTES', 'symbol_text': 'TESFile::CloseTES(bool) const',
+         't': 'func', 'a': 0x1100},
+        {'n': 'TESFile::GetChunkData', 'symbol_text': 'TESFile::GetChunkData(uint)',
+         't': 'func', 'a': 0x1300, 'src': 'pdb'},
+    ]
+    manifest = _manifest([0x1000, 0x1100, 0x1200, 0x1300])
+    program = fg.Program(manifest)
+    for rva in manifest['function_starts']:
+        program.add_function(rva)
+    _program, ns = _run(tmp_path, program=program, manifest=manifest,
+                        symbols=symbols, fallback=fallback)
+    assert [(s['n'], s['a']) for s in ns['FALLBACK_SYMBOLS']] == [
+        ('TESFile::CloseTES', 0x1100), ('TESFile::GetChunkData', 0x1300)]
+    assert program.function_at(0x1000).getName() == 'TESFile::CloseTES'
+    assert 'Symbol: TESFile::CloseTES(bool)' in program.comment_at(0x1000)
+    assert program.function_at(0x1100).getName() == 'TESFile::CloseTES'
+    assert 'Symbol: TESFile::CloseTES(bool) const' in program.comment_at(0x1100)
+    assert program.function_at(0x1300).getName() == 'TESFile::GetChunkData'
+    assert 'Symbol: TESFile::GetChunkData(uint)' in program.comment_at(0x1300)
+    out = capsys.readouterr().out
+    assert 'Dropped 1 fallback symbols' in out
+    assert 'Fallback decorated names sanitised (full text kept in plate comment): 2' in out
+
+
 def test_vtable_signature_skips_a_fallback_overload_of_a_primary_name(tmp_path):
     actor = _class_with_update('RE::Actor', [('Load', 8)])
     vtables = gen.build_vtable_structs({'RE::Actor': actor})
@@ -574,6 +646,10 @@ def test_generated_importer_still_ends_with_run_call(tmp_path):
     ('Foo<void (int)>::Bar(float)', 'Foo<void_(int)>::Bar'),
     ('protected: static class Foo * Foo::instance', 'Foo::instance'),
     ('int (__cdecl* Foo::ptr)(void)', 'Foo::ptr'),
+    ('int (* Foo::ptr)(void)', 'Foo::ptr'),
+    # an argument list that starts with a '__' type is not a declarator
+    ('hkDataArrayNative::setAll(__int64*,int)', 'hkDataArrayNative::setAll'),
+    ('DirectX::_LoadScanline(__m128*,unsigned___int64,void*)', 'DirectX::_LoadScanline'),
     ("RTTI_Queue<struct `anonymous namespace'::Policy,class A::B * __ptr64>",
      "RTTI_Queue<`anonymous_namespace'::Policy,A::B*>"),
     # a trailing qualifier without an argument list is not the name

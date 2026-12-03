@@ -176,6 +176,7 @@ DEFAULT_PROGRAMS = [
     '/Fallout4/Fallout4VR_1_2_72.exe',
     '/FalloutNV/FalloutNV_1_4_0_525.exe',
     '/Starfield/Starfield 1.16.236',
+    '/Fallout76/Project76Profile.exe',
 ]
 
 
@@ -331,6 +332,10 @@ def main():
     ap.add_argument('--sfcmd-minshare', default='')
     ap.add_argument('--rename-telemetry-ns', default='')
     ap.add_argument('--enrich-entry-window', default='')
+    ap.add_argument('--max-heap', default='8g',
+                    help="JVM heap (default 8g; the JVM's own default, a "
+                         "quarter of RAM, is too small for the largest "
+                         "programs)")
     args = ap.parse_args()
 
     args.max_passes = max(1, min(args.max_passes, 8))
@@ -346,10 +351,14 @@ def main():
         print(line)
     print("Apply groups: {}".format(', '.join(sorted(enabled)) or '(none: dry-run)'))
     print("Programs: {}".format(', '.join(args.programs)))
+    print("JVM heap: {}".format(args.max_heap))
 
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
     import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from pyghidra.launcher import HeadlessPyGhidraLauncher
+    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
+    launcher.add_vmargs("-Xmx" + args.max_heap)
+    launcher.start()
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()
