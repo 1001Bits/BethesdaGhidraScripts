@@ -5,6 +5,19 @@ def _skyrim_spec():
     return dict(run_headless.SPOT_CHECKS["skyrim"])
 
 
+def test_full_analysis_runs_once_on_a_clean_import_only():
+    decide = run_headless._full_analysis_decision
+    generic = run_headless.PIPELINE_STAGE_GENERIC
+    enriched = run_headless.PIPELINE_STAGE_ENRICHED + "0" * 64
+    assert decide(True, "", False) == "run"
+    assert decide(True, generic, False) == "run"
+    assert decide(True, generic, True) == "done"
+    assert decide(True, enriched, True) == "done"
+    # an earlier release improved it unanalyzed: never analyzed over that
+    assert decide(True, enriched, False) == "legacy"
+    assert decide(False, "", False) == "off"
+
+
 def test_skyrim_no_longer_requires_obsolete_commonlib_function_names():
     assert _skyrim_spec()["functions"] == []
 

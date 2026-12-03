@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 Headless PyGhidra runner — imports each .exe under exes/<game>/<version>/ into
-a single shared Ghidra project and applies the matching CommonLibImport_*.py
-script.
+a single shared Ghidra project, runs Ghidra's full auto-analysis once on the
+new import (scripts/core/full_analysis.py; --no-analysis skips it) and applies
+the matching CommonLibImport_*.py script.
 
 Usage:
   python scripts/run_headless.py                 # run all
   python scripts/run_headless.py skyrim          # all skyrim versions
   python scripts/run_headless.py skyrim ae       # specific
-  python scripts/run_headless.py f4 ae
+  python scripts/run_headless.py f4 ae --max-heap 12g
 
 Layout:
   exes/skyrim/se/SkyrimSE.exe              -> CommonLibImport_SE.py
@@ -163,6 +164,28 @@ from pyghidra_result import (  # noqa: E402
     end_outer_transaction,
     require_script_success,
 )
+from full_analysis import ANALYZERS_OFF, is_analyzed, run_full_analysis  # noqa: E402
+from runtime_guard import require_tested_jpype  # noqa: E402
+
+NO_ANALYSIS_ENV = "BGS_NO_FULL_ANALYSIS"
+
+
+def _full_analysis_decision(enabled: bool, stage: str, analyzed: bool) -> str:
+    """``run``, ``done``, ``off`` or ``legacy`` for one importer target.
+
+    The analysis runs once, on the clean import, before the importer: the
+    importer's names and types then land on the functions analysis found (on
+    32-bit targets, without .pdata, the importer creates almost none itself).
+    A program an earlier release improved without it is left alone, as
+    re-analysis would run every analyzer over that improvement.
+    """
+    if not enabled:
+        return "off"
+    if analyzed:
+        return "done"
+    if stage in ("", PIPELINE_STAGE_GENERIC):
+        return "run"
+    return "legacy"
 
 
 def _ensure_unpacked(binary: Path) -> Path:
@@ -487,7 +510,7 @@ def _validate_and_bind_program(program, binary: Path, newly_imported: bool):
 
 
 def _run_one(project, game, version, binary, script_path, monitor,
-             import_only=False):
+             import_only=False, analyze=True):
     from ghidra.app.util.importer import MessageLog
     import ghidra
     import java.io
@@ -584,6 +607,8 @@ def _run_one(project, game, version, binary, script_path, monitor,
         script_sha = hashlib.sha256(script_path.read_bytes()).hexdigest()
         info = program.getOptions(Program.PROGRAM_INFO)
         stage = info.getString("BGS Pipeline Stage", "") or ""
+        # Refuses an unsafe project before hours of analysis, not after.
+        action = _enrichment_stage_action(stage, script_sha, newly_imported)
         if newly_imported and not stage:
             baseline_tx = program.startTransaction(
                 "Record clean pre-improvement baseline")
@@ -597,7 +622,23 @@ def _run_one(project, game, version, binary, script_path, monitor,
                     "generic baseline binding")
             program.save("exact identity-bound generic baseline", monitor)
             stage = PIPELINE_STAGE_GENERIC
-        action = _enrichment_stage_action(stage, script_sha, newly_imported)
+        # After the baseline is saved: an interrupted analysis rolls back and
+        # the next run finds the clean, unanalyzed baseline again.
+        decision = _full_analysis_decision(analyze, stage, is_analyzed(program))
+        if decision == "run":
+            print("Running Ghidra's full auto-analysis (tens of minutes to a few "
+                  "hours on a game executable; --no-analysis skips it) ...")
+            ran = run_full_analysis(program, monitor, end_outer_transaction)
+            program.save("full auto-analysis", monitor)
+            print("Analysis complete: {:,} functions; analyzers run: {}.".format(
+                program.getFunctionManager().getFunctionCount(), ", ".join(ran)))
+            leaked = sorted(set(ran) & set(ANALYZERS_OFF))
+            if leaked:
+                print("WARNING: analyzers meant to stay off ran: " + ", ".join(leaked))
+        elif decision == "legacy":
+            print("Note: an earlier release improved this program without "
+                  "Ghidra's full auto-analysis.  Run `python run.py clean` and "
+                  "import again to get it.")
         if action == "skip":
             print("Exact importer already applied; verifying without re-applying.")
             return _verify(program, game, version)
@@ -638,7 +679,14 @@ def main():
     ap.add_argument('version', nargs='?')
     ap.add_argument('--import-only', action='store_true',
                     help='identity-bind and save a generic import; do not improve')
+    ap.add_argument('--no-analysis', action='store_true',
+                    help="skip Ghidra's full auto-analysis of a new import (also: "
+                         "{}=1)".format(NO_ANALYSIS_ENV))
+    ap.add_argument('--max-heap', metavar='SIZE',
+                    help='JVM heap, e.g. 12g (default: the JVM default, a quarter '
+                         'of the RAM)')
     args = ap.parse_args()
+    analyze = not (args.no_analysis or os.environ.get(NO_ANALYSIS_ENV) == "1")
     fg = args.game
     fv = args.version
     targets = discover_targets(fg, fv)
@@ -646,9 +694,16 @@ def main():
         print(f"No targets found in {EXES_ROOT}")
         sys.exit(1)
 
+    require_tested_jpype()
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
     import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    if args.max_heap:
+        from pyghidra.launcher import HeadlessPyGhidraLauncher
+        launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
+        launcher.add_vmargs("-Xmx" + args.max_heap)
+        launcher.start()
+    else:
+        pyghidra.start(install_dir=GHIDRA_DIR)
 
     from ghidra.util.task import ConsoleTaskMonitor
     monitor = ConsoleTaskMonitor()
@@ -682,7 +737,8 @@ def main():
                     continue
                 try:
                     ok = _run_one(project, game, version, binary, script_path,
-                                  monitor, import_only=args.import_only)
+                                  monitor, import_only=args.import_only,
+                                  analyze=analyze)
                     if not ok:
                         failures.append((game, version, "verification failed"))
                 except Exception as e:

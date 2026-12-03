@@ -458,7 +458,8 @@ python scripts/commonlibnvse/parse_commonlib_types.py  # attested FNV layout
 python scripts/run_headless.py                # all targets
 python scripts/run_headless.py skyrim         # all skyrim versions
 python scripts/run_headless.py skyrim ae      # specific target
-python scripts/run_headless.py f4 ae
+python scripts/run_headless.py f4 ae --max-heap 12g
+python scripts/run_headless.py skyrim se --no-analysis   # skip the full auto-analysis
 
 # Build a clean Starfield layout baseline without applying generated names
 python scripts/run_headless.py starfield sf --import-only
@@ -475,6 +476,18 @@ python scripts/quality_gate.py
 # Improve everything in Combined; steps have stable names (see --help)
 python scripts/enrich_combined.py --only skyrim-17104
 ```
+
+A new import gets Ghidra's full auto-analysis once, before the importer runs,
+with Function ID turned off because it names game functions after library
+code (Decompiler Parameter ID and the aggressive instruction finder, off by
+default for executables this size, stay off). On a game
+executable this takes tens of minutes to a few hours; `--no-analysis` (or
+`BGS_NO_FULL_ANALYSIS=1`) skips it. A program an earlier release imported
+without the analysis keeps its state; run `python run.py clean` and import it
+again to get the analysis. Started directly, `run_headless.py` refuses a JPype
+build other than the one `requirements.lock.txt` pins for your Python (JPype
+1.8.x makes PyGhidra print "Java slot is null" errors); `BGS_ALLOW_UNTESTED_JPYPE=1`
+runs it anyway.
 
 The generators resolve the locked LLVM under `tools/llvm/bin` themselves, so a
 direct `parse_commonlib_types.py` run no longer picks up whatever `clang` is on
