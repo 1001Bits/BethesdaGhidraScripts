@@ -37,6 +37,7 @@ import os
 import sys
 import re
 import hashlib
+from collections import defaultdict
 
 SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))
@@ -48,7 +49,11 @@ sys.path.append(os.path.join(os.path.dirname(SCRIPT_DIR), 'commonlibsf'))
 
 from pe_layout import PELayout, attach_section, x64_runtime_function_starts
 from bytesig_evidence import load_validated as _load_bytesig_evidence
-from vtable_label_check import validate_vtable_labels_for_layouts
+from vtable_label_check import (
+    SectionImage, validate_symbol_vtable_labels, validate_vtable_labels_for_layouts,
+    write_dropped_csv)
+from f4_layouts import layout_patcher as _layout_patcher
+from rtti_port import port_rtti_labels as _port_rtti_labels
 
 COMMONLIB_INCLUDE = os.path.join(PROJECT_DIR, 'extern', 'CommonLibF4', 'include')
 FALLOUT_H         = os.path.join(COMMONLIB_INCLUDE, 'RE', 'Fallout.h')
@@ -279,10 +284,65 @@ def validate_vtable_labels(symbols, layouts, class_labels=None):
     author.  A NiRTTI object is filled at runtime, so zero bytes in the image
     leave it unverifiable -- dropped, never confirmed.
     """
-    return validate_vtable_labels_for_layouts(
+    results = validate_vtable_labels_for_layouts(
         symbols, layouts, class_labels,
         report_dir=_report_dir(),
         strict_keys=('v',), rtti_keys=('v',))
+    results.update(_validate_desktop_rtti_labels(symbols, layouts))
+    return results
+
+
+# Flat runtimes: their IDs come from the library author.  VR ('v') is not one.
+DESKTOP_KEYS = ('og', 'ng', 'a', '221', '240')
+
+
+def _validate_desktop_rtti_labels(symbols, layouts):
+    """RTTI_/NiRTTI_ labels of the flat runtimes, checked like their VTABLE_
+    labels: dropped where the executable refutes them (its TypeDescriptor /
+    file-backed NiRTTI name is another class), kept where nothing can be
+    compared -- lambda closures, function types, NiRTTI objects that a dynamic
+    initializer fills (zero in the image).  Fallout 4 VR stays strict.
+    """
+    results = {}
+    for key in sorted(layouts):
+        layout = layouts[key]
+        if key not in DESKTOP_KEYS or layout is None:
+            continue
+        image = None
+        for prefix in ('RTTI_', 'NiRTTI_'):
+            ids = {(s.get('n'), s[key]): s.get('id', '') for s in symbols
+                   if isinstance(s.get(key), int)
+                   and str(s.get('n', '')).startswith(prefix)}
+            if not ids:
+                continue
+            image = image or SectionImage.from_layout(layout)
+            tag = prefix.rstrip('_').lower()
+            result = validate_symbol_vtable_labels(
+                symbols, key, image, strict=False, prefix=prefix)
+            results['{}:{}'.format(key, tag)] = result
+            print('{} label check [{}]: {}'.format(prefix, key, result.summary()))
+            write_dropped_csv(os.path.join(
+                _report_dir(), 'vtable_labels_dropped_{}_{}.csv'.format(key, tag)),
+                result, ids)
+    return results
+
+
+def place_rtti_labels(symbols, layouts):
+    """Place RTTI_ labels in staged flat runtimes whose database lacks the ID.
+
+    CommonLibF4's IDs_RTTI.h carries 1.11.x TypeDescriptor IDs only; NG
+    1.10.984 numbers its TypeDescriptors differently, so no NG RTTI_ label
+    resolved.  rtti_port.py carries a label over by its exact decorated
+    TypeDescriptor name, proven in a staged sibling (see there).
+    """
+    keys = [key for key in DESKTOP_KEYS if layouts.get(key) is not None]
+    if not keys:
+        return []
+    images = {key: SectionImage.from_layout(layouts[key]) for key in keys}
+    placed = _port_rtti_labels(symbols, images, targets=keys, sources=keys)
+    for symbol, key in placed:
+        _validate_symbol_offsets(symbol, 'label', {key: layouts[key]})
+    return placed
 
 
 # A descriptor that ends in a single-letter uppercase qualified path is an
@@ -339,6 +399,38 @@ def _enrich_symbols(symbols_list, structs):
         print(f'Skipped {skipped} symbols with uninstantiated template params in signature')
 
 
+def plain_symbol_names(entries, rva_key):
+    """Name every entry by its plain qualified name (``sanitize_symbol_name``).
+
+    The community 1.11.221 / 1.11.240 PDB publics are demangled declarations:
+    ``BSReadWriteLock::UnlockRead(void)``, ``public: virtual void __cdecl ...``
+    or text cut off inside the argument list.  The importer always applied the
+    sanitised name; now the JSON carries it too, and ``symbol_text`` keeps the
+    full text for the importer's plate comment and the generator's overload
+    test (same name AND arguments as a primary elsewhere = a duplicate claim).
+    Overloads keep the one plain name at their own addresses, exactly like
+    the generator's fallback overloads.  Returns ``(entries, stats)``.
+    """
+    from ghidra_import_gen import sanitize_symbol_name
+    out, renamed = [], 0
+    for entry in entries:
+        raw = entry.get('n') or ''
+        clean = sanitize_symbol_name(raw)
+        if clean and clean != raw and 'symbol_text' not in entry:
+            entry = dict(entry, n=clean, symbol_text=raw)
+            renamed += 1
+        out.append(entry)
+    rvas, texts = defaultdict(set), defaultdict(set)
+    for entry in out:
+        if entry.get(rva_key) is not None:
+            rvas[entry['n']].add(entry[rva_key])
+            texts[entry['n']].add(entry.get('symbol_text') or entry['n'])
+    shared = [name for name, found in rvas.items()
+              if len(found) > 1 and len(texts[name]) > 1]
+    return out, {'renamed': renamed, 'shared_names': len(shared),
+                 'shared_addresses': sum(len(rvas[name]) for name in shared)}
+
+
 # Per-version output config.  VR has no fallback symbol pool: the IDA/PDB
 # fallback names are functions, whose NG-era IDs (>= 2M) do not exist in the
 # legacy-only VR database.
@@ -367,6 +459,16 @@ F4_TARGETS = (
     ('f4_221', 'CommonLibImport_F4_221.py', '[]',  '221.csv', []),
     ('f4_240', 'CommonLibImport_F4_240.py', None,  '240.csv', []),
 )
+
+# Per-runtime record/enum rewrites measured in that runtime's executable
+# (f4_layouts.py): the pinned headers carry one layout per class, and NG
+# 1.10.984 / 1.11.240 differ from it.  OG / AE / 1.11.221 / flat VR have no
+# binary evidence yet and keep the header shapes.  CommonLibF4VR replaces this
+# table with its own VR entry.
+LAYOUT_PATCHES = {
+    'f4_ng': _layout_patcher('ng'),
+    'f4_240': _layout_patcher('240'),
+}
 
 
 def _allow_vtable_emission(version, anchor_path, shift_map_path):
@@ -454,6 +556,7 @@ def main():
     # The 'a' key stays as AE for backward compatibility with the generator.
     symbols, vtable_classes = build_primary_symbols(
         func_syms, label_syms, addr_lib, target_layouts)
+    place_rtti_labels(symbols, target_layouts)
     validate_vtable_labels(symbols, target_layouts, vtable_classes)
 
     # Do not reinterpret ``__`` as a namespace separator.  Bethesda rename
@@ -862,6 +965,13 @@ def main():
         elif fb_json is None:
             fb_json = fallback_json_ae
         fb_json = _merge_bytesig_csv(fb_json, ver)
+        fb_entries, plain = plain_symbol_names(_json.loads(fb_json), rva_key)
+        if plain['renamed']:
+            fb_json = _json.dumps(fb_entries, separators=(',', ':'))
+            print('  plain fallback names: {:,} renamed (full text kept in '
+                  'symbol_text); {:,} names shared by overloads at {:,} '
+                  'addresses'.format(plain['renamed'], plain['shared_names'],
+                                     plain['shared_addresses']))
         parse_args = list(base_parse_args) + list(parse_defines)
         enums, structs, template_source = collect_types(
             FALLOUT_H, RE_INCLUDE, parse_args,
@@ -871,6 +981,11 @@ def main():
             # Clang ABI explicit rather than re-inferring it from macro flags.
             target_arch='x64')
         print(f'  found {len(enums)} enums, {len(structs)} structs/classes')
+
+        # Before signatures, vtables and flattening read the records.
+        layout_patch = LAYOUT_PATCHES.get(ver)
+        if layout_patch is not None:
+            layout_patch(structs, enums)
 
         _enrich_symbols(symbols, structs)
         # Serialize AFTER improvement: _enrich_symbols mutates 'sd'

@@ -92,6 +92,17 @@ base.F4_TARGETS = (
      ['-DENABLE_FALLOUT_VR=1'] + _MSVC_PARSE_FLAGS),
 )
 
+# CommonLibF4VR's VR layouts still carry flat-Fallout-4 shapes for a few classes
+# (shader material/data, Sky, ActorValueInfo, the VM's suspend queues).  The
+# 'clf4vr' table of scripts/commonlibf4/f4_layouts.py rewrites them to the sizes
+# Fallout4VR.exe allocates; it is written against THIS parse, never the flat one.
+# Loaded by explicit path for the same reason as the vtable policy above.
+_layouts_spec = importlib.util.spec_from_file_location(
+    'clf4vr_f4_layouts', os.path.join(F4_DIR, 'f4_layouts.py'))
+_f4_layouts = importlib.util.module_from_spec(_layouts_spec)
+_layouts_spec.loader.exec_module(_f4_layouts)
+base.LAYOUT_PATCHES = {'f4_vr': _f4_layouts.layout_patcher('clf4vr')}
+
 # Two headers are shadowed at parse time.  Both shims are regenerated from the
 # submodule on every run -- so they cannot go stale -- and both fail loudly if
 # the text they key on disappears, rather than silently doing nothing.
