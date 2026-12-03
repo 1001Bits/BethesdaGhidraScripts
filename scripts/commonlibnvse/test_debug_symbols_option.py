@@ -85,6 +85,37 @@ def test_function_table_keeps_only_known_non_debug_origins_when_off(tmp_path):
     assert len(pdb_naming._load_function_names(path, True)) == 4
 
 
+@pytest.mark.parametrize('origin', ['XBOX_PDB', 'XBOX_RETAIL_PDB', 'XBOX_DEBUG_PDB', 'UNTAGGED'])
+def test_every_xbox_origin_is_a_debug_origin(origin):
+    assert pdb_naming.is_debug_origin(origin)
+    assert not pdb_naming.is_debug_origin('COMMUNITY')
+    assert not pdb_naming.is_debug_origin('GENERATED')
+
+
+def test_xbox_names_fall_back_to_their_public_name_when_off(tmp_path):
+    path = tmp_path / 'names.csv'
+    path.write_text('# 0xRVA|qualified_name|origin|confidence|source_file|public_name|public_origin\n'
+                    '0x00000010|A::Retail|XBOX_RETAIL_PDB||a.cpp|A::Community|COMMUNITY\n'
+                    '0x00000020|B::Debug|XBOX_DEBUG_PDB||b.cpp\n'
+                    '0x00000030|C::Retail|XBOX_RETAIL_PDB||c.cpp|C::Unknown|UNTAGGED\n'
+                    '0x00000040|D::Scraped|COMMUNITY||d.cpp\n', encoding='utf-8')
+    assert pdb_naming._load_function_names(path, True) == [
+        (0x10, 'A::Retail'), (0x20, 'B::Debug'), (0x30, 'C::Retail'), (0x40, 'D::Scraped')]
+    # without debug symbols an Xbox name gives way to its public name, if it has one
+    assert pdb_naming._load_function_names(path, False) == [
+        (0x10, 'A::Community'), (0x40, 'D::Scraped')]
+    assert pdb_naming._load_function_source_files(path, False) == {0x10: 'a.cpp', 0x40: 'd.cpp'}
+
+
+def test_data_labels_from_the_xbox_builds_are_left_out_when_off(tmp_path):
+    path = tmp_path / 'labels.csv'
+    path.write_text('0x00000010|A::ms_RTTI|XBOX_RETAIL_PDB\n'
+                    '0x00000020|g_Debug|XBOX_DEBUG_PDB\n'
+                    '0x00000030|g_Scraped|COMMUNITY\n', encoding='utf-8')
+    assert [n for _r, n in pdb_naming._load_data_labels(path, False)] == ['g_Scraped']
+    assert len(pdb_naming._load_data_labels(path, True)) == 3
+
+
 def test_function_table_accepts_a_source_file_column(tmp_path):
     path = tmp_path / 'names.csv'
     path.write_text('0x00000010|A::FromPdb|XBOX_PDB||actor.cpp\n'

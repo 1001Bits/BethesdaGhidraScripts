@@ -43,7 +43,7 @@ and compared again; a better verdict is kept with its rule marked
 ``canon:``.
 
 Reference rows fall into tiers by origin: the ``--truth`` origins (default
-``XBOX_PDB`` and ``COMMUNITY`` of a pipe list, ``USER_DEFINED`` and
+the ``XBOX_*`` PDB origins and ``COMMUNITY`` of a pipe list, ``USER_DEFINED`` and
 ``IMPORTED`` of an export) are ground truth; every other origin (``GUESS``,
 ``UNTAGGED``, ``GENERATED``, ``ANALYSIS`` ...) is reported on its own, and a
 row at an RVA the reference does not list is ``absent``.  Precision is
@@ -98,7 +98,8 @@ from vtable_name_reconciler import split_qualified  # noqa: E402
 OUT_DIR = REPO / "build" / "evidence" / "name_scores"
 EXACT, LEAF, CLASS, WRONG, UNKNOWN = "exact", "leaf_only", "class_only", "wrong", "unknown"
 VERDICTS = (EXACT, LEAF, CLASS, WRONG, UNKNOWN)
-DEFAULT_TRUTH = ("XBOX_PDB", "COMMUNITY", "USER_DEFINED", "IMPORTED")
+DEFAULT_TRUTH = ("XBOX_PDB", "XBOX_RETAIL_PDB", "XBOX_DEBUG_PDB", "COMMUNITY",
+                 "USER_DEFINED", "IMPORTED")
 TRUTH, ABSENT, UNTAGGED = "truth", "absent", "untagged"
 ALL_KINDS = "*"
 DETAIL_FIELDS = ["table", "kind", "rva", "name", "verdict", "rule", "tier", "ref_name",

@@ -28,7 +28,9 @@ Sources 2 and 3, the string / global / call-graph pairings and the PDB
 signatures and locals all come from the Xbox debug builds' symbols
 (``DEBUG_SYMBOL_SOURCES``); ``build_fallback_symbols(debug_symbols=False)``
 or ``BGS_FNV_DEBUG_SYMBOLS=0`` leaves them out, and with them every table row
-that cannot be attributed to another origin.
+that cannot be attributed to another origin (``is_debug_origin``).  A function
+row named from the Xbox builds may carry the name another origin gives it;
+that public name is used instead.
 
 Returns a list of symbol entries shaped for the FNV pipeline's
 ``fallback_symbols_json`` slot:
@@ -95,6 +97,13 @@ def debug_symbols_enabled() -> bool:
     """``BGS_FNV_DEBUG_SYMBOLS=0`` opts out of the Xbox debug-build symbols."""
     return os.environ.get('BGS_FNV_DEBUG_SYMBOLS', '1').strip().lower() not in (
         '0', 'no', 'false', 'off')
+
+
+def is_debug_origin(origin: str) -> bool:
+    """A table origin the switch drops: the Xbox builds (``XBOX_PDB``,
+    ``XBOX_RETAIL_PDB``, ``XBOX_DEBUG_PDB``) or no known origin at all."""
+    origin = origin.strip()
+    return origin.startswith('XBOX') or origin in ('UNTAGGED', '')
 
 
 def _verified_entry_source(source: str) -> bool:
@@ -384,9 +393,12 @@ def _load_xbox_vtable_methods() -> List[Tuple[int, str]]:
 def _function_table_rows(path: Path, debug_symbols: bool = True):
     """Yield the fields of each fnv_function_names.csv row the switch keeps.
 
-    Rows are ``0xRVA|qualified name|origin|confidence[|source file]``.  Without
-    debug symbols only rows whose origin is known and is not the Xbox builds
-    are kept: an untagged name may have come from them.
+    Rows are ``0xRVA|qualified name|origin|confidence[|source file
+    [|public name|public origin]]``.  Without debug symbols only rows whose
+    origin is known and is not the Xbox builds are kept: an untagged name may
+    have come from them.  A row whose name comes from the Xbox builds can
+    carry the name another origin gives the same function; without debug
+    symbols that public name stands in for it.
     """
     if not path.is_file():
         return
@@ -396,8 +408,10 @@ def _function_table_rows(path: Path, debug_symbols: bool = True):
         p = ln.split('|')
         if len(p) < 3:
             continue
-        if not debug_symbols and p[2] in ('XBOX_PDB', 'UNTAGGED'):
-            continue
+        if not debug_symbols and is_debug_origin(p[2]):
+            if len(p) < 7 or not p[5].strip() or is_debug_origin(p[6]):
+                continue
+            p = [p[0], p[5], p[6], '', p[4]]
         yield p
 
 
@@ -440,7 +454,7 @@ def _load_data_labels(path: Path, debug_symbols: bool = True) -> List[Tuple[int,
         p = ln.split('|')
         if len(p) < 3:
             continue
-        if not debug_symbols and p[2] in ('XBOX_PDB', 'UNTAGGED'):
+        if not debug_symbols and is_debug_origin(p[2]):
             continue
         try:
             out.append((normalize_address(int(p[0], 16), 'RVA'), p[1].strip()))

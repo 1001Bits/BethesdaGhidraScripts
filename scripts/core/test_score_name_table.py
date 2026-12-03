@@ -111,6 +111,21 @@ def test_pipe_reference_columns_come_from_the_header_comment(tmp_path):
     assert rows[0x3000] == snt.RefName("Guess::It", "GUESS", "medium")
 
 
+def test_pipe_reference_with_public_name_columns_and_xbox_truth(tmp_path):
+    header = ("# names: 0xRVA|qualified_name|origin|confidence|source_file"
+              "|public_name|public_origin\n# ADDRESS_COORDINATE=RVA\n")
+    path = tmp_path / "ref.csv"
+    path.write_text(header
+                    + "0x00001000|Actor::Update|XBOX_RETAIL_PDB||actor.cpp|Actor::Tick|COMMUNITY\n"
+                    + "0x00002000|Actor::Kill|XBOX_DEBUG_PDB||actor.cpp\n"
+                    + "0x00003000|Guess::It|GUESS|low|\n", encoding="utf-8")
+    _meta, rows = snt.read_reference(path)
+    assert rows[0x1000] == snt.RefName("Actor::Update", "XBOX_RETAIL_PDB", "")
+    assert rows[0x2000] == snt.RefName("Actor::Kill", "XBOX_DEBUG_PDB", "")
+    assert [snt.tier_of(rows[rva], snt.DEFAULT_TRUTH) for rva in (0x1000, 0x2000, 0x3000)] == [
+        "truth", "truth", "GUESS"]
+
+
 def test_pipe_reference_without_column_names_is_untagged(tmp_path):
     path = _pipe(tmp_path, [(0x1000, "A::B", "A::B() text")],
                  header="# string_anchor: PC RVA | qualified name | source string text\n")
