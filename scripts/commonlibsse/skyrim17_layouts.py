@@ -21,6 +21,9 @@ upstream's FirstPersonState size), and the comment there says so.
 
 Fail closed: a record, enum or vtable is rewritten only when its parsed shape is
 exactly the 1.6 one this module was written against.
+
+The record machinery (:class:`RecordPatch`, :func:`apply_record_patches`) also
+applies the per-runtime header corrections of ``skyrim_header_fixes``.
 """
 
 from __future__ import annotations
@@ -66,18 +69,24 @@ class Splice:
 
 
 class RecordPatch:
-    """1.6 -> 1.7 rewrite of one record.
+    """Rewrite of one record from its parsed (``source``) shape.
 
-    ``anchors`` are ``(field name, 1.6 offset)`` pairs and ``base_anchors``
-    ``(base name, 1.6 offset)`` pairs that must exist before patching.
+    ``anchors`` are ``(field name, source offset)`` pairs and ``base_anchors``
+    ``(base name, source offset)`` pairs that must exist before patching.
+    ``absorbers`` are ``(record name, Splice)`` pairs for records that embed
+    this one by value but keep their own (binary-proven) size: the splice
+    rewrites that member in place (and in every record deriving from the
+    absorber), and the generic size propagation skips them.
     """
 
     def __init__(self, name, old_size, new_size, splices, anchors=(),
-                 base_anchors=()):
+                 base_anchors=(), absorbers=(), source='1.6'):
         self.name, self.old_size, self.new_size = name, old_size, new_size
         self.splices = tuple(splices)
         self.anchors = tuple(anchors)
         self.base_anchors = tuple(base_anchors)
+        self.absorbers = tuple(absorbers)
+        self.source = source
 
 
 _BSFIXEDSTRING = 'struct:RE::detail::BSFixedString<char>'
@@ -453,11 +462,11 @@ def _splice_record(st: dict, splice: Splice, base_off: int = 0,
             blob = _grow_blob(f, delta)
             kept.append(blob)
         else:
-            raise LayoutPatchError('{}: field {} at {:#x} straddles the 1.7 '
+            raise LayoutPatchError('{}: field {} at {:#x} straddles the '
                                    'splice at {:#x}'.format(
                                        st['full_name'], f['name'], start, lo))
     if validate and [f['name'] for f in removed] != list(splice.expect):
-        raise LayoutPatchError('{}: 1.6 fields {} in [{:#x}, {:#x}) are not {}'.format(
+        raise LayoutPatchError('{}: parsed fields {} in [{:#x}, {:#x}) are not {}'.format(
             st['full_name'], [f['name'] for f in removed], lo, hi,
             list(splice.expect)))
     if blob is None:
@@ -466,7 +475,7 @@ def _splice_record(st: dict, splice: Splice, base_off: int = 0,
             if isinstance(spec, tuple):
                 _kind, name, offset, rename = spec
                 if name not in by_name:
-                    raise LayoutPatchError('{}: no 1.6 field {} to move'.format(
+                    raise LayoutPatchError('{}: no parsed field {} to move'.format(
                         st['full_name'], name))
                 field = dict(by_name[name], offset=base_off + offset)
                 if rename:
@@ -519,11 +528,14 @@ def _embedding_count(type_: str, target: str) -> int:
         type_, count = m.group(1), count * int(m.group(2))
 
 
-def _dependents(structs: dict, name: str):
-    """(record, base offset) deriving from ``name``; (record, field) embedding it."""
+def _dependents(structs: dict, name: str, skip: frozenset = frozenset()):
+    """(record, base offset) deriving from ``name``; (record, field) embedding it.
+
+    Records named in ``skip`` (absorbers, see :class:`RecordPatch`) are left out.
+    """
     derived, embedders = [], []
     for st in structs.values():
-        if st['full_name'] == name:
+        if st['full_name'] == name or st['full_name'] in skip:
             continue
         for base, offset in st.get('pdb_bases', []):
             if base == name:
@@ -539,17 +551,19 @@ def _dependents(structs: dict, name: str):
 
 
 def _propagate(structs: dict, name: str, op, delta: int, log: list,
-               seen: Optional[set] = None, depth: int = 0):
+               seen: Optional[set] = None, depth: int = 0,
+               skip: frozenset = frozenset()):
     """Carry a record change to everything deriving from or embedding it.
 
     ``op(record, base_offset)`` applies the change to a record holding the
     changed class at ``base_offset``.  Clang lists every nested base, so a
-    record can be reached twice; ``seen`` applies the change once.
+    record can be reached twice; ``seen`` applies the change once.  Records
+    named in ``skip`` are not touched.
     """
     if depth > 16:
         raise LayoutPatchError('layout propagation does not terminate at ' + name)
     seen = set() if seen is None else seen
-    derived, embedders = _dependents(structs, name)
+    derived, embedders = _dependents(structs, name, skip)
     for st, offset in derived:
         if id(st) in seen:
             continue
@@ -561,7 +575,7 @@ def _propagate(structs: dict, name: str, op, delta: int, log: list,
         log.append('{} (derives {} at {:#x})'.format(st['full_name'], name, offset))
         _propagate(structs, st['full_name'],
                    lambda s, o, _op=op, _b=offset: _op(s, o + _b),
-                   delta, log, seen, depth + 1)
+                   delta, log, seen, depth + 1, skip)
     for st, field, count in embedders:
         if st.get('record_kind') == 'union':
             raise LayoutPatchError('{} embeds {} in a union'.format(
@@ -572,19 +586,107 @@ def _propagate(structs: dict, name: str, op, delta: int, log: list,
         _propagate(structs, st['full_name'],
                    lambda s, o, _n=field['name'], _s=start, _g=grow:
                    _grow_member(s, _n, o + _s, _g),
-                   grow, log, seen, depth + 1)
+                   grow, log, seen, depth + 1, skip)
 
 
 def _check_anchors(st: dict, patch: RecordPatch) -> None:
     if st.get('size') != patch.old_size:
-        raise LayoutPatchError('{} is {:#x} bytes, not the 1.6 {:#x}'.format(
-            patch.name, st.get('size', 0), patch.old_size))
+        raise LayoutPatchError('{} is {:#x} bytes, not the {} {:#x}'.format(
+            patch.name, st.get('size', 0), patch.source, patch.old_size))
     fields = {(f['name'], f['offset']) for f in st['fields']}
     missing = [a for a in patch.anchors if a not in fields]
     bases = set(map(tuple, st.get('pdb_bases', [])))
     missing += [a for a in patch.base_anchors if a not in bases]
     if missing:
-        raise LayoutPatchError('{} lacks its 1.6 anchors {}'.format(patch.name, missing))
+        raise LayoutPatchError('{} lacks its {} anchors {}'.format(
+            patch.name, patch.source, missing))
+
+
+def _value_types(type_: str):
+    """Record names a field type holds by value (``struct:X``, arrays of it)."""
+    while True:
+        m = _ARR_RE.match(type_)
+        if not m:
+            break
+        type_ = m.group(1)
+    if type_.startswith('struct:'):
+        yield type_[len('struct:'):]
+
+
+def _require_field_types(structs: dict, patch: RecordPatch) -> None:
+    """Every by-value record type a patch introduces must have been parsed."""
+    for splice in patch.splices + tuple(s for _n, s in patch.absorbers):
+        for spec in splice.fields:
+            if isinstance(spec, tuple):
+                continue
+            for name in _value_types(spec['type']):
+                if name not in structs:
+                    raise LayoutPatchError('{}: field {} needs the unparsed type {}'.format(
+                        patch.name, spec['name'], name))
+
+
+def _apply_absorbers(structs: dict, patch: RecordPatch, log: list) -> frozenset:
+    """Rewrite each absorber's embedded member in place; return the records to skip."""
+    skip = set()
+    for name, splice in patch.absorbers:
+        rec = structs.get(name)
+        if rec is None:
+            raise LayoutPatchError('{}: absorber {} was not parsed'.format(patch.name, name))
+        if splice.delta:
+            raise LayoutPatchError('{}: absorber {} must keep its size'.format(
+                patch.name, name))
+        _splice_record(rec, splice, validate=True)
+        log.append('{} (absorbs {} in place)'.format(name, patch.name))
+        touched = [name]
+
+        def op(s, o, _sp=splice, _t=touched):
+            _splice_record(s, _sp, o)
+            _t.append(s['full_name'])
+
+        _propagate(structs, name, op, 0, log)
+        skip.update(touched)
+    return frozenset(skip)
+
+
+def apply_record_patches(structs: dict, record_patches: Iterable[RecordPatch],
+                         summary: dict, extra_derived: Optional[dict] = None,
+                         target: str = '1.7', require_types: bool = False) -> None:
+    """Apply ``record_patches`` in order, each with its dependents.
+
+    Fails closed (:class:`LayoutPatchError`) when a target is missing, is not
+    the shape its patch was written against, or ends at another size.
+    ``summary['records']`` / ``summary['propagated']`` collect the changes.
+    """
+    extra_derived = extra_derived or {}
+    for patch in record_patches:
+        st = structs.get(patch.name)
+        if st is None:
+            raise LayoutPatchError('{} layout target {} was not parsed'.format(
+                target, patch.name))
+        _check_anchors(st, patch)
+        if require_types:
+            _require_field_types(structs, patch)
+        skip = _apply_absorbers(structs, patch, summary['propagated'])
+        for splice in patch.splices:
+            _splice_record(st, splice, validate=True)
+            _propagate(structs, patch.name,
+                       lambda s, o, _sp=splice: _splice_record(s, _sp, o),
+                       splice.delta, summary['propagated'], skip=skip)
+            for extra, offset, size in extra_derived.get(patch.name, ()):
+                rec = structs.get(extra)
+                if rec is None:
+                    continue
+                if rec.get('size') != size:
+                    raise LayoutPatchError('{} is {:#x} bytes, not the {} {:#x}'.format(
+                        extra, rec.get('size', 0), patch.source, size))
+                _splice_record(rec, splice, offset)
+                summary['propagated'].append('{} (derives {} at {:#x})'.format(
+                    extra, patch.name, offset))
+        if st['size'] != patch.new_size:
+            raise LayoutPatchError('{} patched to {:#x}, expected {:#x}'.format(
+                patch.name, st['size'], patch.new_size))
+        summary['records'].append('{} {:#x}->{:#x}'.format(
+            patch.name, patch.old_size, patch.new_size))
 
 
 def _new_record(spec: dict, structs: dict) -> dict:
@@ -656,31 +758,7 @@ def apply_ae17_layouts(structs: dict, enums: dict,
             continue
         structs[spec['full_name']] = _new_record(spec, structs)
         summary['new'].append(spec['full_name'])
-    for patch in record_patches:
-        st = structs.get(patch.name)
-        if st is None:
-            raise LayoutPatchError('1.7 layout target {} was not parsed'.format(patch.name))
-        _check_anchors(st, patch)
-        for splice in patch.splices:
-            _splice_record(st, splice, validate=True)
-            _propagate(structs, patch.name,
-                       lambda s, o, _sp=splice: _splice_record(s, _sp, o),
-                       splice.delta, summary['propagated'])
-            for extra, offset, size in EXTRA_DERIVED.get(patch.name, ()):
-                rec = structs.get(extra)
-                if rec is None:
-                    continue
-                if rec.get('size') != size:
-                    raise LayoutPatchError('{} is {:#x} bytes, not the 1.6 {:#x}'.format(
-                        extra, rec.get('size', 0), size))
-                _splice_record(rec, splice, offset)
-                summary['propagated'].append('{} (derives {} at {:#x})'.format(
-                    extra, patch.name, offset))
-        if st['size'] != patch.new_size:
-            raise LayoutPatchError('{} patched to {:#x}, expected {:#x}'.format(
-                patch.name, st['size'], patch.new_size))
-        summary['records'].append('{} {:#x}->{:#x}'.format(
-            patch.name, patch.old_size, patch.new_size))
+    apply_record_patches(structs, record_patches, summary, EXTRA_DERIVED)
     for name, rewrite in ENUM_PATCHES:
         en = enums.get(name)
         if en is None:

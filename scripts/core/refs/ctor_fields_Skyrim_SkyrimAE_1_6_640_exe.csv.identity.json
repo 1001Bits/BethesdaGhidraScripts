@@ -1,0 +1,8 @@
+{
+  "address_coordinate": "NONE",
+  "evidence_sha256": "28f41067fa70edd884599667472c5b127c6440a4602b8fb4d23feca6bda8c5a7",
+  "kind": "ctor_fields",
+  "program_name": "SkyrimSE.exe",
+  "schema": "bgs-enrichment-evidence-v2",
+  "target_sha256": "d3c4f588b942e73a54240497886e35f094a3641ed2a7173332100eaf1c90ea60"
+}

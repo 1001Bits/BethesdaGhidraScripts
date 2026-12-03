@@ -295,9 +295,14 @@ def test_only_the_1_7_104_runtime_is_rewritten():
     source = (HERE / 'parse_commonlib_types.py').read_text(encoding='utf-8')
     start = source.index('\nVERSIONS = {')
     versions = source[start:source.index('\n}\n', start)]
-    assert versions.count("'layout_patch'") == 1
+    assert '_apply_ae17_layouts' not in versions
     block = versions[versions.index("'17104': {"):]
-    assert "'layout_patch': _apply_ae17_layouts" in block[:block.index('},')]
+    assert "'layout_patch': _runtime_layout_patch('17104')" in block[:block.index('},')]
+    # The per-runtime hook runs the 1.7 rewrite for 17104 alone
+    # (test_skyrim_header_fixes.test_runtime_hook_runs_the_1_7_rewrite_only_for_17104).
+    hooks = (HERE / 'skyrim_header_fixes.py').read_text(encoding='utf-8')
+    assert hooks.count('apply_ae17_layouts(structs, enums)') == 1
+    assert "if runtime == '17104':" in hooks
     # Applied after the PDB merge, before vtables and flattening.
     run = source[source.index('def run_version('):source.index('def _detect_exe_versions(')]
     assert (run.index('pdb_structs.items()') < run.index('layout_patch(structs, enums)')

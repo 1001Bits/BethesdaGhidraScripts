@@ -30,6 +30,7 @@ SSE_DIR = os.path.join(SCRIPTS_DIR, 'commonlibsse')
 sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'core'))
 sys.path.insert(0, SSE_DIR)
 import parse_commonlib_types as base  # noqa: E402
+from skyrim_header_fixes import runtime_layout_patch  # noqa: E402
 
 CLVR_INCLUDE = os.path.join(PROJECT_DIR, 'extern', 'CommonLibVR', 'include')
 OPENVR_INC = os.path.join(PROJECT_DIR, 'extern', 'CommonLibVR', 'extern', 'openvr', 'headers')
@@ -114,6 +115,9 @@ base.VERSIONS = {
     'svr': {
         'defines': ['-DENABLE_SKYRIM_VR=1'] + _EXTRA_INCLUDES,   # -> EXCLUSIVE_SKYRIM_VR (true VR layout)
         'output': os.path.join(base.OUTPUT_DIR, 'CommonLibImport_CLVR_VR.py'),
+        # Records SkyrimVR.exe proves the CommonLibVR headers wrong on
+        # (commonlibsse/skyrim_header_fixes.py, runtime 'vr').
+        'layout_patch': runtime_layout_patch('vr'),
     },
 }
 

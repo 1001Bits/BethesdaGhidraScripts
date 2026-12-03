@@ -49,7 +49,7 @@ PROJECT_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 sys.path.append(os.path.join(os.path.dirname(SCRIPT_DIR), 'commonlibsf'))
 from pe_layout import PELayout, attach_section, x64_runtime_function_starts
 from bytesig_evidence import load_validated as _load_bytesig_evidence
-from skyrim17_layouts import apply_ae17_layouts as _apply_ae17_layouts
+from skyrim_header_fixes import runtime_layout_patch as _runtime_layout_patch
 from vtable_policy import allow_vtable_emission as _allow_vtable_emission
 from vtable_label_check import validate_vtable_labels_for_layouts
 
@@ -187,6 +187,31 @@ def validate_vtable_labels(symbols, layouts, class_labels=None):
         id_fields=RUNTIME_ID_FIELDS)
 
 
+def layout_check_descriptions(version, structs, vtable_structs, output_path):
+    """Opt-in (``BGS_LAYOUT_CHECK=1``): per-record Ghidra descriptions with the
+    verdict of core/layout_binary_check.py -- the size the staged executable
+    itself allocates / frees vs the generated size.  Advisory only: no layout
+    is changed.  Off (the default) returns None, so the importer is unchanged.
+    """
+    if os.environ.get('BGS_LAYOUT_CHECK', '').strip() != '1':
+        return None
+    import layout_binary_check
+    _binding, analyzed = _target_binding(version)
+    if analyzed is None:
+        print('Layout check [{}]: no staged executable; skipped'.format(version))
+        return None
+    importer = os.path.splitext(os.path.basename(output_path))[0]
+    runtime = layout_binary_check.runtime_for_version(version)
+    result = layout_binary_check.check_runtime(
+        runtime, layout_binary_check.records_from_structs(structs, vtable_structs),
+        analyzed, PROJECT_DIR)
+    report = os.path.join(layout_binary_check.REPORT_DIR, importer + '.csv')
+    layout_binary_check.write_report(report, result)
+    print('Layout check [{}]: {}'.format(version, result.summary()))
+    print('  report: {}'.format(report))
+    return layout_binary_check.struct_descriptions(result)
+
+
 def _classify_symbol_offsets(symbol, layouts):
     """Record the kind each staged runtime gives a symbol of UNKNOWN kind.
 
@@ -265,28 +290,34 @@ def load_ae_rename_db(file_path, ae_db):
 
 
 VERSIONS = {
+    # ``layout_patch``: skyrim_header_fixes rewrites the records each runtime's
+    # executable proves the headers wrong on (17104: after the 1.7 rewrite).
     'se': {
         'defines':     [],
         'output':      os.path.join(OUTPUT_DIR, 'CommonLibImport_SE.py'),
+        'layout_patch': _runtime_layout_patch('se'),
     },
     'ae': {
         'defines':     ['-DSKYRIM_AE', '-DSKYRIM_SUPPORT_AE'],
         'output':      os.path.join(OUTPUT_DIR, 'CommonLibImport_AE.py'),
+        'layout_patch': _runtime_layout_patch('ae'),
     },
     '16640': {
         # Skyrim AE 1.6.640 -- AE ID namespace, same header configuration as
         # the other AE runtimes.  The powerof3 headers describe post-1.6.1130
         # layouts only, so types touched by that layout change are 1130+-shaped
-        # here (see the pre-1130 caveat in the README).
+        # here (see the pre-1130 caveat in the README), except the records
+        # skyrim_header_fixes measured and rewrites for this runtime.
         'defines':     ['-DSKYRIM_AE', '-DSKYRIM_SUPPORT_AE'],
         'output':      os.path.join(OUTPUT_DIR, 'CommonLibImport_AE_1_6_640.py'),
+        'layout_patch': _runtime_layout_patch('16640'),
     },
     '17104': {
         # The pinned headers have no 1.7 switch: they parse to the 1.6 AE
         # shapes, which skyrim17_layouts rewrites to the 1.7.104 layouts.
         'defines':     ['-DSKYRIM_AE', '-DSKYRIM_SUPPORT_AE'],
         'output':      os.path.join(OUTPUT_DIR, 'CommonLibImport_AE_1_7_104.py'),
-        'layout_patch': _apply_ae17_layouts,
+        'layout_patch': _runtime_layout_patch('17104'),
     },
     'svr': {
         # Skyrim VR (1.4.15) — same headers as SE; symbols come from VR
@@ -481,7 +512,9 @@ def run_version(version, symbols_json, fallback_symbols_json='[]',
         enums, structs, vtable_structs, output_path, version, symbols_json,
         fallback_symbols_json, template_source,
         address_lib_map=address_lib_map,
-        target_manifest=target_manifest)
+        target_manifest=target_manifest,
+        struct_descriptions=layout_check_descriptions(
+            version, structs, vtable_structs, output_path))
     print('Output: {} ({} enums, {} structs)'.format(output_path, n_enums, n_structs))
 
     # --- GOG / extra-AE-build variants ---

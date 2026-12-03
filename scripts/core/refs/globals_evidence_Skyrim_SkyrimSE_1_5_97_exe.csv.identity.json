@@ -1,0 +1,10 @@
+{
+  "address_coordinate": "VA",
+  "evidence_sha256": "1bf4df86816f44e6a348499a2fd24e286bd590428ba3a0460a5d42171c6983af",
+  "image_base": 5368709120,
+  "kind": "globals_evidence",
+  "pointer_size": 8,
+  "program_name": "SkyrimSE.exe",
+  "schema": "bgs-enrichment-evidence-v2",
+  "target_sha256": "5666e1bddd01bcab31ecf11691ef1a3f22e1541af79f2bc0e55318533cfe5d12"
+}

@@ -1,0 +1,848 @@
+class,offset,type,name,slot_state,votes,confidence,constructors,decision
+AbstractHeap,0x0,IMemoryHeap,base,unknown,2,high,AbstractHeap::dtor@0x140C47EB0 | FUN_140c46bb0@0x140C46BB0
+Actor,0x0,TESObjectREFR,base,unknown,2,high,Actor::dtor@0x14064FC70 | Actor::sub@0x140604630
+Actor,0xA0,MagicTarget,embedded,unknown,2,high,Actor::dtor@0x14064FC70 | Actor::sub@0x140604630
+Actor,0xC0,IMovementInterface,embedded,unknown,2,high,Actor::dtor@0x14064FC70 | Actor::sub@0x140604630
+ActorMagicCaster,0x0,MagicCaster,base,unknown,2,high,ActorMagicCaster::Func1@0x1405669D0 | ActorMagicCaster::dtor_impl@0x140563330
+ActorMagicCaster,0x48,SimpleAnimationGraphManagerHolder,embedded,unknown,2,high,ActorMagicCaster::Func1@0x1405669D0 | ActorMagicCaster::dtor_impl@0x140563330
+ActorValueInfo,0x0,TESForm,base,unknown,2,high,ActorValueInfo::dtor@0x1403FFF30 | ActorValueInfo::sub@0x1403FEC20
+AlchemyItem,0x0,MagicItem,base,unknown,2,high,AlchemyItem::dtor@0x140101E40 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0xC8,TESTexture,embedded,unknown,2,high,AlchemyItem::dtor@0x140101E40 | FUN_1401012f0@0x1401012F0
+Archive,0x0,BSFile,base,unknown,3,high,Archive::dtor@0x140C6A8B0 | FUN_140c67880@0x140C67880 | FUN_140c681d0@0x140C681D0
+ArrowProjectile,0x0,MissileProjectile,base,unknown,2,high,ArrowProjectile::dtor@0x14076FCA0 | ArrowProjectile::sub@0x14076F370
+BGSAction,0x0,BGSKeyword,base,unknown,2,high,BGSAction::dtor@0x140342490 | FUN_140342420@0x140342420
+BGSActionData,0x0,ActionInput,base,unknown,6,high,BGSActionData::Func0@0x1401FB460 | BGSActionData::sub@0x1401FB140 | BGSActionData::sub@0x1401FB230 | FUN_140517240@0x140517240 | TESActionData::Ctor@0x140720E20 | TESActionData::Func0@0x1401FB6C0
+BGSAddonNode,0x0,TESObject,base,unknown,2,high,BGSAddonNode::dtor@0x140216F90 | BGSAddonNode::sub@0x140216630
+BGSAddonNode,0x30,TESModelTextureSwap,embedded,unknown,3,high,BGSAddonNode::dtor@0x140216F90 | BGSAddonNode::sub@0x140216630 | FUN_1402165c0@0x1402165C0
+BGSApparatus,0x0,TESObjectMISC,base,unknown,2,high,BGSApparatus::dtor@0x140217950 | FUN_140217400@0x140217400
+BGSApparatus,0x100,BaseFormComponent,embedded,unknown,2,high,BGSApparatus::dtor@0x140217950 | FUN_140217400@0x140217400
+BGSArtObject,0x0,TESObject,base,unknown,2,high,BGSArtObject::dtor@0x1402185B0 | FUN_140217ca0@0x140217CA0
+BGSArtObject,0x30,TESModelTextureSwap,embedded,unknown,3,high,BGSArtObject::dtor@0x1402185B0 | FUN_140217c40@0x140217C40 | FUN_140217ca0@0x140217CA0
+BGSAssociationType,0x0,TESForm,base,unknown,2,high,BGSAssociationType::dtor@0x140342C10 | FUN_1403427f0@0x1403427F0
+BGSBodyPartData,0x0,TESForm,base,unknown,2,high,BGSBodyPartData::dtor@0x140345990 | FUN_1403445a0@0x1403445A0
+BGSBodyPartData,0x20,TESModel,embedded,unknown,3,high,BGSBodyPartData::dtor@0x140345990 | FUN_140344510@0x140344510 | FUN_1403445a0@0x1403445A0
+BGSCameraShot,0x20,TESModel,embedded,unknown,2,high,FUN_1402d25b0@0x1402D25B0 | FUN_1402d2690@0x1402D2690
+BGSCollisionLayer,0x0,TESForm,base,unknown,2,high,BGSCollisionLayer::dtor@0x1402D4AF0 | FUN_1402d4020@0x1402D4020
+BGSConstructibleObject,0x0,TESForm,base,unknown,2,high,BGSConstructibleObject::dtor@0x140219650 | FUN_140218cb0@0x140218CB0
+BGSDebris,0x0,TESForm,base,unknown,2,high,BGSDebris::dtor@0x14021AE00 | FUN_140219a20@0x140219A20
+BGSDecalNode,0x0,NiNode,base,unknown,4,high,BGSDecalNode::Func1@0x1401BEDF0 | FUN_1401be500@0x1401BE500 | FUN_1401be590@0x1401BE590 | FUN_1401be650@0x1401BE650
+BGSDialogueBranch,0x0,TESForm,base,unknown,2,high,BGSDialogueBranch::dtor@0x140346360 | BGSDialogueBranch::sub@0x140345E50
+BGSDualCastData,0x0,TESObject,base,unknown,2,high,BGSDualCastData::dtor@0x140102E90 | FUN_1401027a0@0x1401027A0
+BGSEquipSlot,0x0,TESForm,base,unknown,2,high,BGSEquipSlot::dtor@0x140348F00 | FUN_1403487c0@0x1403487C0
+BGSExplosion,0x0,TESObject,base,unknown,2,high,BGSExplosion::dtor@0x14021C500 | FUN_14021b840@0x14021B840
+BGSHazard,0x0,TESObject,base,unknown,2,high,BGSHazard::dtor@0x14021D5D0 | FUN_14021cdd0@0x14021CDD0
+BGSHeadPart,0x0,TESForm,base,unknown,2,high,BGSHeadPart::dtor@0x14034A210 | FUN_140349440@0x140349440
+BGSIdleMarker,0x0,TESObject,base,unknown,2,high,BGSIdleMarker::dtor@0x14034AEE0 | FUN_14034a980@0x14034A980
+BGSIdleMarker,0x30,TESModel,embedded,unknown,3,high,BGSIdleMarker::dtor@0x14034AEE0 | FUN_14034a900@0x14034A900 | FUN_14034a980@0x14034A980
+BGSImpactData,0x0,TESForm,base,unknown,2,high,BGSImpactData::dtor@0x1402D7BF0 | FUN_1402d7410@0x1402D7410
+BGSImpactData,0x20,TESModel,embedded,unknown,3,high,BGSImpactData::dtor@0x1402D7BF0 | FUN_1402d7360@0x1402D7360 | FUN_1402d7410@0x1402D7410
+BGSImpactDataSet,0x0,TESForm,base,unknown,2,high,BGSImpactDataSet::dtor@0x1402D92D0 | FUN_1402d7e40@0x1402D7E40
+BGSKeyword,0x0,TESForm,base,unknown,2,high,BGSKeyword::dtor@0x14034B530 | FUN_14034b380@0x14034B380
+BGSLensFlare,0x0,TESForm,base,unknown,2,high,BGSLensFlare::dtor@0x14021DEA0 | FUN_14021d910@0x14021D910
+BGSListForm,0x0,TESForm,base,unknown,2,high,BGSListForm::dtor@0x1402DA800 | FUN_1402d98e0@0x1402D98E0
+BGSLocationRefType,0x0,BGSKeyword,base,unknown,2,high,BGSLocationRefType::dtor@0x140259320 | FUN_140259290@0x140259290
+BGSMaterialObject,0x0,TESForm,base,unknown,2,high,BGSMaterialObject::dtor@0x1402DB8F0 | FUN_1402dad60@0x1402DAD60
+BGSMaterialObject,0x20,TESModel,embedded,unknown,3,high,BGSMaterialObject::dtor@0x1402DB8F0 | FUN_1402dac70@0x1402DAC70 | FUN_1402dad60@0x1402DAD60
+BGSMaterialObject,0x48,BSMaterialObject,embedded,unknown,2,high,BGSMaterialObject::dtor@0x1402DB8F0 | FUN_1402dad60@0x1402DAD60
+BGSMaterialType,0x0,TESForm,base,unknown,2,high,BGSMaterialType::dtor@0x1402DC810 | FUN_1402dbde0@0x1402DBDE0
+BGSMenuIcon,0x0,TESForm,base,unknown,2,high,BGSMenuIcon::dtor@0x1402DD010 | FUN_1402dce00@0x1402DCE00
+BGSMenuIcon,0x20,TESTexture,embedded,unknown,2,high,BGSMenuIcon::dtor@0x1402DD010 | FUN_1402dce00@0x1402DCE00
+BGSMessage,0x0,TESForm,base,unknown,2,high,BGSMessage::dtor@0x1402DE220 | FUN_1402dd350@0x1402DD350
+BGSMovementType,0x0,TESForm,base,unknown,2,high,BGSMovementType::dtor@0x14034D000 | FUN_14034c6a0@0x14034C6A0
+BGSMoviePlayer,0x0,MoviePlayer,base,unknown,2,high,BGSMoviePlayer::dtor@0x1405D86E0 | BGSMoviePlayer::sub@0x1405D8340
+BGSMusicSingleTrack,0x0,BGSMusicTrack,base,unknown,2,high,BGSMusicSingleTrack::dtor@0x1402E0860 | BGSMusicSingleTrack::sub@0x1402DFCC0
+BGSMusicTrackFormWrapper,0x0,TESForm,base,unknown,2,high,BGSMusicTrackFormWrapper::dtor@0x1402E1210 | BGSMusicTrackFormWrapper::sub@0x1402E0DE0
+BGSMusicType,0x0,TESForm,base,unknown,2,high,BGSMusicType::dtor@0x1402E2350 | FUN_1402e1c80@0x1402E1C80
+BGSMusicType,0x20,BSIMusicType,embedded,unknown,2,high,BGSMusicType::dtor@0x1402E2350 | FUN_1402e1c80@0x1402E1C80
+BGSNote,0x0,TESObject,base,unknown,2,high,BGSNote::dtor@0x14034E7F0 | FUN_14034d710@0x14034D710
+BGSNote,0x30,TESModel,embedded,unknown,3,high,BGSNote::dtor@0x14034E7F0 | FUN_14034d620@0x14034D620 | FUN_14034d710@0x14034D710
+BGSOutfit,0x0,TESForm,base,unknown,2,high,BGSOutfit::dtor@0x14021FC20 | FUN_14021f600@0x14021F600
+BGSPerk,0x0,TESForm,base,unknown,2,high,BGSPerk::dtor@0x1403515C0 | BGSPerk::sub@0x14034FC60
+BGSProjectile,0x0,TESObject,base,unknown,2,high,BGSProjectile::dtor@0x140221620 | FUN_140220480@0x140220480
+BGSProjectile,0x70,BGSDestructibleObjectForm,embedded,unknown,3,high,BGSProjectile::dtor@0x140221620 | FUN_140220250@0x140220250 | FUN_140220480@0x140220480
+BGSRagdoll,0x0,TESForm,base,unknown,2,high,BGSRagdoll::dtor@0x140357D90 | BGSRagdoll::sub@0x140356ED0
+BGSRagdoll,0x20,TESModel,embedded,unknown,3,high,BGSRagdoll::dtor@0x140357D90 | BGSRagdoll::sub@0x140356CB0 | BGSRagdoll::sub@0x140356ED0
+BGSRelationship,0x0,TESForm,base,unknown,2,high,BGSRelationship::dtor@0x14035EA60 | FUN_14035d9f0@0x14035D9F0
+BGSSaveLoadManager,0x2B0,BSThread,embedded,unknown,2,high,BGSSaveLoadManager::dtor@0x1405C22A0 | BGSSaveLoadManager::sub@0x1405B9A70
+BGSShaderParticleGeometryData,0x0,TESForm,base,unknown,2,high,BGSShaderParticleGeometryData::dtor@0x14025B6C0 | FUN_140259d20@0x140259D20
+BGSSoundCategory,0x0,TESForm,base,unknown,2,high,BGSSoundCategory::dtor@0x1402E3A00 | FUN_1402e2fb0@0x1402E2FB0
+BGSSoundDescriptorForm,0x0,TESForm,base,unknown,2,high,BGSSoundDescriptor::dtor@0x1402E4810 | BGSSoundDescriptorForm::sub@0x1402E3E70
+BGSSoundOutput,0x0,TESForm,base,unknown,2,high,BGSSoundOutput::dtor@0x1402E5690 | FUN_1402e4be0@0x1402E4BE0
+BGSStaticCollection,0x0,TESObject,base,unknown,2,high,BGSStaticCollection::dtor@0x140221CD0 | FUN_140221920@0x140221920
+BGSStaticCollection,0x30,TESModelTextureSwap,embedded,unknown,3,high,BGSStaticCollection::dtor@0x140221CD0 | FUN_1402218c0@0x1402218C0 | FUN_140221920@0x140221920
+BGSStoryManagerBranchNode,0x0,TESForm,base,unknown,2,high,BGSStoryManagerBranchNode::dtor@0x1401829D0 | FUN_1404ee710@0x1404EE710
+BGSStoryManagerEventNode,0x0,BGSStoryManagerBranchNode,base,unknown,2,high,BGSStoryManagerEventNode::dtor@0x1404EE480 | BGSStoryManagerNodeBase::sub@0x1404EE7B0
+BGSStoryManagerNodeBase,0x0,TESForm,base,unknown,3,high,BGSStoryManagerNodeBase::dtor@0x140182A90 | BGSStoryManagerQuestNode::dtor@0x1404F1880 | FUN_1401821d0@0x1401821D0
+BGSTalkingActivator,0x0,TESObjectACTI,base,unknown,2,high,BGSTalkingActivator::dtor@0x140222480 | FUN_140222000@0x140222000
+BGSTextureSet,0x0,TESObject,base,unknown,2,high,BGSTextureSet::dtor@0x1402E7AA0 | FUN_1402e6c20@0x1402E6C20
+BGSVoiceType,0x0,TESForm,base,unknown,2,high,BGSVoiceType::dtor@0x140368190 | FUN_140367f70@0x140367F70
+BSAudioManagerThread,0x0,BSThread,base,unknown,2,high,BSAudioManagerThread::dtor@0x140C2E210 | FUN_140c2de10@0x140C2DE10
+BSBloodSplatterShaderProperty,0x0,BSShaderProperty,base,unknown,2,high,BSBloodSplatterShaderProperty::Func1@0x1413FB570 | BSBloodSplatterShaderProperty::sub@0x1413FB2C0
+BSCubeMapCamera,0x0,NiCamera,base,unknown,3,high,BSCubeMapCamera::Dtor@0x141427BF0 | BSCubeMapCamera::sub@0x1414272E0 | FUN_141427060@0x141427060
+BSDismemberSkinInstance,0x0,NiSkinInstance,base,unknown,2,high,BSDismemberSkinInstance::dtor@0x140CA6E80 | FUN_140ca6e00@0x140CA6E00
+BSDynamicTriShape,0x0,BSTriShape,base,unknown,2,high,BSDynamicTriShape::dtor@0x140CADFC0 | BSParticleShaderGeometry::sub@0x140CAD600
+BSEffectShaderProperty,0x0,BSShaderProperty,base,unknown,2,high,BSEffectShaderProperty::Func1@0x1413F8790 | BSEffectShaderProperty::sub@0x1413F7540
+BSFaceGenAnimationData,0x0,NiExtraData,base,unknown,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenNiNode,0x0,NiNode,base,unknown,3,high,BSFaceGenNiNode::dtor@0x1403F3E90 | FUN_1403f27f0@0x1403F27F0 | FUN_1403f2880@0x1403F2880
+BSFadeNode,0x0,NiNode,base,unknown,2,high,BSFadeNode::ctor@0x1413B3C00 | NiNode::sub@0x1413B3C40
+BSFlattenedBoneTree,0x0,NiNode,base,unknown,3,high,BSFlattenedBoneTree::Func1@0x140CA5600 | BSFlattenedBoneTree::sub@0x140CA4970 | FUN_140ca4ee0@0x140CA4EE0
+BSGeometry,0x0,NiAVObject,base,unknown,2,high,BSGeometry::dtor@0x140CACE00 | BSTriShape::sub@0x140CAC590
+BSGrassShaderProperty,0x0,BSLightingShaderProperty,base,unknown,2,high,BSGrassShaderProperty::Func1@0x1413EBA90 | BSGrassShaderProperty::sub@0x1413EB5F0
+BSImagespaceShader,0x0,BSShader,base,unknown,2,high,BSImagespaceShader::dtor@0x141432C30 | FUN_141432120@0x141432120
+BSLightingShaderMaterialEnvmap,0x0,BSLightingShaderMaterialBase,base,unknown,3,high,BSLightingShaderMaterialEnvmap::Ctor@0x1413F2540 | BSLightingShaderMaterialEnvmap::dtor@0x1413F6760 | BSLightingShaderMaterialEnvmap::sub@0x1413F2590
+BSLightingShaderMaterialEye,0x0,BSLightingShaderMaterialBase,base,unknown,3,high,BSLightingShaderMaterialEye::Ctor@0x1413F2BC0 | BSLightingShaderMaterialEye::dtor@0x1413F6850 | BSLightingShaderMaterialEye::sub@0x1413F2C70
+BSLightingShaderMaterialFacegen,0x0,BSLightingShaderMaterialBase,base,unknown,2,high,BSLightingShaderMaterialFacegen::Ctor@0x1413F4220 | BSLightingShaderMaterialFacegen::sub@0x1413F4260
+BSLightingShaderMaterialGlowmap,0x0,BSLightingShaderMaterialBase,base,unknown,3,high,BSLightingShaderMaterialGlowmap::Ctor@0x1413F3330 | BSLightingShaderMaterialGlowmap::dtor@0x1413F69C0 | BSLightingShaderMaterialGlowmap::sub@0x1413F3370
+BSLightingShaderMaterialLODLandscape,0x0,BSLightingShaderMaterialBase,base,unknown,2,high,BSLightingShaderMaterialLODLandscape::Ctor@0x1413F5550 | BSLightingShaderMaterialLODLandscape::sub@0x1413F55A0
+BSLightingShaderMaterialLandscape,0x0,BSLightingShaderMaterialBase,base,unknown,2,high,BSLightingShaderMaterialLandscape::Ctor@0x1413F4D30 | BSLightingShaderMaterialLandscape::sub@0x1413F4EA0
+BSLightingShaderMaterialMultiLayerParallax,0x0,BSLightingShaderMaterialBase,base,unknown,2,high,BSLightingShaderMaterialMultiLayerParallax::Ctor@0x1413F5C60 | BSLightingShaderMaterialMultiLayerParallax::sub@0x1413F5CD0
+BSLightingShaderMaterialParallax,0x0,BSLightingShaderMaterialBase,base,unknown,3,high,BSLightingShaderMaterialParallax::Ctor@0x1413F37B0 | BSLightingShaderMaterialParallax::dtor@0x1413F6B70 | BSLightingShaderMaterialParallax::sub@0x1413F37F0
+BSLightingShaderMaterialParallaxOcc,0x0,BSLightingShaderMaterialBase,base,unknown,3,high,BSLightingShaderMaterialParallaxOcc::Ctor@0x1413F3C30 | BSLightingShaderMaterialParallaxOcc::dtor@0x1413F6C20 | BSLightingShaderMaterialParallaxOcc::sub@0x1413F3C70
+BSLightingShaderProperty,0x0,BSShaderProperty,base,unknown,2,high,BSLightingShaderProperty::Func1@0x1413EB080 | FUN_1413e6cf0@0x1413E6CF0
+BSMasterParticleSystem,0x0,NiNode,base,unknown,3,high,BSMasterParticleSystem::Func1@0x140DAAB10 | BSMasterParticleSystem::sub@0x140DA9D50 | FUN_140da9ca0@0x140DA9CA0
+BSMultiBoundNode,0x0,BSNiNode,base,unknown,3,high,BSMultiBoundNode::dtor@0x140DA1DF0 | BSMultiBoundNode::sub@0x140DA1510 | NiNode::sub@0x140DA14D0
+BSMultiBoundRoom,0x0,BSMultiBoundNode,base,unknown,2,high,BSMultiBoundRoom::Func1@0x140D7DB20 | BSMultiBoundRoom::sub@0x140D7D240
+BSMultiIndexTriShape,0x0,BSTriShape,base,unknown,2,high,BSMultiIndexTriShape::Func1@0x141442540 | BSMultiIndexTriShape::sub@0x141442230
+BSMultiStreamInstanceTriShape,0x0,BSTriShape,base,unknown,2,high,BSMultiStreamInstanceTriShape::Func1@0x140D92C60 | BSMultiStreamInstanceTriShape::sub@0x140D91000
+BSNiNode,0x0,NiNode,base,unknown,2,high,FUN_140db3760@0x140DB3760 | FUN_140db3790@0x140DB3790
+BSOcclusionShape,0x0,NiRefObject,base,unknown,2,high,FUN_140d94750@0x140D94750 | FUN_140d96e60@0x140D96E60
+BSParabolicCullingProcess,0x0,BSCullingProcess,base,unknown,2,high,BSParabolicCullingProcess::dtor@0x141454170 | BSParabolicCullingProcess::sub@0x1414538C0
+BSParticleShaderProperty,0x0,BSShaderProperty,base,unknown,3,high,BSParticleShaderProperty::Func1@0x141401510 | FUN_1414003e0@0x1414003E0 | FUN_141400630@0x141400630
+BSPortalSharedNode,0x0,NiNode,base,unknown,3,high,BSPortalSharedNode::Func1@0x140D98810 | FUN_140d984d0@0x140D984D0 | NiNode::sub@0x140D98550
+BSResourceNiBinaryStream,0x0,NiBinaryStream,base,unknown,2,high,BSResourceNiBinaryStream::ctor@0x140CB11A0 | BSResourceNiBinaryStream::dtor@0x140CB1480
+BSScaleformImageLoader,0x0,GRefCountImplCore,base,unknown,2,high,BSScaleformImageLoader::dtor@0x140FA0A80 | BSScaleformImageLoader::dtor_impl@0x140F9FE80
+BSSceneGraph,0x0,NiNode,base,unknown,3,high,BSSceneGraph::Func1@0x140DA3530 | FUN_140da2e80@0x140DA2E80 | FUN_140da3200@0x140DA3200
+BSShaderAccumulator,0x0,NiAlphaAccumulator,base,unknown,2,high,BSShaderAccumulator::sub@0x1413EBEB0 | FUN_1413ebbd0@0x1413EBBD0
+BSShadowDirectionalLight,0x0,BSShadowLight,base,unknown,3,high,BSShadowDirectionalLight::dtor@0x14144EED0 | FUN_14144b500@0x14144B500 | FUN_14144b950@0x14144B950
+BSShadowFrustumLight,0x0,BSShadowLight,base,unknown,4,high,BSShadowFrustumLight::dtor@0x141454E30 | BSShadowLight::sub@0x141454220 | BSShadowLight::sub@0x141454560 | FUN_1414548b0@0x1414548B0
+BSShadowLight,0x0,BSLight,base,unknown,2,high,BSShadowLight::dtor@0x14142B1C0 | BSShadowLight::sub@0x141429EC0
+BSSimpleScaleController,0x0,NiTimeController,base,unknown,2,high,BSSimpleScaleController::dtor@0x1406CBBC0 | FUN_1406cba90@0x1406CBA90
+BSSkyShaderProperty,0x0,BSShaderProperty,base,unknown,2,high,BSSkyShaderProperty::Func1@0x141421180 | BSSkyShaderProperty::sub@0x141420DB0
+BSSmallBlockAllocator,0x0,IMemoryStoreBase,base,unknown,2,high,BSSmallBlockAllocator::dtor@0x140C45D30 | FUN_140c44a90@0x140C44A90
+BSStripPSysData,0x0,NiPSysData,base,unknown,2,high,BSStripPSysData::Func1@0x140D6E300 | BSStripPSysData::sub@0x140D6CFB0
+BSSubIndexTriShape,0x0,BSTriShape,base,unknown,2,high,BSSubIndexTriShape::Func1@0x140DA52E0 | BSSubIndexTriShape::sub@0x140DA4DE0
+BSSystemFileStorage,0x0,BSStorage,base,unknown,2,high,BSSystemFileStorage::dtor@0x140C738D0 | FUN_140c735a0@0x140C735A0
+BSTempEffectDebris,0x40,undefined1,12,unknown,2,high,BSTempEffect::sub@0x1404632B0 | BSTempEffect::sub@0x1404633F0
+BSTempEffectGeometryDecal,0x0,BSTempEffect,base,unknown,2,high,BSTempEffect::sub@0x140463E80 | BSTempEffect::sub@0x140463EE0
+BSTempEffectParticle,0x0,NiRefObject,base,unknown,2,high,BSTempEffectParticle::dtor@0x140469490 | BSTempEffectParticle::sub@0x140467770
+BSTempEffectSPG,0x0,NiRefObject,base,unknown,2,high,BSTempEffectSPG::Func1@0x14046E750 | FUN_14046dcc0@0x14046DCC0
+BSTempEffectSimpleDecal,0x0,BSTempEffect,base,unknown,2,high,BSTempEffect::sub@0x140469780 | BSTempEffect::sub@0x1404699E0
+BSTempEffectWeaponBlood,0x0,NiRefObject,base,unknown,2,high,BSTempEffectWeaponBlood::Func1@0x14046F570 | BSTempEffectWeaponBlood::sub@0x14046F0C0
+BSTriShape,0x0,BSGeometry,base,unknown,4,high,BSSkinnedDecalTriShape::dtor@0x140CA2530 | BSTriShape::dtor@0x140CA25B0 | FUN_140ca22a0@0x140CA22A0 | FUN_140ca24e0@0x140CA24E0
+BSWaterShaderProperty,0x0,BSShaderProperty,base,unknown,2,high,BSWaterShaderProperty::Func1@0x1413FAF10 | BSWaterShaderProperty::sub@0x1413FA0C0
+BSXAudio2GameSound,0x0,BSGameSound,base,unknown,2,high,BSXAudio2GameSound::Func2@0x140C36990 | BSXAudio2GameSound::dtor_impl@0x140C347C0
+BarrierProjectile,0x0,Projectile,base,unknown,2,high,BarrierProjectile::dtor@0x140771160 | TESObjectREFR::sub@0x140770120
+BarterMenu,0x0,IMenu,base,unknown,2,high,BarterMenu::Func1@0x140894EE0 | BarterMenu::dtor_impl@0x1408907B0
+BleedoutCameraState,0x0,ThirdPersonState,base,unknown,2,high,BleedoutCameraState::dtor@0x14088C830 | FUN_14088c710@0x14088C710
+BoundItemEffect,0x0,ActiveEffect,base,unknown,2,high,BoundItemEffect::Func19@0x1405680A0 | FUN_140567540@0x140567540
+Clouds,0x0,SkyObject,base,unknown,2,high,Clouds::Func1@0x1403C63A0 | Clouds::sub@0x1403C5020
+CombatMagicCaster,0x0,NiRefObject,base,unknown,16,high,CombatMagicCaster::sub@0x1407DEB40 | CombatMagicCasterArmor::sub@0x1407D0AD0 | CombatMagicCasterBoundItem::sub@0x1407D07A0 | CombatMagicCasterCloak::sub@0x1407CFD90 | CombatMagicCasterDisarm::sub@0x1407CF9D0 | CombatMagicCasterInvisibility::sub@0x1407D0440 | CombatMagicCasterLight::sub@0x1407D0120 | CombatMagicCasterOffensive::sub@0x1407CE820 | CombatMagicCasterParalyze::sub@0x1407D1680 | CombatMagicCasterRestore::sub@0x1407CF0F0 | CombatMagicCasterScript::sub@0x1407D1960 | CombatMagicCasterStagger::sub@0x1407CF570 | CombatMagicCasterSummon::sub@0x1407CF380 | CombatMagicCasterTargetEffect::sub@0x1407D0E50 | CombatMagicCasterWard::sub@0x1407CEC10 | FUN_1407c39f0@0x1407C39F0
+CombatMagicCasterReanimate,0x0,NiRefObject,base,unknown,2,high,CombatMagicCasterReanimate::Func1@0x1407DEBB0 | FUN_1407c7c60@0x1407C7C60
+CommandEffect,0x0,ActiveEffect,base,unknown,2,high,CommandEffect::Func19@0x140568F30 | ~ExternalContextBase@0x140568850
+ConeProjectile,0x0,Projectile,base,unknown,2,high,ConeProjectile::Func1@0x140774880 | TESObjectREFR::sub@0x140772CF0
+Console,0x0,IMenu,base,unknown,2,high,Console::Func1@0x14089B420 | FUN_1408993a0@0x1408993A0
+CraftingMenu,0x0,IMenu,base,unknown,2,high,CraftingMenu::dtor@0x1408A97E0 | IMenu::sub@0x1408A2760
+CreditsMenu,0x0,IMenu,base,unknown,2,high,CreditsMenu::dtor@0x1408B5EC0 | FUN_1408b5710@0x1408B5710
+DialogueMenu,0x0,IMenu,base,unknown,2,high,DialogueMenu::Func1@0x1408B7C40 | IMenu::sub@0x1408B6650
+EffectSetting,0x0,TESForm,base,unknown,2,high,EffectSetting::dtor@0x140108780 | FUN_140105f80@0x140105F80
+EnchantmentItem,0x0,MagicItem,base,unknown,2,high,EnchantmentItem::dtor@0x14010A820 | MagicItem::sub@0x140109CA0
+Explosion,0x0,TESObjectREFR,base,unknown,2,high,Explosion::dtor_impl@0x140775570 | FUN_140775240@0x140775240
+FaderMenu,0x0,IMenu,base,unknown,2,high,FaderMenu::dtor@0x1408B8610 | IMenu::sub@0x1408B85C0
+FavoritesMenu,0x0,IMenu,base,unknown,2,high,FUN_1408b8940@0x1408B8940 | FavoritesMenu::Func1@0x1408BAA50
+GFxState,0x0,GRefCountImplCore,base,unknown,15,high,FxDelegate::dtor@0x140F317A0 | GFxFontCacheManager::dtor@0x1410659A0 | GFxFontCacheManager::dtor_impl@0x141065660 | GFxFontLib::dtor@0x140FAA860 | GFxFontLib::dtor_impl@0x140FAA760 | GFxFontMap::dtor@0x140FA7530 | GFxFontMap::dtor_impl@0x140FA74D0 | GFxIMEManager::dtor@0x14101F540 | GFxIMEManager::dtor_impl@0x14101F410 | GFxMeshCacheManager::dtor@0x14103D4A0 | GFxMeshCacheManager::dtor_impl@0x14103D220 | GFxRenderConfig::dtor@0x140FC0E10 | GFxTextClipboard::dtor@0x140FDA5B0 | GFxTextClipboard::dtor@0x140FDABF0 | GFxTextKeyMap::dtor@0x140FDAD00
+GiftMenu,0x0,IMenu,base,unknown,2,high,FUN_1408bad90@0x1408BAD90 | GiftMenu::Func1@0x1408BD040
+GrenadeProjectile,0x0,Projectile,base,unknown,3,high,FUN_14077ce50@0x14077CE50 | FlameProjectile::ctor@0x14077CAA0 | GrenadeProjectile::Func1@0x14077E170
+GridCellArray,0x0,GridArray,base,unknown,2,high,GridCellArray::Func1@0x1401E2D80 | GridCellArray::sub@0x1401E22C0
+HUDMenu,0x0,IMenu,base,unknown,2,high,FUN_1408bf1a0@0x1408BF1A0 | HUDMenu::Func1@0x1408C7CE0
+Hazard,0x0,TESObjectREFR,base,unknown,2,high,Hazard::Func1@0x140780B30 | Hazard::sub@0x14077EE80
+IMenu,0x0,GRefCountImplCore,base,unknown,2,high,IMenu::dtor@0x140F22B90 | IMenu::sub@0x140F22430
+ImageSpaceEffectDepthOfField,0x0,ImageSpaceEffect,base,unknown,2,high,ImageSpaceEffectDepthOfField::sub@0x14141E1D0 | ImageSpaceEffectDepthOfField::sub@0x14141F850
+ImageSpaceModifierInstanceForm,0x0,ImageSpaceModifierInstance,base,unknown,2,high,FUN_14025ff10@0x14025FF10 | ImageSpaceModifierInstanceForm::dtor@0x140260160
+IngredientItem,0x0,MagicItem,base,unknown,2,high,FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+IngredientItem,0xC8,TESTexture,embedded,unknown,2,high,FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+InventoryMenu,0x0,IMenu,base,unknown,2,high,InventoryMenu::Func1@0x1408D2270 | InventoryMenu::sub@0x1408CE8A0
+JournalMenu,0x0,IMenu,base,unknown,2,high,JournalMenu::dtor@0x1409370F0 | JournalMenu::sub@0x140935A80
+JournalTab,0x0,GRefCountImplCore,base,unknown,4,high,FUN_14092d140@0x14092D140 | FUN_140937060@0x140937060 | JournalTab::dtor@0x14092D200 | Journal_StatsTab::dtor@0x1409372B0
+Journal_QuestsTab,0x0,GRefCountImplCore,base,unknown,2,high,FUN_14092b530@0x14092B530 | Journal_QuestsTab::Func1@0x14092D290
+Journal_SystemTab,0x0,GRefCountImplCore,base,unknown,2,high,Journal_SystemTab::dtor@0x140931FE0 | Journal_SystemTab::dtor_impl@0x14092FE90
+KinectMenu,0x0,IMenu,base,unknown,2,high,FUN_14055c450@0x14055C450 | KinectMenu::Func1@0x14055CB40
+LoadWaitSpinner,0x0,IMenu,base,unknown,2,high,FUN_14055ce40@0x14055CE40 | LoadWaitSpinner::dtor@0x14055D390
+LoadingMenu,0x0,IMenu,base,unknown,2,high,FUN_1408d8720@0x1408D8720 | LoadingMenu::Func1@0x1408D8810
+LocalMapCamera,0x0,TESCamera,base,unknown,2,high,LocalMapCamera::Ctor@0x140202C70 | LocalMapCamera::sub@0x140202FB0
+LockpickingMenu,0x0,IMenu,base,unknown,2,high,LockpickingMenu::dtor@0x1408D8FE0 | LockpickingMenu::dtor@0x1408DC110
+MagicItem,0x0,TESObject,base,unknown,2,high,FUN_14010c210@0x14010C210 | MagicItem::dtor@0x14010E7F0
+MagicMenu,0x0,IMenu,base,unknown,2,high,MagicMenu::dtor@0x1408E2000 | MagicMenu::sub@0x1408DD9B0
+MainMenu,0x0,IMenu,base,unknown,2,high,FUN_1408e39d0@0x1408E39D0 | MainMenu::Func1@0x1408E8A50
+MapCamera,0x0,TESCamera,base,unknown,2,high,MapCamera::dtor@0x140921490 | MapCamera::sub@0x1409208F0
+MemoryHeap,0x0,AbstractHeap,base,unknown,4,high,FUN_140c43140@0x140C43140 | FUN_140c434a0@0x140C434A0 | MemoryHeap::dtor@0x140C43700 | UnitTestMemoryHeap::dtor@0x140C43760
+MessageBoxMenu,0x0,IMenu,base,unknown,2,high,IMenu::sub@0x1408ECAE0 | MessageBoxMenu::dtor@0x1408EE6E0
+MissileProjectile,0x0,Projectile,base,unknown,2,high,MissileProjectile::Func1@0x1407866F0 | TESObjectREFR::sub@0x1407834A0
+ModManagerMenu,0x0,IMenu,base,unknown,2,high,FUN_14054e1e0@0x14054E1E0 | ModManagerMenu::Func1@0x14055BF30
+ModManagerMenu,0x40,GRefCountImplCore,embedded,unknown,2,high,FUN_14054e1e0@0x14054E1E0 | ModManagerMenu::Func1@0x14055BF30
+ModelReferenceEffect,0x0,ReferenceEffect,base,unknown,2,high,ModelReferenceEffect::Func1@0x14057C890 | ModelReferenceEffect::sub@0x14057AA50
+ModelReferenceEffect,0x48,SimpleAnimationGraphManagerHolder,embedded,unknown,2,high,ModelReferenceEffect::Func1@0x14057C890 | ModelReferenceEffect::sub@0x14057AA50
+NavMesh,0x0,TESForm,base,unknown,2,high,FUN_140472080@0x140472080 | NavMesh::Func1@0x140479330
+NavMesh,0x28,BSNavmesh,embedded,unknown,3,high,FUN_140472010@0x140472010 | FUN_140472080@0x140472080 | NavMesh::Func1@0x140479330
+NavMeshInfoMap,0x0,TESForm,base,unknown,2,high,NavMeshInfoMap::Func1@0x140480850 | NavMeshInfoMap::sub@0x14047CAB0
+NavMeshInfoMap,0x20,BSNavmeshInfoMap,embedded,unknown,3,high,FUN_14047c9f0@0x14047C9F0 | NavMeshInfoMap::Func1@0x140480850 | NavMeshInfoMap::sub@0x14047CAB0
+NiAVObject,0x0,NiObjectNET,base,unknown,2,high,NiAVObject::dtor@0x140C91260 | NiCamera::sub@0x140C908E0
+NiControllerManager,0x0,NiTimeController,base,unknown,4,high,FUN_140d025e0@0x140D025E0 | NiControllerManager::dtor@0x140D02EF0 | NiControllerManager::sub@0x140CFF850 | NiTimeController::sub@0x140CFF5F0
+NiFile,0x0,NiBinaryStream,base,unknown,2,high,FUN_140c5d540@0x140C5D540 | NiFile::dtor@0x140C5DA00
+NiGeometry,0x0,NiAVObject,base,unknown,2,high,FUN_140cbae30@0x140CBAE30 | NiGeometry::Func1@0x140CBC930
+NiIntegersExtraData,0x0,NiExtraData,base,unknown,4,high,BSWArray::dtor@0x140DB0A70 | FUN_140db08a0@0x140DB08A0 | FUN_140db0a30@0x140DB0A30 | NiIntegersExtraData::dtor@0x140CC2960
+NiNode,0x0,NiAVObject,base,unknown,2,high,NiNode::dtor@0x140C93340 | NiNode::sub@0x140C919E0
+NiPSysData,0x0,NiParticlesData,base,unknown,2,high,NiPSysData::Func1@0x140D5AE20 | NiPSysData::sub@0x140D5AA60
+NiParticles,0x0,BSGeometry,base,unknown,2,high,NiParticleSystem::sub@0x140CB5480 | NiParticles::Func1@0x140CB57F0
+NiSourceTexture,0x0,NiTexture,base,unknown,2,high,FUN_140ca3cd0@0x140CA3CD0 | NiSourceTexture::dtor@0x140CA3E00
+NiTriShape,0x0,NiTriBasedGeom,base,unknown,8,high,FUN_140cc7ad0@0x140CC7AD0 | FUN_140cc7bc0@0x140CC7BC0 | FUN_140cc7ca0@0x140CC7CA0 | FUN_140cc7d90@0x140CC7D90 | FUN_140cc7e60@0x140CC7E60 | FUN_140cc7f50@0x140CC7F50 | FUN_140cc8020@0x140CC8020 | FUN_140cc8100@0x140CC8100
+Pathing,0x0,BSPathing,base,unknown,2,high,FUN_14048fbe0@0x14048FBE0 | Pathing::Func0@0x140497DC0
+PeakValueModifierEffect,0x0,ActiveEffect,base,unknown,2,high,FUN_14057df40@0x14057DF40 | PeakValueModifierEffect::Func19@0x14057E610
+Projectile,0x0,TESObjectREFR,base,unknown,2,high,FlameProjectile::sub@0x140789D20 | Projectile::sub@0x14078A2E0
+RaceSexMenu,0x0,IMenu,base,unknown,2,high,RaceSexMenu::dtor@0x1408FD300 | RaceSexMenu::sub@0x1408F2040
+SaveStorageWrapper,0x0,BSStorage,base,unknown,2,high,SaveStorageWrapper::dtor@0x1405CE090 | SaveStorageWrapper::sub@0x1405CDDE0
+ScrapHeap,0x0,IMemoryStoreBase,base,unknown,2,high,FUN_140c3ad10@0x140C3AD10 | ScrapHeap::dtor@0x140C3B8C0
+ScriptEffect,0x0,ActiveEffect,base,unknown,3,high,FUN_1405813d0@0x1405813D0 | ScriptEffect::Func19@0x140581B30 | ScriptedRefEffect::Func19@0x1405817C0
+ShadowSceneNode,0x0,NiNode,base,unknown,2,high,ShadowSceneNode::ctor@0x1413D9A90 | ShadowSceneNode::sub@0x1413DA010
+SimpleAnimationGraphManagerHolder,0x0,IAnimationGraphManagerHolder,base,unknown,2,high,SimpleAnimationGraphManagerHolder::dtor@0x14050EE20 | SimpleAnimationGraphManagerHolder::sub@0x14050E890
+SleepWaitMenu,0x0,IMenu,base,unknown,2,high,FUN_1408ff130@0x1408FF130 | SleepWaitMenu::Func1@0x1408FF9C0
+SlowTimeEffect,0x0,ScriptEffect,base,unknown,2,high,FUN_140586550@0x140586550 | SlowTimeEffect::Func19@0x1405867F0
+SpellItem,0x0,MagicItem,base,unknown,2,high,FUN_1401112b0@0x1401112B0 | SpellItem::Func1@0x140111DB0
+Stars,0x0,SkyObject,base,unknown,2,high,Stars::dtor@0x1403D3BA0 | Stars::sub@0x1403D3490
+StatsNode,0x0,SimpleAnimationGraphManagerHolder,base,unknown,2,high,StatsNode::dtor@0x14090DB40 | StatsNode::sub@0x14090A900
+SummonCreatureEffect,0x0,ActiveEffect,base,unknown,2,high,FUN_140587030@0x140587030 | SummonCreatureEffect::Func19@0x1405892F0
+SummonPlacementEffect,0x0,ReferenceEffect,base,unknown,2,high,FUN_1405887d0@0x1405887D0 | ReferenceEffect::sub@0x140588710
+SummonPlacementEffect,0x48,SimpleAnimationGraphManagerHolder,embedded,unknown,3,high,BSTempEffect::sub@0x140589190 | FUN_1405887d0@0x1405887D0 | ReferenceEffect::sub@0x140588710
+TESActionData,0x0,ActionInput,base,unknown,3,high,CombatAnimation::Ctor0@0x14079F300 | CombatAnimation::Ctor1@0x14079F3C0 | CombatAnimation::Ctor2@0x14079F490
+TESAmmo,0x0,TESObject,base,unknown,2,high,FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0x78,TESTexture,embedded,unknown,2,high,FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0xB0,BaseFormComponent,embedded,unknown,2,high,FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0xC0,BGSDestructibleObjectForm,embedded,unknown,3,high,FUN_140223620@0x140223620 | FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESClass,0x0,TESForm,base,unknown,2,high,FUN_14036bbf0@0x14036BBF0 | TESClass::Func1@0x14036C000
+TESClimate,0x0,TESForm,base,unknown,2,high,FUN_140260540@0x140260540 | TESClimate::dtor@0x140260A30
+TESEffectShader,0x0,TESForm,base,unknown,2,high,FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESEyes,0x0,TESForm,base,unknown,2,high,FUN_14036c320@0x14036C320 | TESEyes::dtor@0x14036C690
+TESFaction,0x0,TESForm,base,unknown,2,high,FUN_14036caf0@0x14036CAF0 | TESFaction::Func1@0x14036F570
+TESFlora,0x0,TESObjectACTI,base,unknown,2,high,FUN_1402286b0@0x1402286B0 | TESFlora::Func1@0x140228AD0
+TESFurniture,0x0,TESObjectACTI,base,unknown,2,high,FUN_140228e80@0x140228E80 | TESFurniture::Func1@0x14022ACF0
+TESGlobal,0x0,TESForm,base,unknown,2,high,FUN_1402fa5d0@0x1402FA5D0 | TESGlobal::Func1@0x1402FA7F0
+TESGrass,0x0,TESObject,base,unknown,2,high,FUN_14022b1d0@0x14022B1D0 | TESGrass::dtor@0x14022B6D0
+TESImageSpace,0x0,TESForm,base,unknown,2,high,FUN_140260e30@0x140260E30 | TESImageSpace::dtor@0x1402613A0
+TESKey,0x0,TESObjectMISC,base,unknown,2,high,FUN_14022bbb0@0x14022BBB0 | TESKey::Func1@0x14022BD90
+TESLandTexture,0x0,TESForm,base,unknown,2,high,TESLandTexture::Func1@0x140271B00 | TESLandTexture::sub@0x140270F10
+TESLevCharacter,0x0,TESObject,base,unknown,2,high,FUN_14022c0e0@0x14022C0E0 | TESLevCharacter::dtor@0x14022C780
+TESLevCharacter,0x30,TESLeveledList,embedded,unknown,3,high,FUN_14022c050@0x14022C050 | FUN_14022c0e0@0x14022C0E0 | TESLevCharacter::dtor@0x14022C780
+TESLevItem,0x0,TESObject,base,unknown,2,high,FUN_14022ca30@0x14022CA30 | TESLevItem::dtor@0x14022D060
+TESLevSpell,0x0,TESObject,base,unknown,2,high,FUN_14022d2f0@0x14022D2F0 | TESLevSpell::dtor@0x14022E150
+TESLevSpell,0x30,TESLeveledList,embedded,unknown,3,high,FUN_14022d280@0x14022D280 | FUN_14022d2f0@0x14022D2F0 | TESLevSpell::dtor@0x14022E150
+TESLoadScreen,0x0,TESForm,base,unknown,2,high,FUN_1402faaa0@0x1402FAAA0 | TESLoadScreen::Func1@0x1402FB3E0
+TESModelTextureSwap,0x0,TESModel,base,unknown,2,high,FUN_1401a81c0@0x1401A81C0 | TESModelTextureSwap::dtor@0x1401A9380
+TESObjectACTI,0x0,TESObject,base,unknown,2,high,FUN_140234400@0x140234400 | TESObjectACTI::dtor@0x140235A70
+TESObjectACTI,0x78,BGSDestructibleObjectForm,embedded,unknown,3,high,FUN_1402342f0@0x1402342F0 | FUN_140234400@0x140234400 | TESObjectACTI::dtor@0x140235A70
+TESObjectANIO,0x0,TESForm,base,unknown,2,high,TESObjectANIO::dtor@0x140236850 | TESObjectANIO::sub@0x140236450
+TESObjectANIO,0x20,TESModelTextureSwap,embedded,unknown,3,high,TESObjectANIO::dtor@0x140236850 | TESObjectANIO::sub@0x140236390 | TESObjectANIO::sub@0x140236450
+TESObjectARMA,0x0,TESObject,base,unknown,2,high,TESObjectARMA::dtor@0x140238180 | TESObjectARMA::sub@0x140236D40
+TESObjectARMO,0x0,TESObject,base,unknown,2,high,TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0x68,BaseFormComponent,embedded,unknown,2,high,TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0x78,BaseFormComponent,embedded,unknown,2,high,TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0x88,BGSDestructibleObjectForm,embedded,unknown,3,high,TESObjectARMO::ctor@0x140238480 | TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectBOOK,0x0,TESObject,base,unknown,2,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0
+TESObjectBOOK,0x78,TESTexture,embedded,unknown,2,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0
+TESObjectBOOK,0x98,BaseFormComponent,embedded,unknown,2,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0
+TESObjectCONT,0x0,TESObject,base,unknown,2,high,FUN_14023c1c0@0x14023C1C0 | TESObjectCONT::Func1@0x14023D0E0
+TESObjectCONT,0x30,TESContainer,embedded,unknown,3,high,FUN_14023c0c0@0x14023C0C0 | FUN_14023c1c0@0x14023C1C0 | TESObjectCONT::Func1@0x14023D0E0
+TESObjectCONT,0x90,BaseFormComponent,embedded,unknown,2,high,FUN_14023c1c0@0x14023C1C0 | TESObjectCONT::Func1@0x14023D0E0
+TESObjectDOOR,0x0,TESObject,base,unknown,2,high,FUN_14023d660@0x14023D660 | TESObjectDOOR::Func1@0x140240590
+TESObjectDOOR,0x78,BGSDestructibleObjectForm,embedded,unknown,3,high,FUN_14023d570@0x14023D570 | FUN_14023d660@0x14023D660 | TESObjectDOOR::Func1@0x140240590
+TESObjectLAND,0x0,TESForm,base,unknown,2,high,FUN_140263c30@0x140263C30 | TESObjectLAND::dtor@0x1402709E0
+TESObjectLIGH,0x0,TESObject,base,unknown,2,high,FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectLIGH,0x78,TESTexture,embedded,unknown,2,high,FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectLIGH,0xB0,BaseFormComponent,embedded,unknown,2,high,FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectMISC,0x0,TESObject,base,unknown,2,high,FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0x78,TESTexture,embedded,unknown,2,high,FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0x98,BaseFormComponent,embedded,unknown,2,high,FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0xA8,BGSDestructibleObjectForm,embedded,unknown,3,high,FUN_140241430@0x140241430 | FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectREFR,0x0,TESForm,base,unknown,2,high,FUN_140297510@0x140297510 | TESObjectREFR::dtor@0x1402B2E50
+TESObjectREFR,0x38,IAnimationGraphManagerHolder,embedded,unknown,3,high,FUN_140297510@0x140297510 | TESObjectREFR::Constructor@0x140297600 | TESObjectREFR::dtor@0x1402B2E50
+TESObjectSTAT,0x0,TESObject,base,unknown,2,high,FUN_140242250@0x140242250 | TESObjectSTAT::dtor@0x140242710
+TESObjectTREE,0x0,TESObject,base,unknown,2,high,FUN_140242bb0@0x140242BB0 | TESObjectTREE::Func1@0x1402432A0
+TESObjectTREE,0x30,TESModel,embedded,unknown,3,high,FUN_140242a70@0x140242A70 | FUN_140242bb0@0x140242BB0 | TESObjectTREE::Func1@0x1402432A0
+TESObjectWEAP,0xD0,BGSDestructibleObjectForm,embedded,unknown,2,high,FUN_140243cb0@0x140243CB0 | FUN_140244080@0x140244080
+TESRace,0x88,BGSAttackDataForm,embedded,unknown,2,high,FUN_14039c430@0x14039C430 | TESRace::sub@0x14039C720
+TESRegion,0x0,TESForm,base,unknown,2,high,FUN_140209f10@0x140209F10 | TESRegion::Func1@0x14020AAF0
+TESRegionDataLandscape,0x0,TESRegionData,base,unknown,2,high,FUN_14020b780@0x14020B780 | TESRegionDataLandscape::dtor@0x14020BCA0
+TESRegionDataMap,0x0,TESRegionData,base,unknown,2,high,FUN_14020cc80@0x14020CC80 | TESRegionDataMap::dtor@0x14020CF60
+TESRegionDataSound,0x0,TESRegionData,base,unknown,2,high,TESRegionDataSound::Func1@0x14020E740 | TESRegionDataSound::sub@0x14020DBE0
+TESRegionDataWeather,0x0,TESRegionData,base,unknown,2,high,FUN_14020ed60@0x14020ED60 | TESRegionDataWeather::dtor@0x14020ED90
+TESShout,0x0,TESForm,base,unknown,2,high,FUN_140340d30@0x140340D30 | TESShout::dtor@0x1403417B0
+TESSoulGem,0x0,TESObjectMISC,base,unknown,2,high,FUN_140249a10@0x140249A10 | TESSoulGem::Func1@0x140249E50
+TESTopic,0x0,TESForm,base,unknown,2,high,FUN_1403a6c50@0x1403A6C50 | TESTopic::Func1@0x1403A9CE0
+TESTopicInfo,0x0,TESForm,base,unknown,3,high,FUN_1403aa5b0@0x1403AA5B0 | TESTopicInfo::dtor@0x1403AD9A0 | TESTopicInfo::sub@0x1403AA700
+TESWeather,0x0,TESForm,base,unknown,2,high,FUN_1402c1d40@0x1402C1D40 | TESWeather::Func1@0x1402C3A00
+TESWordOfPower,0x0,TESForm,base,unknown,2,high,FUN_140341f70@0x140341F70 | TESWordOfPower::dtor@0x1403421A0
+TutorialMenu,0x0,IMenu,base,unknown,2,high,FUN_140910fa0@0x140910FA0 | TutorialMenu::dtor@0x140911A60
+TweenMenu,0x0,IMenu,base,unknown,2,high,IMenu::sub@0x140911DE0 | TweenMenu::dtor@0x140913160
+WeaponAnimationGraphManagerHolder,0x0,IAnimationGraphManagerHolder,base,unknown,2,high,FUN_14050f150@0x14050F150 | WeaponAnimationGraphManagerHolder::dtor@0x14050F910
+ZeroOverheadHeap,0x0,IMemoryHeap,base,unknown,4,high,FUN_140c43890@0x140C43890 | FUN_140c43cc0@0x140C43CC0 | UnitTestZeroOverheadHeap::dtor@0x140C43D50 | ZeroOverheadHeap::dtor@0x140C43DB0
+bhkCachingShapePhantom,0x0,bhkShapePhantom,base,unknown,2,high,bhkCachingShapePhantom::dtor@0x140E43BF0 | bhkSerializable::sub@0x140E42FD0
+bhkCharRigidBodyController,0x0,bhkCharacterController,base,unknown,2,high,bhkCharRigidBodyController::dtor@0x140E48CD0 | bhkCharRigidBodyController::sub@0x140E466C0
+bhkCharacterPointCollector,0x0,hkpAllCdPointCollector,base,unknown,2,high,bhkCharacterPointCollector::Func1@0x140E8B8E0 | bhkCharacterPointCollector::sub@0x140E8AE10
+bhkCompressedMeshShape,0x0,bhkShapeCollection,base,unknown,2,high,bhkCompressedMeshShape::Func1@0x140E598A0 | bhkSerializable::sub@0x140E56C70
+bhkNiCollisionObject,0x0,NiRefObject,base,unknown,2,high,bhkNiCollisionObject::Func1@0x140E19560 | bhkNiCollisionObject::dtor@0x140E189A0
+bhkRigidBodyT,0x0,bhkRigidBody,base,unknown,2,high,bhkRigidBody::sub@0x140E2EA40 | bhkRigidBodyT::dtor@0x140E2F460
+bhkShape,0x0,bhkRefObject,base,unknown,2,high,FUN_1402b18e0@0x1402B18E0 | FUN_140e36460@0x140E36460
+bhkThreadMemorySource,0x0,hkMemoryAllocator,base,unknown,2,high,FUN_140e8f3c0@0x140E8F3C0 | bhkThreadMemorySource::Func1@0x140E922B0
+bhkThreadMemorySource,0x8,IMemoryHeap,embedded,unknown,2,high,FUN_140e8f3c0@0x140E8F3C0 | bhkThreadMemorySource::Func1@0x140E922B0
+bhkWorldObject,0x0,bhkSerializable,base,unknown,2,high,bhkSerializable::sub@0x140DF5880 | bhkWorldObject::dtor@0x140DF6390
+hkaDefaultAnimationControl,0x0,hkaAnimationControl,base,unknown,2,high,FUN_140b4eb60@0x140B4EB60 | hkaDefaultAnimationControl::sub@0x140B4EC30
+hkp3AxisSweep,0x0,hkpBroadPhase,base,unknown,2,high,FUN_140b62870@0x140B62870 | hkp3AxisSweep::sub@0x140B62E00
+hkpEntity,0x0,hkpWorldObject,base,unknown,2,high,hkpEntity::ctor@0x140AA4370 | hkpRigidBody::sub@0x140AA3540
+hkpMouseSpringAction,0x0,hkpAction,base,unknown,2,high,FUN_140af2840@0x140AF2840 | FUN_140af28c0@0x140AF28C0
+ActiveEffect,0x8,ReferenceEffectController,embedded,known,2,high,ActiveEffect::dtor@0x140562BC0 | ActiveEffect::sub@0x140560DD0
+Actor,0xE0,IPostAnimationChannelUpdateFunctor,embedded,known,2,high,Actor::dtor@0x14064FC70 | Actor::sub@0x140604630
+ActorMagicCaster,0x68,BSAttachTechniques__AttachTechniqueInput,embedded,known,2,high,ActorMagicCaster::Func1@0x1405669D0 | ActorMagicCaster::dtor_impl@0x140563330
+ActorValueInfo,0x40,TESTexture,embedded,known,2,high,ActorValueInfo::dtor@0x1403FFF30 | ActorValueInfo::sub@0x1403FEC20
+AlchemyItem,0x90,TESModelTextureSwap,embedded,known,3,high,AlchemyItem::dtor@0x140101E40 | FUN_140101140@0x140101140 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0xD8,BGSMessageIcon,embedded,known,3,high,AlchemyItem::dtor@0x140101E40 | FUN_140101140@0x140101140 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0xF0,BaseFormComponent,embedded,known,2,high,AlchemyItem::dtor@0x140101E40 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0x110,BGSDestructibleObjectForm,embedded,known,3,high,AlchemyItem::dtor@0x140101E40 | FUN_140101140@0x140101140 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0x120,BaseFormComponent,embedded,known,2,high,AlchemyItem::dtor@0x140101E40 | FUN_1401012f0@0x1401012F0
+AlchemyItem,0x158,TESTexture,embedded,known,2,high,AlchemyItem::dtor@0x140101E40 | FUN_1401012f0@0x1401012F0
+BGSBaseAlias,0x10,undefined8,2,known,4,high,FUN_14034b660@0x14034B660 | FUN_14034b740@0x14034B740 | FUN_140358370@0x140358370 | FUN_140358420@0x140358420
+BGSBaseAlias,0x18,undefined4,3,known,2,high,FUN_140358370@0x140358370 | FUN_140358420@0x140358420
+BGSConstructibleObject,0x20,TESContainer,embedded,known,3,high,BGSConstructibleObject::dtor@0x140219650 | FUN_140218c30@0x140218C30 | FUN_140218cb0@0x140218CB0
+BGSHeadPart,0x30,TESModelTextureSwap,embedded,known,3,high,BGSHeadPart::dtor@0x14034A210 | FUN_140349330@0x140349330 | FUN_140349440@0x140349440
+BGSLocation,0x30,BGSKeywordForm,embedded,known,2,high,BGSLocation::ctor@0x140252D60 | FUN_140252ec0@0x140252EC0
+BGSMessageIcon,0x8,TESTexture,embedded,known,2,high,BGSMessageIcon::dtor@0x140194880 | FUN_1401946d0@0x1401946D0
+BGSMovableStatic,0x10,BGSDestructibleObjectForm,embedded,known,2,high,BGSMovableStatic::dtor@0x14021F310 | FUN_14021eec0@0x14021EEC0
+BGSNote,0x68,TESTexture,embedded,known,2,high,BGSNote::dtor@0x14034E7F0 | FUN_14034d710@0x14034D710
+BGSNote,0x78,BaseFormComponent,embedded,known,2,high,BGSNote::dtor@0x14034E7F0 | FUN_14034d710@0x14034D710
+BGSPerk,0x40,TESTexture,embedded,known,2,high,BGSPerk::dtor@0x1403515C0 | BGSPerk::sub@0x14034FC60
+BGSProjectile,0x40,TESModel,embedded,known,3,high,BGSProjectile::dtor@0x140221620 | FUN_140220250@0x140220250 | FUN_140220480@0x140220480
+BGSProjectile,0x108,TESModel,embedded,known,3,high,BGSProjectile::dtor@0x140221620 | FUN_140220250@0x140220250 | FUN_140220480@0x140220480
+BGSShaderParticleGeometryData,0x38,TESTexture,embedded,known,3,high,BGSShaderParticleGeometryData::dtor@0x14025B6C0 | FUN_140259bb0@0x140259BB0 | FUN_140259d20@0x140259D20
+BSExtraData,0x10,MagicCaster,embedded,known,3,high,ExtraMagicCaster::Func1@0x14057D890 | FUN_14057cde0@0x14057CDE0 | FUN_14057ce50@0x14057CE50
+BSFaceGenAnimationData,0x20,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x40,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x60,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x80,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0xA0,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0xC0,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0xE0,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x100,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x120,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x140,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x160,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSFaceGenAnimationData,0x180,BSFaceGenKeyframeMultiple,embedded,known,3,high,BSFaceGenAnimationData@0x1403DFBE0 | FUN_1403dc850@0x1403DC850 | FUN_1403dcb60@0x1403DCB60
+BSImagespaceShader,0x90,ImageSpaceEffect,embedded,known,3,high,BSImagespaceShader::Ctor@0x141431FB0 | BSImagespaceShader::dtor@0x141432C30 | FUN_141432120@0x141432120
+BSMultiBoundAABB,0x48,undefined4,5,known,2,high,FUN_140d929a0@0x140D929A0 | FUN_140d92a50@0x140D92A50
+BSMultiBoundAABB,0x4C,int,6,known,2,high,FUN_140d929a0@0x140D929A0 | FUN_140d92a50@0x140D92A50
+BSMultiBoundAABB,0x50,undefined1,4,known,2,high,FUN_140d929a0@0x140D929A0 | FUN_140d92a50@0x140D92A50
+BSTempEffectDebris,0x38,undefined8,4,known,2,high,BSTempEffect::sub@0x1404632B0 | BSTempEffect::sub@0x1404633F0
+BookMenu,0x30,SimpleAnimationGraphManagerHolder,embedded,known,2,high,BookMenu::sub@0x140896430 | FUN_1408962e0@0x1408962E0
+CreditsMenu,0x30,GRefCountImplCore,embedded,known,2,high,CreditsMenu::dtor@0x1408B5EC0 | FUN_1408b5710@0x1408B5710
+EffectSetting,0x30,BaseFormComponent,embedded,known,2,high,EffectSetting::dtor@0x140108780 | FUN_140105f80@0x140105F80
+EffectSetting,0x40,BGSKeywordForm,embedded,known,3,high,EffectSetting::dtor@0x140108780 | FUN_140105d90@0x140105D90 | FUN_140105f80@0x140105F80
+GRefCountImplCore,0x10,longlong,2,known,5,high,FUN_140f37d80@0x140F37D80 | FUN_140fab5a0@0x140FAB5A0 | FUN_141080780@0x141080780 | FUN_1410a79f0@0x1410A79F0 | GFxResourceLib::ResourceSlot::ctor@0x140F37E50
+GRefCountImplCore,0x18,longlong,2,known,6,high,FUN_140f6ec60@0x140F6EC60 | FUN_140f6f750@0x140F6F750 | FUN_140f6f800@0x140F6F800 | FUN_141059a00@0x141059A00 | FUN_1410a7700@0x1410A7700 | GFxLoaderTask::ctor@0x140FA3BD0
+GRefCountImplCore,0x28,longlong,2,known,4,high,FUN_140fac610@0x140FAC610 | FUN_141059800@0x141059800 | FUN_141059860@0x141059860 | GFxMovieRoot::ctor@0x140F6FB00
+GRefCountImplCore,0x34,undefined4,4,known,2,high,FUN_141059800@0x141059800 | FUN_1410598c0@0x1410598C0
+HighActorCuller,0x10,NiCullingProcess,embedded,known,2,high,FUN_1406cf800@0x1406CF800 | FUN_1406cf880@0x1406CF880
+IngredientItem,0x90,TESModelTextureSwap,embedded,known,3,high,FUN_14010ac40@0x14010AC40 | FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+IngredientItem,0xD8,BaseFormComponent,embedded,known,2,high,FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+IngredientItem,0xF8,BGSDestructibleObjectForm,embedded,known,3,high,FUN_14010ac40@0x14010AC40 | FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+IngredientItem,0x108,BaseFormComponent,embedded,known,2,high,FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+IngredientItem,0x120,BaseFormComponent,embedded,known,2,high,FUN_14010adb0@0x14010ADB0 | IngredientItem::Func1@0x14010BCC0
+JournalMenu,0x48,Journal_QuestsTab,embedded,known,2,high,JournalMenu::dtor@0x1409370F0 | JournalMenu::sub@0x140935A80
+JournalMenu,0x80,GRefCountImplCore,embedded,known,2,high,JournalMenu::dtor@0x1409370F0 | JournalMenu::sub@0x140935A80
+JournalMenu,0x98,Journal_SystemTab,embedded,known,2,high,JournalMenu::dtor@0x1409370F0 | JournalMenu::sub@0x140935A80
+MagicItem,0x40,BGSKeywordForm,embedded,known,3,high,FUN_14010c140@0x14010C140 | FUN_14010c210@0x14010C210 | MagicItem::dtor@0x14010E7F0
+Main,0x38,ScrapHeap,embedded,known,2,high,FUN_1405e4e50@0x1405E4E50 | FUN_1405e5f70@0x1405E5F70
+Main,0x108,ScrapHeap,embedded,known,2,high,FUN_1405e4e50@0x1405E4E50 | FUN_1405e5f70@0x1405E5F70
+MainMenu,0x40,GRefCountImplCore,embedded,known,2,high,FUN_1408e39d0@0x1408E39D0 | MainMenu::Func1@0x1408E8A50
+MapMenu,0x304A0,MapCamera,embedded,known,2,high,FUN_140924ea0@0x140924EA0 | MapMenu::sub@0x140925430
+MistMenu,0x30,SimpleAnimationGraphManagerHolder,embedded,known,2,high,FUN_1408eea60@0x1408EEA60 | MistMenu::sub@0x1408EEF10
+ModelReferenceEffect,0x68,BSAttachTechniques__AttachTechniqueInput,embedded,known,2,high,ModelReferenceEffect::Func1@0x14057C890 | ModelReferenceEffect::sub@0x14057AA50
+NiCullingProcess,0x10,undefined8,2,known,2,high,FUN_140cb46a0@0x140CB46A0 | FUN_140cb4810@0x140CB4810
+NiRefObject,0x10,longlong,2,known,20,high,FUN_1403f1250@0x1403F1250 | FUN_1403f1b70@0x1403F1B70 | FUN_1407a58e0@0x1407A58E0 | FUN_1407c3980@0x1407C3980 | FUN_1407c5170@0x1407C5170 | FUN_1407c7bd0@0x1407C7BD0 | FUN_1407dd9e0@0x1407DD9E0 | FUN_1407dda50@0x1407DDA50 | FUN_1407ddac0@0x1407DDAC0 | FUN_1407ddb30@0x1407DDB30 | FUN_1407ddba0@0x1407DDBA0 | FUN_1407ddc10@0x1407DDC10 | FUN_1407ddc80@0x1407DDC80 | FUN_1407ddd00@0x1407DDD00 | FUN_1407ddd70@0x1407DDD70 | FUN_1407ddde0@0x1407DDDE0 | FUN_1407dde50@0x1407DDE50 | FUN_1407ddec0@0x1407DDEC0 | FUN_1407ddf30@0x1407DDF30 | FUN_1407eb8a0@0x1407EB8A0
+NiRefObject,0x1C,undefined4,3,known,2,high,FUN_1407f2d70@0x1407F2D70 | FUN_1407f3050@0x1407F3050
+NiRefObject,0x28,undefined8,2,known,2,high,FUN_14079afc0@0x14079AFC0 | FUN_14079b060@0x14079B060
+NiRefObject,0x34,undefined4,3,known,2,high,FUN_14079afc0@0x14079AFC0 | FUN_14079b060@0x14079B060
+NiRefObject,0x38,undefined4,3,known,2,high,FUN_14079afc0@0x14079AFC0 | FUN_14079b060@0x14079B060
+NiRefObject,0x48,undefined4,4,known,3,high,FUN_1407a00a0@0x1407A00A0 | FUN_1407a0920@0x1407A0920 | FUN_1407a0a20@0x1407A0A20
+NiRefObject,0x98,undefined4,4,known,2,high,FUN_1403b90c0@0x1403B90C0 | FUN_1407a5bf0@0x1407A5BF0
+NonActorMagicCaster,0x10,MagicCaster,embedded,known,2,high,NonActorMagicCaster::sub@0x14057CED0 | NonActorMagicCaster::sub@0x14057D8E0
+RaceSexMenu,0xE8,TESCamera,embedded,known,3,high,IMenu::sub@0x1408F1E60 | RaceSexMenu::dtor@0x1408FD300 | RaceSexMenu::sub@0x1408F2040
+SpellItem,0xA0,BaseFormComponent,embedded,known,2,high,FUN_1401112b0@0x1401112B0 | SpellItem::Func1@0x140111DB0
+TESAmmo,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_140223620@0x140223620 | FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0x88,BGSMessageIcon,embedded,known,3,high,FUN_140223620@0x140223620 | FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0xA0,BaseFormComponent,embedded,known,2,high,FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0xD0,BaseFormComponent,embedded,known,2,high,FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESAmmo,0xF8,BGSKeywordForm,embedded,known,3,high,FUN_140223620@0x140223620 | FUN_1402237e0@0x1402237E0 | TESAmmo::Func1@0x140224310
+TESBipedModelForm,0xC8,TESModel,embedded,known,3,high,FUN_14019a700@0x14019A700 | FUN_14019a810@0x14019A810 | TESBipedModelForm::dtor@0x14019B160
+TESClimate,0x20,TESModel,embedded,known,3,high,FUN_1402604c0@0x1402604C0 | FUN_140260540@0x140260540 | TESClimate::dtor@0x140260A30
+TESEffectShader,0x1C0,TESTexture,embedded,known,3,high,FUN_1402260a0@0x1402260A0 | FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESEffectShader,0x1D0,TESTexture,embedded,known,3,high,FUN_1402260a0@0x1402260A0 | FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESEffectShader,0x1E0,TESTexture,embedded,known,3,high,FUN_1402260a0@0x1402260A0 | FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESEffectShader,0x1F0,TESTexture,embedded,known,3,high,FUN_1402260a0@0x1402260A0 | FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESEffectShader,0x200,TESTexture,embedded,known,3,high,FUN_1402260a0@0x1402260A0 | FUN_140226150@0x140226150 | TESEffectShader::dtor@0x140228190
+TESFaction,0x30,TESReactionForm,embedded,known,2,high,FUN_14036caf0@0x14036CAF0 | TESFaction::Func1@0x14036F570
+TESNPC,0x160,BaseFormComponent,embedded,known,2,high,FUN_140374f20@0x140374F20 | TESNPC::dtor@0x140385080
+TESObjectACTI,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_1402342f0@0x1402342F0 | FUN_140234400@0x140234400 | TESObjectACTI::dtor@0x140235A70
+TESObjectARMA,0x30,BaseFormComponent,embedded,known,2,high,TESObjectARMA::dtor@0x140238180 | TESObjectARMA::sub@0x140236D40
+TESObjectARMO,0x98,BaseFormComponent,embedded,known,2,high,TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0xB0,TESBipedModelForm,embedded,known,3,high,TESObjectARMO::ctor@0x140238480 | TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0x1B0,BaseFormComponent,embedded,known,2,high,TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectARMO,0x1D8,BGSKeywordForm,embedded,known,3,high,TESObjectARMO::ctor@0x140238480 | TESObjectARMO::dtor@0x140239CF0 | TESObjectARMO::sub@0x140238670
+TESObjectBOOK,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0 | TESObjectBOOK::sub@0x14023A290
+TESObjectBOOK,0x88,BaseFormComponent,embedded,known,2,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0
+TESObjectBOOK,0xB8,BGSDestructibleObjectForm,embedded,known,3,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0 | TESObjectBOOK::sub@0x14023A290
+TESObjectBOOK,0xC8,BGSMessageIcon,embedded,known,3,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0 | TESObjectBOOK::sub@0x14023A290
+TESObjectBOOK,0xE0,BaseFormComponent,embedded,known,2,high,FUN_14023a440@0x14023A440 | TESObjectBOOK::Func1@0x14023B4D0
+TESObjectCONT,0x58,TESModelTextureSwap,embedded,known,3,high,FUN_14023c0c0@0x14023C0C0 | FUN_14023c1c0@0x14023C1C0 | TESObjectCONT::Func1@0x14023D0E0
+TESObjectDOOR,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_14023d570@0x14023D570 | FUN_14023d660@0x14023D660 | TESObjectDOOR::Func1@0x140240590
+TESObjectLIGH,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_14022e600@0x14022E600 | FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectLIGH,0x88,BGSMessageIcon,embedded,known,3,high,FUN_14022e600@0x14022E600 | FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectLIGH,0xA0,BaseFormComponent,embedded,known,2,high,FUN_14022e7a0@0x14022E7A0 | TESObjectLIGH::Func1@0x1402307D0
+TESObjectMISC,0x40,TESModelTextureSwap,embedded,known,3,high,FUN_140241430@0x140241430 | FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0x88,BaseFormComponent,embedded,known,2,high,FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0xB8,BGSMessageIcon,embedded,known,3,high,FUN_140241430@0x140241430 | FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0xD0,BaseFormComponent,embedded,known,2,high,FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectMISC,0xE8,BGSKeywordForm,embedded,known,3,high,FUN_140241430@0x140241430 | FUN_1402415a0@0x1402415A0 | TESObjectMISC::Func1@0x140241D30
+TESObjectWEAP,0x40,TESModelTextureSwap,embedded,known,2,high,FUN_140243cb0@0x140243CB0 | FUN_140244080@0x140244080
+TESObjectWEAP,0xF8,BGSMessageIcon,embedded,known,2,high,FUN_140243cb0@0x140243CB0 | FUN_140244080@0x140244080
+TESObjectWEAP,0x140,BGSKeywordForm,embedded,known,2,high,FUN_140243cb0@0x140243CB0 | FUN_140244080@0x140244080
+TESRace,0x40,TESSpellList,embedded,known,2,high,FUN_14039c430@0x14039C430 | TESRace::sub@0x14039C720
+TESRace,0x70,BGSKeywordForm,embedded,known,2,high,FUN_14039c430@0x14039C430 | TESRace::sub@0x14039C720
+TESWaterForm,0x78,TESTexture,embedded,known,2,high,FUN_1402bfdc0@0x1402BFDC0 | FUN_1402bffd0@0x1402BFFD0
+TESWaterForm,0x88,TESTexture,embedded,known,2,high,FUN_1402bfdc0@0x1402BFDC0 | FUN_1402bffd0@0x1402BFFD0
+TESWaterForm,0x98,TESTexture,embedded,known,2,high,FUN_1402bfdc0@0x1402BFDC0 | FUN_1402bffd0@0x1402BFFD0
+TESWaterForm,0xA8,TESTexture,embedded,known,2,high,FUN_1402bfdc0@0x1402BFDC0 | FUN_1402bffd0@0x1402BFFD0
+TESWeather,0x878,TESModel,embedded,known,3,high,FUN_1402c1a90@0x1402C1A90 | FUN_1402c1d40@0x1402C1D40 | TESWeather::Func1@0x1402C3A00
+TESWorldSpace,0x30,TESModel,embedded,known,2,high,FUN_1402c49a0@0x1402C49A0 | FUN_1402c4cb0@0x1402C4CB0
+TESWorldSpace,0x230,TESTexture,embedded,known,2,high,FUN_1402c49a0@0x1402C49A0 | FUN_1402c4cb0@0x1402C4CB0
+TESWorldSpace,0x240,TESTexture,embedded,known,2,high,FUN_1402c49a0@0x1402C49A0 | FUN_1402c4cb0@0x1402C4CB0
+ZeroOverheadHeap,0x8,SIZE_T,2,known,2,high,FUN_140c437e0@0x140C437E0 | FUN_140c43c00@0x140C43C00
+ZeroOverheadHeap,0x10,undefined8,3,known,2,high,FUN_140c437e0@0x140C437E0 | FUN_140c43c00@0x140C43C00
+bhkCharRigidBodyController,0x340,bhkCharacterRigidBody,embedded,known,2,high,bhkCharRigidBodyController::dtor@0x140E48CD0 | bhkCharRigidBodyController::sub@0x140E466C0
+bhkCharRigidBodyController,0x370,bhkCharacterPointCollector,embedded,known,3,high,FUN_140e46610@0x140E46610 | bhkCharRigidBodyController::dtor@0x140E48CD0 | bhkCharRigidBodyController::sub@0x140E466C0
+hkbNode,0x80,hkReferencedObject *,2,known,2,high,FUN_140a268a0@0x140A268A0 | FUN_140a2a540@0x140A2A540
+hkbNode,0x88,hkReferencedObject *,3,known,2,high,FUN_140a268a0@0x140A268A0 | FUN_140a2a540@0x140A2A540
+hkpAction,0x20,undefined8,3,known,2,high,FUN_140aa8c70@0x140AA8C70 | FUN_140bfcf00@0x140BFCF00
+AccumulatingValueModifierEffect,0x0,ValueModifierEffect,base,unknown,1,low,ValueModifierEffect::sub@0x14055E1C0
+AlchemyItem,0x100,BGSEquipType,embedded,unknown,1,low,FUN_140101140@0x140101140
+Atmosphere,0x0,SkyObject,base,unknown,1,low,Atmosphere::sub@0x1403C4700
+BGSApparatus,0x110,TESDescription,embedded,unknown,1,low,FUN_1402172f0@0x1402172F0
+BGSCameraPath,0x0,TESForm,base,unknown,1,low,BGSCameraPath::sub@0x1402CFBE0
+BGSCameraShot,0x0,TESForm,base,unknown,1,low,FUN_1402d2690@0x1402D2690
+BGSCollisionLayer,0x20,TESDescription,embedded,unknown,1,low,FUN_1402d3f90@0x1402D3F90
+BGSExplosion,0x68,TESEnchantableForm,embedded,unknown,1,low,FUN_14021b710@0x14021B710
+BGSHazard,0x70,TESImageSpaceModifiableForm,embedded,unknown,1,low,FUN_14021ccb0@0x14021CCB0
+BGSIdleMarker,0x58,BGSIdleCollection,embedded,unknown,1,low,FUN_14034a900@0x14034A900
+BGSLocation,0x0,TESForm,base,unknown,1,low,FUN_140252ec0@0x140252EC0
+BGSScene,0x0,TESForm,base,unknown,1,low,FUN_14035f4e0@0x14035F4E0
+BGSTextureSet,0x30,NiRefObject,embedded,unknown,1,low,FUN_1402e6b00@0x1402E6B00
+BSBound,0x0,NiExtraData,base,unknown,1,low,FUN_140e16750@0x140E16750
+BSCullingProcess,0x0,NiCullingProcess,base,unknown,1,low,BSCullingProcess::sub@0x140D9C0A0
+BSDistantTreeShaderProperty,0x0,BSShaderProperty,base,unknown,1,low,FUN_141426480@0x141426480
+BSEffectShaderMaterial,0x0,BSShaderMaterial,base,unknown,1,low,BSEffectShaderMaterial::sub@0x141423A70
+BSFile,0x0,NiFile,base,unknown,1,low,BSFile::sub@0x140C6EF30
+BSFurnitureMarkerNode,0x0,NiExtraData,base,unknown,1,low,BSFurnitureMarkerNode::dtor@0x140D9FCC0
+BSGeometryListCullingProcess,0x0,BSCullingProcess,base,unknown,1,low,FUN_140da42a0@0x140DA42A0
+BSImagespaceShaderBlur3,0x0,BSImagespaceShader,base,unknown,1,low,FUN_1413c3a40@0x1413C3A40
+BSLightingShaderMaterialBase,0x0,BSShaderMaterial,base,unknown,1,low,BSLightingShaderMaterialBase::sub@0x1413F1160
+BSLightingShaderMaterialFacegenTint,0x0,BSLightingShaderMaterialBase,base,unknown,1,low,BSLightingShaderMaterialFacegenTint::Ctor@0x1413F48F0
+BSLightingShaderMaterialHairTint,0x0,BSLightingShaderMaterialBase,base,unknown,1,low,BSLightingShaderMaterialHairTint::Ctor@0x1413F4B10
+BSLightingShaderMaterialSnow,0x0,BSLightingShaderMaterialBase,base,unknown,1,low,BSLightingShaderMaterialSnow::Ctor@0x1413F5A80
+BSOrderedNode,0x0,BSNiNode,base,unknown,1,low,NiNode::sub@0x14143D6F0
+BSScaleformTranslator,0x0,GRefCountImplCore,base,unknown,1,low,BSScaleformTranslator::dtor_impl@0x140FA8FE0
+BSShaderProperty,0x0,NiObjectNET,base,unknown,1,low,FUN_1413b5820@0x1413B5820
+BSShadowParabolicLight,0x0,BSShadowLight,base,unknown,1,low,FUN_141454ed0@0x141454ED0
+BSStream,0x0,NiStream,base,unknown,1,low,FUN_1401574e0@0x1401574E0
+BSTempEffectDebris,0x0,BSTempEffect,base,unknown,1,low,BSTempEffect::sub@0x140463260
+BSTerrainEffect,0x0,BSTempEffect,base,unknown,1,low,BSTempEffect::sub@0x14046FF70
+BSUtilityShader,0x0,NiRefObject,base,unknown,1,low,FUN_141433d60@0x141433D60
+BSValueNode,0x0,BSNiNode,base,unknown,1,low,NiNode::sub@0x140D82B10
+BSWaterShaderMaterial,0x0,BSShaderMaterial,base,unknown,1,low,BSWaterShaderMaterial::sub@0x141427E10
+BookMenu,0x0,IMenu,base,unknown,1,low,BookMenu::sub@0x140896430
+Character,0x0,Actor,base,unknown,1,low,FUN_1406cc820@0x1406CC820
+CombatInventoryItem,0x0,NiRefObject,base,unknown,1,low,CombatInventoryItem::sub@0x1407BDF40
+ContainerMenu,0x0,IMenu,base,unknown,1,low,ContainerMenu::dtor_impl@0x14089C590
+ExtraInfoGeneralTopic,0x10,undefined8,2,unknown,1,low,FUN_14013d960@0x14013D960
+ExtraPackage,0x10,undefined8,2,unknown,1,low,FUN_14013db40@0x14013DB40
+ExtraShouldWear,0x10,undefined1,2,unknown,1,low,FUN_14013d6e0@0x14013D6E0
+IngredientItem,0xE8,BGSEquipType,embedded,unknown,1,low,FUN_14010ac40@0x14010AC40
+MapCamera,0x58,undefined8,2,unknown,1,low,FUN_140920500@0x140920500
+MapMenu,0x0,IMenu,base,unknown,1,low,MapMenu::sub@0x140925430
+MistMenu,0x0,GRefCountImplCore,base,unknown,1,low,FUN_1408eea60@0x1408EEA60
+Moon,0x0,SkyObject,base,unknown,1,low,Moon::sub@0x1403C68D0
+MovementControllerAI,0x110,undefined4,2,unknown,1,low,FUN_14116a010@0x14116A010
+MovementControllerNPC,0x0,MovementControllerAI,base,unknown,1,low,MovementControllerNPC::sub@0x140728110
+MovementControllerNPC,0x128,IMovementInterface,embedded,unknown,1,low,MovementControllerNPC::sub@0x140728110
+MovementControllerNPC,0x130,IMovementSelectIdle,embedded,unknown,1,low,MovementControllerNPC::sub@0x140728110
+MovementControllerNPC,0x138,IMovementInterface,embedded,unknown,1,low,MovementControllerNPC::sub@0x140728110
+MovementControllerNPC,0x140,IMovementInterface,embedded,unknown,1,low,MovementControllerNPC::sub@0x140728110
+NiFloatsExtraData,0x0,NiExtraData,base,unknown,1,low,NiFloatsExtraData::dtor@0x140CC17C0
+NiGeometryData,0x0,NiRefObject,base,unknown,1,low,NiObject::sub@0x140CAB7A0
+NiInterpController,0x0,NiTimeController,base,unknown,1,low,FUN_140d0f570@0x140D0F570
+NiMultiTargetTransformController,0x0,NiTimeController,base,unknown,1,low,NiMultiTargetTransformController::sub@0x140D0D5D0
+NiPSysGravityModifier,0x0,NiPSysModifier,base,unknown,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiStringExtraData,0x0,NiExtraData,base,unknown,1,low,NiStringExtraData::dtor@0x140CA73B0
+NiStringsExtraData,0x0,NiExtraData,base,unknown,1,low,NiStringsExtraData::dtor@0x140C9EE40
+NiSwitchNode,0x0,NiNode,base,unknown,1,low,FUN_140c9d640@0x140C9D640
+PlayerCamera,0x0,TESCamera,base,unknown,1,low,PlayerCamera::dtor_impl@0x140887ED0
+PlayerCharacter,0x0,Actor,base,unknown,1,low,PlayerCharacter::dtor_impl@0x1406D3D00
+ReferenceEffect,0x0,BSTempEffect,base,unknown,2,low,FUN_14057f080@0x14057F080 | FUN_14057f0d0@0x14057F0D0
+Script,0x0,TESForm,base,unknown,1,low,FUN_1402fc6c0@0x1402FC6C0
+ScrollItem,0x120,BGSDestructibleObjectForm,embedded,unknown,1,low,FUN_140110990@0x140110990
+ScrollItem,0x158,TESValueForm,embedded,unknown,1,low,FUN_140110990@0x140110990
+ShaderReferenceEffect,0x0,ReferenceEffect,base,unknown,1,low,ReferenceEffect::sub@0x1405825F0
+SkyrimVM,0x0,BSScript__IFreezeQuery,base,unknown,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x8,BSScript__IStackCallbackSaveInterface,embedded,unknown,1,low,SkyrimVM::sub@0x1409604C0
+SpawnHazardEffect,0x0,ActiveEffect,base,unknown,1,low,SpawnHazardEffect::Func19@0x1405FA4A0
+StatsMenu,0x0,IMenu,base,unknown,1,low,StatsMenu::sub@0x1409008C0
+StatsNode,0x40,undefined4,3,unknown,1,low,FUN_14090a790@0x14090A790
+StatsNode,0x48,undefined4,4,unknown,1,low,FUN_14090a790@0x14090A790
+StatsNode,0x50,longlong,5,unknown,1,low,FUN_14090a790@0x14090A790
+StatsNode,0x58,longlong,6,unknown,1,low,FUN_14090a790@0x14090A790
+Sun,0x0,SkyObject,base,unknown,1,low,Sun::sub@0x1403D4070
+TES,0x0,ICellAttachDetachEventSource,base,unknown,1,low,TES::sub@0x14015BA70
+TESActorBase,0x30,TESActorBaseData,embedded,unknown,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0xA0,TESSpellList,embedded,unknown,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x128,BGSAttackDataForm,embedded,unknown,1,low,FUN_140374c00@0x140374C00
+TESFlora,0xC8,TESProduceForm,embedded,unknown,1,low,FUN_140228600@0x140228600
+TESGrass,0x30,TESModel,embedded,unknown,1,low,FUN_14022b140@0x14022B140
+TESIdleForm,0x0,TESForm,base,unknown,1,low,TESIdleForm::sub@0x14036FE00
+TESImageSpaceModifier,0x0,TESForm,base,unknown,1,low,TESImageSpaceModifier::sub@0x1402618F0
+TESLevItem,0x30,TESLeveledList,embedded,unknown,1,low,FUN_14022c9c0@0x14022C9C0
+TESObjectARMA,0x20,TESRaceForm,embedded,unknown,1,low,TESObjectARMA::sub@0x140236BC0
+TESObjectARMO,0x1F0,TESDescription,embedded,unknown,1,low,TESObjectARMO::ctor@0x140238480
+TESObjectBOOK,0xA8,TESDescription,embedded,unknown,1,low,TESObjectBOOK::sub@0x14023A290
+TESObjectCELL,0x0,TESForm,base,unknown,1,low,TESObjectCELL::sub@0x140272630
+TESObjectCONT,0xA0,BGSDestructibleObjectForm,embedded,unknown,1,low,FUN_14023c0c0@0x14023C0C0
+TESObjectLIGH,0xC0,BGSDestructibleObjectForm,embedded,unknown,1,low,FUN_14022e600@0x14022E600
+TESObjectSTAT,0x30,TESModelTextureSwap,embedded,unknown,1,low,FUN_1402421d0@0x1402421D0
+TESObjectWEAP,0x0,TESObject,base,unknown,1,low,FUN_140244080@0x140244080
+TESObjectWEAP,0x78,TESIcon,embedded,unknown,1,low,FUN_140243cb0@0x140243CB0
+TESObjectWEAP,0xA0,BaseFormComponent,embedded,unknown,1,low,FUN_140244080@0x140244080
+TESObjectWEAP,0xB0,BaseFormComponent,embedded,unknown,1,low,FUN_140244080@0x140244080
+TESObjectWEAP,0xC0,BaseFormComponent,embedded,unknown,1,low,FUN_140244080@0x140244080
+TESObjectWEAP,0x158,TESDescription,embedded,unknown,1,low,FUN_140243cb0@0x140243CB0
+TESPackage,0x0,TESForm,base,unknown,1,low,TESPackage::sub@0x14044FE00
+TESQuest,0x0,TESForm,base,unknown,1,low,TESQuest::sub@0x140387570
+TESRace,0x0,TESForm,base,unknown,1,low,TESRace::sub@0x14039C720
+TESWaterForm,0x0,TESForm,base,unknown,1,low,FUN_1402bffd0@0x1402BFFD0
+TESWorldSpace,0x0,TESForm,base,unknown,1,low,FUN_1402c4cb0@0x1402C4CB0
+TrainingMenu,0x0,IMenu,base,unknown,1,low,FUN_14090f770@0x14090F770
+bhkAction,0x0,bhkSerializable,base,unknown,1,low,FUN_140e40b50@0x140E40B50
+bhkCharProxyController,0x10,bhkCharacterController,embedded,unknown,1,low,bhkCharProxyController::sub@0x140E44000
+bhkCharacterPointCollector,0x220,undefined8,2,unknown,1,low,FUN_140e8ad80@0x140E8AD80
+bhkCharacterProxy,0x0,bhkSerializable,base,unknown,1,low,bhkCharacterProxy::sub@0x140E8BF80
+bhkCharacterRigidBody,0x0,bhkSerializable,base,unknown,1,low,bhkCharacterRigidBody::sub@0x140E8CA40
+bhkEntity,0x0,bhkWorldObject,base,unknown,1,low,bhkSerializable::sub@0x140E30AD0
+bhkListShape,0x0,bhkShapeCollection,base,unknown,1,low,bhkSerializable::sub@0x140E62480
+bhkMouseSpringAction,0x0,bhkUnaryAction,base,unknown,1,low,bhkSerializable::sub@0x140E4BD20
+bhkPhantom,0x0,bhkWorldObject,base,unknown,1,low,bhkSerializable::sub@0x140E30D20
+bhkRigidBody,0x0,bhkEntity,base,unknown,1,low,bhkRigidBody::sub@0x140E04870
+bhkSerializable,0x0,bhkRefObject,base,unknown,1,low,bhkSerializable::sub@0x140E303C0
+bhkShapeCollection,0x0,bhkShape,base,unknown,1,low,bhkSerializable::sub@0x140E77500
+bhkShapePhantom,0x0,bhkPhantom,base,unknown,1,low,bhkCachingShapePhantom::sub@0x140E34DA0
+bhkUnaryAction,0x0,bhkAction,base,unknown,1,low,FUN_140e3e5a0@0x140E3E5A0
+bhkWorld,0x0,bhkSerializable,base,unknown,1,low,bhkSerializable::sub@0x140DF6C10
+hkbClipGenerator,0x0,hkBaseObject,base,unknown,1,low,hkbClipGenerator::sub@0x140A42EC0
+hkpAabbPhantom,0x0,hkpPhantom,base,unknown,1,low,hkpAabbPhantom::sub@0x140AA6FF0
+hkpCachingShapePhantom,0x0,hkpPhantom,base,unknown,1,low,hkpCachingShapePhantom::sub@0x140ABEF60
+hkpCompressedMeshShape,0x0,hkpShapeCollection,base,unknown,1,low,FUN_140e92f60@0x140E92F60
+hkpEaseConstraintsAction,0x0,hkpArrayAction,base,unknown,1,low,FUN_140b9c550@0x140B9C550
+hkpKeyframedRigidMotion,0x0,hkpMotion,base,unknown,1,low,hkpMotion::sub@0x140ABFE00
+hkpListShape,0x0,hkpShapeCollection,base,unknown,1,low,FUN_140a98b50@0x140A98B50
+hkpMoppBvTreeShape,0x0,hkMoppBvTreeShapeBase,base,unknown,1,low,FUN_140a99ed0@0x140A99ED0
+hkpPhantom,0x0,hkpWorldObject,base,unknown,1,low,hkpPhantom::sub@0x140AC8370
+hkpRigidBody,0x0,hkpEntity,base,unknown,1,low,hkpRigidBody::ctor@0x140AA5430
+hkpShapePhantom,0x0,hkpWorldObject,base,unknown,1,low,FUN_140abec00@0x140ABEC00
+hkpSimpleShapePhantom,0x0,hkpPhantom,base,unknown,1,low,hkpSimpleShapePhantom::sub@0x140ABB140
+AbstractHeap,0x30,undefined8,4,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0x40,undefined4,5,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0x48,undefined8,2,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0x50,undefined8,3,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0x58,undefined8,3,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0xA4,undefined1,7,known,1,low,FUN_140c46ae0@0x140C46AE0
+AbstractHeap,0xA5,undefined1,6,known,1,low,FUN_140c46ae0@0x140C46AE0
+ActionInput,0x8,longlong,3,known,1,low,ActionInput::sub@0x1401AEEB0
+ActionInput,0x10,longlong,5,known,1,low,ActionInput::sub@0x1401AEEB0
+ActionInput,0x18,undefined8,4,known,1,low,ActionInput::sub@0x1401AEEB0
+ActionInput,0x20,undefined4,2,known,1,low,ActionInput::sub@0x1401AEEB0
+ActiveEffect,0x40,undefined8,3,known,1,low,ActiveEffect::Constructor@0x14055EB30
+ActiveEffect,0x48,longlong,4,known,1,low,ActiveEffect::Constructor@0x14055EB30
+ActorMagicCaster,0xB8,undefined8,2,known,1,low,FUN_140563220@0x140563220
+ActorMagicCaster,0xF4,undefined4,3,known,1,low,FUN_140563220@0x140563220
+ActorMover,0x8,undefined8,2,known,1,low,FUN_140722ef0@0x140722EF0
+ActorValueInfo,0x30,TESDescription,embedded,known,1,low,FUN_1403fe980@0x1403FE980
+ActorValueInfo,0x50,longlong,3,known,1,low,FUN_1403fe980@0x1403FE980
+ActorValueMeter,0x48,undefined4,3,known,1,low,FUN_1408c3e80@0x1408C3E80
+BGSDecalNode,0x140,char,3,known,1,low,FUN_1401be590@0x1401BE590
+BGSExplosion,0x40,TESModel,embedded,known,1,low,FUN_14021b710@0x14021B710
+BGSHazard,0x40,TESModel,embedded,known,1,low,FUN_14021ccb0@0x14021CCB0
+BGSMessage,0x30,TESDescription,embedded,known,1,low,FUN_1402dd2a0@0x1402DD2A0
+BGSPerk,0x30,TESDescription,embedded,known,1,low,FUN_14034fb80@0x14034FB80
+BGSRelationship,0x20,undefined8,2,known,1,low,FUN_14035d9a0@0x14035D9A0
+BGSSkillPerkTreeNode,0x8,int,p0,known,1,low,BGSSkillPerkTreeNode::BGSSkillPerkTreeNode@0x1403FFBA0
+BGSSkillPerkTreeNode,0x58,ActorValueInfo *,p1,known,1,low,BGSSkillPerkTreeNode::BGSSkillPerkTreeNode@0x1403FFBA0
+BSDynamicTriShape,0x148,undefined8,2,known,1,low,FUN_140cad500@0x140CAD500
+BSDynamicTriShape,0x158,undefined2,4,known,1,low,FUN_140cad500@0x140CAD500
+BSDynamicTriShape,0x15A,undefined2,3,known,1,low,FUN_140cad500@0x140CAD500
+BSDynamicTriShape,0x170,undefined4,5,known,1,low,FUN_140cad500@0x140CAD500
+BSExtraData,0x58,undefined8,2,known,1,low,FUN_14057ce50@0x14057CE50
+BSFaceGenKeyframeMultiple,0x8,undefined4,2,known,1,low,FUN_1403ea400@0x1403EA400
+BSFaceGenKeyframeMultiple,0x18,uint,3,known,1,low,FUN_1403ea400@0x1403EA400
+BSFile,0x20,undefined4,4,known,1,low,FUN_140c6eb10@0x140C6EB10
+BSFile,0x40,int,3,known,1,low,FUN_140c6eb10@0x140C6EB10
+BSGeometry,0x138,undefined8,2,known,1,low,FUN_140cacba0@0x140CACBA0
+BSGeometry,0x148,undefined8,3,known,1,low,FUN_140cacba0@0x140CACBA0
+BSIRagdollDriver,0xC0,hkbCharacter,embedded,known,1,low,FUN_140b228f0@0x140B228F0
+BSIRagdollDriver,0x210,undefined8,2,known,1,low,FUN_140b228f0@0x140B228F0
+BSIRagdollDriver,0x247,undefined1,3,known,1,low,FUN_140b228f0@0x140B228F0
+BSPortalSharedNode,0x140,NiTimeController *,2,known,1,low,FUN_140d984d0@0x140D984D0
+BSSceneGraph,0x128,longlong *,4,known,1,low,FUN_140da2e80@0x140DA2E80
+BSSceneGraph,0x138,undefined1,3,known,1,low,FUN_140da2e80@0x140DA2E80
+BSShaderAccumulator,0xD0,BSMap_BSFadeNodeconst_unsignedint_,embedded,known,1,low,BSShaderAccumulator::sub@0x1413EBEB0
+BSShadowFrustumLight,0x56C,undefined4,5,known,1,low,BSShadowLight::sub@0x141454560
+BSShadowFrustumLight,0x570,undefined4,5,known,1,low,BSShadowLight::sub@0x141454220
+BSSmallBlockAllocator,0x1230,uint,2,known,1,low,FUN_140c445e0@0x140C445E0
+BSTempEffect,0x10,undefined4,3,known,1,low,BSTempEffect::ctor@0x140462880
+BSTempEffect,0x18,undefined8,2,known,1,low,BSTempEffect::ctor@0x140462880
+BSTempEffectGeometryDecal,0x38,longlong *,5,known,1,low,BSTempEffect::sub@0x140463EE0
+BSTempEffectGeometryDecal,0xA4,undefined4,8,known,1,low,BSTempEffect::sub@0x140463EE0
+BSTempEffectGeometryDecal,0xAC,undefined4,10,known,1,low,BSTempEffect::sub@0x140463EE0
+BSTempEffectParticle,0x40,undefined8,4,known,1,low,FUN_140467660@0x140467660
+BSTempEffectParticle,0x88,longlong,5,known,1,low,FUN_140467660@0x140467660
+BSTempEffectSimpleDecal,0x170,undefined8,2,known,1,low,BSTempEffect::sub@0x1404699E0
+BSTempEffectWeaponBlood,0x30,longlong,3,known,1,low,FUN_14046eb50@0x14046EB50
+BSTriShape,0x158,undefined2,5,known,1,low,FUN_140ca2210@0x140CA2210
+BSTriShape,0x15A,undefined2,4,known,1,low,FUN_140ca2210@0x140CA2210
+BSXFlags,0x18,undefined4,2,known,1,low,FUN_140d824d0@0x140D824D0
+BShkbAnimationGraph,0xC0,hkbCharacter,embedded,known,1,low,FUN_140b22b40@0x140B22B40
+DialoguePackage,0xF1,undefined1,4,known,1,low,FUN_14074a440@0x14074A440
+ExtraAttachedArrows3D,0x20,uint,2,known,1,low,FUN_1401371f0@0x1401371F0
+ExtraContainerChanges,0x10,undefined8,2,known,1,low,ExtraContainerChanges::ctor@0x14013D440
+ExtraCount,0x10,undefined2,2,known,1,low,ExtraCount::ctor@0x14013D630
+ExtraGhost,0x10,undefined1,2,known,1,low,FUN_14013d6a0@0x14013D6A0
+ExtraGlobal,0x10,undefined8,2,known,1,low,FUN_14013d5a0@0x14013D5A0
+ExtraGroupConstraint,0x10,undefined4,2,known,1,low,FUN_1401486b0@0x1401486B0
+ExtraGroupConstraint,0x40,undefined4,8,known,1,low,FUN_1401486b0@0x1401486B0
+ExtraGroupConstraint,0x44,undefined4,9,known,1,low,FUN_1401486b0@0x1401486B0
+ExtraHavok,0x10,longlong,2,known,1,low,FUN_140112330@0x140112330
+ExtraLight,0x10,undefined8,2,known,1,low,FUN_14013caf0@0x14013CAF0
+ExtraLock,0x10,undefined8,2,known,1,low,FUN_14013cfc0@0x14013CFC0
+ExtraLockList,0x10,undefined8,2,known,1,low,FUN_14013d550@0x14013D550
+ExtraMapMarker,0x10,undefined8,2,known,1,low,FUN_14013d260@0x14013D260
+ExtraOwnership,0x10,undefined8,2,known,1,low,ExtraOwnership::ctor@0x14013D500
+ExtraPackage,0x1C,undefined2,3,known,1,low,FUN_14013db40@0x14013DB40
+ExtraPackageStartLocation,0x10,longlong,2,known,1,low,FUN_14013da00@0x14013DA00
+ExtraPackageStartLocation,0x24,undefined4,5,known,1,low,FUN_14013da00@0x14013DA00
+ExtraPersistentCell,0x10,undefined8,2,known,1,low,FUN_14013de90@0x14013DE90
+ExtraRank,0x10,undefined4,2,known,1,low,FUN_14013d5f0@0x14013D5F0
+ExtraSayToTopicInfo,0x38,undefined8,2,known,1,low,FUN_140142f60@0x140142F60
+ExtraSoul,0x10,undefined1,2,known,1,low,ExtraSoul::ctor@0x14013D810
+ExtraTeleport,0x10,undefined8,2,known,1,low,FUN_14013d170@0x14013D170
+GRefCountImplCore,0x11,undefined1,2,known,1,low,FUN_14104a950@0x14104A950
+GRefCountImplCore,0x12,ushort,3,known,1,low,FUN_14104a950@0x14104A950
+GRefCountImplCore,0x14,uint,3,known,1,low,FUN_141061980@0x141061980
+GRefCountImplCore,0x1C,undefined4,3,known,1,low,FUN_1410994c0@0x1410994C0
+GRefCountImplCore,0x20,longlong,3,known,2,low,FUN_140fab7e0@0x140FAB7E0 | FUN_140fabea0@0x140FABEA0
+GRefCountImplCore,0x24,undefined4,2,known,1,low,FUN_140fc0c50@0x140FC0C50
+GRefCountImplCore,0x2C,undefined4,3,known,1,low,FUN_140fc0c50@0x140FC0C50
+GRefCountImplCore,0x30,undefined4,3,known,2,low,FUN_141059800@0x141059800 | FUN_1410598c0@0x1410598C0
+GRefCountImplCore,0x38,longlong,4,known,1,low,FUN_1410a1b40@0x1410A1B40
+GRefCountImplCore,0x40,longlong,5,known,1,low,FUN_1410a1b40@0x1410A1B40
+GRefCountImplCore,0x48,undefined8,7,known,1,low,FUN_1410a1b40@0x1410A1B40
+GRefCountImplCore,0x50,undefined4,5,known,1,low,FUN_141039570@0x141039570
+GRefCountImplCore,0x68,longlong,2,known,1,low,GFxLoadStates::ctor@0x14103E5C0
+GRefCountImplCore,0x70,undefined1,3,known,1,low,GFxLoaderImpl::ctor@0x140FA38B0
+GRefCountImplCore,0x78,undefined8,4,known,1,low,GFxMovieDefImpl::BindTaskData::ctor@0x140FC7760
+GRefCountImplCore,0x80,undefined1,3,known,1,low,FUN_140fac6a0@0x140FAC6A0
+GRefCountImplCore,0x1B8,longlong,4,known,1,low,FUN_14108cdd0@0x14108CDD0
+GRefCountImplCore,0x220,undefined1,8,known,1,low,FUN_1410a1b40@0x1410A1B40
+ImageSpaceModifierInstance,0x14,undefined4,3,known,1,low,FUN_14025f1f0@0x14025F1F0
+ImageSpaceModifierInstance,0x18,longlong,4,known,1,low,FUN_14025f1f0@0x14025F1F0
+ImageSpaceModifierInstance,0x20,undefined4,2,known,1,low,FUN_14025f1f0@0x14025F1F0
+ImageSpaceModifierInstance,0x28,undefined4,5,known,1,low,FUN_14025f1f0@0x14025F1F0
+ImageSpaceModifierInstanceDOF,0x64,undefined4,2,known,1,low,FUN_14025f2e0@0x14025F2E0
+ImageSpaceModifierInstanceDOF,0x68,undefined4,5,known,1,low,FUN_14025f2e0@0x14025F2E0
+ImageSpaceModifierInstanceDOF,0x6C,undefined4,6,known,1,low,FUN_14025f2e0@0x14025F2E0
+LoadStorageWrapper,0x20,longlong,2,known,1,low,FUN_1405cdf80@0x1405CDF80
+MagicItemData,0x18,longlong,3,known,1,low,FUN_1408e0bd0@0x1408E0BD0
+Main,0x18,undefined8,2,known,1,low,FUN_1405e4e50@0x1405E4E50
+Main,0x20,undefined8,3,known,1,low,FUN_1405e4e50@0x1405E4E50
+Main,0xC8,BSTCommonScrapHeapMessageQueue_BSPackedTask_,embedded,known,1,low,FUN_1405e5f70@0x1405E5F70
+Main,0x198,BSTCommonScrapHeapMessageQueue_BSPackedTask_,embedded,known,1,low,FUN_1405e5f70@0x1405E5F70
+MessageBoxData,0x38,undefined4,6,known,1,low,FUN_1408ee4d0@0x1408EE4D0
+MessageBoxData,0x48,undefined4,7,known,1,low,FUN_1408ee4d0@0x1408EE4D0
+MessageBoxData,0x4C,undefined1,5,known,1,low,FUN_1408ee4d0@0x1408EE4D0
+Moon,0xB0,undefined4,3,known,1,low,FUN_1403c6630@0x1403C6630
+Moon,0xB4,undefined4,4,known,1,low,FUN_1403c6630@0x1403C6630
+Moon,0xB8,undefined4,5,known,1,low,FUN_1403c6630@0x1403C6630
+Moon,0xBC,undefined4,6,known,1,low,FUN_1403c6630@0x1403C6630
+Moon,0xC0,undefined4,7,known,1,low,FUN_1403c6630@0x1403C6630
+Moon,0xC4,undefined4,8,known,1,low,FUN_1403c6630@0x1403C6630
+NiCollisionObject,0x10,longlong,2,known,1,low,NiCollisionObject::ctor@0x1414387A0
+NiColorInterpolator,0x28,longlong,2,known,1,low,FUN_140d12250@0x140D12250
+NiControllerManager,0xA8,undefined1,3,known,1,low,NiTimeController::sub@0x140CFF5F0
+NiControllerSequence,0x18,undefined4,3,known,1,low,NiObject::sub@0x140D04D70
+NiControllerSequence,0x1C,undefined4,4,known,1,low,NiObject::sub@0x140D04D70
+NiCullingProcess,0x8,undefined1,3,known,1,low,FUN_140cb4810@0x140CB4810
+NiFile,0x20,int,4,known,1,low,FUN_140c5d470@0x140C5D470
+NiFile,0x40,int,3,known,1,low,FUN_140c5d470@0x140C5D470
+NiFloatInterpolator,0x18,undefined4,2,known,1,low,FUN_140d111c0@0x140D111C0
+NiFloatInterpolator,0x20,longlong,2,known,1,low,FUN_140d11160@0x140D11160
+NiFloatsExtraData,0x18,uint,2,known,1,low,FUN_140cc1450@0x140CC1450
+NiGeometry,0x120,longlong,2,known,1,low,NiAVObject::sub@0x140CBC390
+NiGeometryData,0x28,undefined8,3,known,1,low,NiObject::sub@0x140CAB7A0
+NiGeometryData,0x30,undefined8,4,known,1,low,NiObject::sub@0x140CAB7A0
+NiGeometryData,0x38,undefined8,5,known,1,low,NiObject::sub@0x140CAB7A0
+NiGeometryData,0x40,undefined8,6,known,1,low,NiObject::sub@0x140CAB7A0
+NiIntegersExtraData,0x18,uint,2,known,1,low,FUN_140cc26a0@0x140CC26A0
+NiNode,0x120,ushort,p0,known,1,low,NiNode::Ctor@0x140C91950
+NiPSysGravityModifier,0x30,undefined8,3,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysGravityModifier,0x44,undefined4,5,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysGravityModifier,0x48,undefined4,6,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysGravityModifier,0x4C,undefined4,7,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysGravityModifier,0x50,undefined4,8,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysGravityModifier,0x54,undefined4,9,known,1,low,FUN_140d4bfa0@0x140D4BFA0
+NiPSysModifier,0x18,undefined4,3,known,1,low,FUN_140d50b60@0x140D50B60
+NiParticles,0x158,longlong *,2,known,1,low,FUN_140cb53d0@0x140CB53D0
+NiRefObject,0x18,int,3,known,1,low,FUN_140db5860@0x140DB5860
+NiRefObject,0x20,longlong *,2,known,1,low,FUN_1404e0530@0x1404E0530
+NiRefObject,0x2C,undefined4,2,known,1,low,FUN_1407562f0@0x1407562F0
+NiRefObject,0x40,longlong,3,known,1,low,FUN_1404e06d0@0x1404E06D0
+NiRefObject,0x60,undefined4,4,known,1,low,FUN_1407e9f70@0x1407E9F70
+NiRefObject,0x88,longlong,2,known,1,low,FUN_1414459e0@0x1414459E0
+NiRefObject,0x90,undefined4,2,known,1,low,FUN_1403b90c0@0x1403B90C0
+NiRefObject,0x94,undefined4,3,known,1,low,FUN_1403b90c0@0x1403B90C0
+NiRefObject,0x9C,undefined4,5,known,1,low,FUN_1403b90c0@0x1403B90C0
+NiRefObject,0x120,BSBound,embedded,known,1,low,FUN_140e113e0@0x140E113E0
+NiRefObject,0x150,BSBound,embedded,known,1,low,FUN_140e113e0@0x140E113E0
+NiRefObject,0x1E0,hkpCharacterContext,embedded,known,1,low,FUN_140e113e0@0x140E113E0
+NiStringsExtraData,0x18,uint,2,known,1,low,FUN_140c9ea90@0x140C9EA90
+ReferenceEffect,0x30,longlong *,2,known,1,low,FUN_14057f0d0@0x14057F0D0
+SaveStorageWrapper,0x20,longlong,2,known,1,low,FUN_1405cdca0@0x1405CDCA0
+ScrollItem,0xE8,TESModelTextureSwap,embedded,known,1,low,FUN_140110990@0x140110990
+ScrollItem,0x130,BGSPickupPutdownSounds,embedded,known,1,low,FUN_140110990@0x140110990
+ScrollItem,0x148,TESWeightForm,embedded,known,1,low,FUN_140110990@0x140110990
+Sky,0x278,ReferenceEffectController,embedded,known,1,low,Sky::sub@0x1403CA3B0
+SkyrimVM,0x218,BSScript__IMemoryPagePolicy,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x278,SkyrimScript__Logger,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x590,SkyrimScript__Profiler,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x670,SkyrimScript__SavePatcher,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x27E0,BSTCommonLLMessageQueue_BSTSmartPointer_SkyrimScript__DelayFunctor_BSTSmartPointerIntrusiveRefCount__,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x4820,BSTCommonLLMessageQueue_BSTSmartPointer_SkyrimScript__DelayFunctor_BSTSmartPointerIntrusiveRefCount__,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x6860,BSTCommonLLMessageQueue_BSTSmartPointer_SkyrimScript__DelayFunctor_BSTSmartPointerIntrusiveRefCount__,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SkyrimVM,0x88A0,BSTCommonLLMessageQueue_BSTSmartPointer_SkyrimScript__DelayFunctor_BSTSmartPointerIntrusiveRefCount__,embedded,known,1,low,SkyrimVM::sub@0x1409604C0
+SpellItem,0x90,BGSEquipType,embedded,known,1,low,FUN_140111170@0x140111170
+SpellItem,0xB0,TESDescription,embedded,known,1,low,FUN_140111170@0x140111170
+StandardItemData,0x8,longlong,3,known,1,low,FUN_140894150@0x140894150
+StatsNode,0x44,undefined4,2,known,1,low,FUN_14090a790@0x14090A790
+TES,0x80,undefined8,3,known,1,low,FUN_14015b100@0x14015B100
+TES,0x88,undefined8,4,known,1,low,FUN_14015b100@0x14015B100
+TES,0x90,undefined8,6,known,1,low,FUN_14015b100@0x14015B100
+TES,0x100,longlong,5,known,1,low,FUN_14015b100@0x14015B100
+TESActorBase,0x88,TESContainer,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0xB0,TESAIForm,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0xF0,BGSDestructibleObjectForm,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x100,BGSSkinForm,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x110,BGSKeywordForm,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x138,BGSPerkRankArray,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x150,TESRaceForm,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESActorBase,0x160,BGSOverridePackCollection,embedded,known,1,low,FUN_140374c00@0x140374C00
+TESAmmo,0xE8,TESDescription,embedded,known,1,low,FUN_140223620@0x140223620
+TESClass,0x30,TESDescription,embedded,known,1,low,FUN_14036bb20@0x14036BB20
+TESClass,0x40,TESTexture,embedded,known,1,low,FUN_14036bb20@0x14036BB20
+TESEyes,0x30,TESTexture,embedded,known,1,low,FUN_14036c290@0x14036C290
+TESFullName,0x10,BGSDestructibleObjectForm,embedded,known,1,low,FUN_14021ee10@0x14021EE10
+TESFullName,0x20,TESObjectSTAT,embedded,known,1,low,FUN_14021ee10@0x14021EE10
+TESLevCharacter,0x58,TESModelTextureSwap,embedded,known,1,low,FUN_14022c050@0x14022C050
+TESObjectACTI,0x90,BGSKeywordForm,embedded,known,1,low,FUN_1402342f0@0x1402342F0
+TESObjectARMO,0x40,TESRaceForm,embedded,known,1,low,TESObjectARMO::ctor@0x140238480
+TESObjectARMO,0x50,TESEnchantableForm,embedded,known,1,low,TESObjectARMO::ctor@0x140238480
+TESObjectARMO,0x1A0,BGSEquipType,embedded,known,1,low,TESObjectARMO::ctor@0x140238480
+TESObjectARMO,0x1C0,BGSBlockBashData,embedded,known,1,low,TESObjectARMO::ctor@0x140238480
+TESObjectBOOK,0xF8,BGSKeywordForm,embedded,known,1,low,TESObjectBOOK::sub@0x14023A290
+TESObjectBOOK,0x128,TESDescription,embedded,known,1,low,TESObjectBOOK::sub@0x14023A290
+TESObjectLIGH,0xD0,BGSEquipType,embedded,known,1,low,FUN_14022e600@0x14022E600
+TESObjectTREE,0x68,TESProduceForm,embedded,known,1,low,FUN_140242a70@0x140242A70
+TESObjectWEAP,0x88,TESEnchantableForm,embedded,known,1,low,FUN_140243cb0@0x140243CB0
+TESObjectWEAP,0xE0,BGSEquipType,embedded,known,1,low,FUN_140243cb0@0x140243CB0
+TESObjectWEAP,0x110,BGSPickupPutdownSounds,embedded,known,1,low,FUN_140243cb0@0x140243CB0
+TESObjectWEAP,0x128,BGSBlockBashData,embedded,known,1,low,FUN_140243cb0@0x140243CB0
+TESRace,0x30,TESDescription,embedded,known,1,low,FUN_14039c430@0x14039C430
+TESRace,0x50,BGSSkinForm,embedded,known,1,low,FUN_14039c430@0x14039C430
+TESRace,0x60,BGSBipedObjectForm,embedded,known,1,low,FUN_14039c430@0x14039C430
+TESRegionList,0x18,char,2,known,1,low,FUN_14020ff50@0x14020FF50
+TESShout,0x30,BGSMenuDisplayObject,embedded,known,1,low,FUN_140340c40@0x140340C40
+TESShout,0x40,BGSEquipType,embedded,known,1,low,FUN_140340c40@0x140340C40
+TESShout,0x50,TESDescription,embedded,known,1,low,FUN_140340c40@0x140340C40
+TESTopic,0x31,undefined1,2,known,1,low,FUN_1403a6bb0@0x1403A6BB0
+TESWaterForm,0x30,BaseFormComponent,embedded,known,1,low,FUN_1402bffd0@0x1402BFFD0
+ThirdPersonState,0x10,undefined8,2,known,1,low,FUN_14088d530@0x14088D530
+ThirdPersonState,0x18,undefined4,3,known,1,low,FUN_14088d530@0x14088D530
+TweenMenuCameraState,0x10,undefined8,2,known,1,low,FUN_14088f5b0@0x14088F5B0
+TweenMenuCameraState,0x18,undefined4,3,known,1,low,FUN_14088f5b0@0x14088F5B0
+VATSCameraState,0x10,undefined8,2,known,1,low,FUN_14088fd30@0x14088FD30
+VATSCameraState,0x18,undefined4,3,known,1,low,FUN_14088fd30@0x14088FD30
+WeaponEnchantmentController,0x8,undefined8,2,known,1,low,FUN_140580c40@0x140580C40
+WeaponEnchantmentController,0x10,longlong *,3,known,1,low,FUN_140580c40@0x140580C40
+bhkCharProxyController,0x340,bhkCharacterProxy,embedded,known,1,low,bhkCharProxyController::sub@0x140E44000
+bhkCharacterController,0x120,NiExtraData,embedded,known,1,low,bhkCharacterController::sub@0x140E11770
+bhkCharacterController,0x150,NiExtraData,embedded,known,1,low,bhkCharacterController::sub@0x140E11770
+bhkCharacterController,0x1E0,hkpCharacterContext,embedded,known,1,low,bhkCharacterController::sub@0x140E11770
+bhkCharacterProxy,0x20,bhkCharacterPointCollector,embedded,known,1,low,bhkCharacterProxy::sub@0x140E8BF80
+bhkWorld,0xC570,hkpConstraintListener,embedded,known,1,low,bhkSerializable::sub@0x140DF6C10
+hkBaseObject,0x10,hkParserBuffer,embedded,known,1,low,hkXmlLexAnalyzer::dtor@0x140C23880
+hkBaseObject,0x20,BGSWaterCollisionManager__BGSWaterUpdateI,embedded,known,1,low,BGSWaterCollisionManager::bhkPlaceableWater::dtor@0x1402B31B0
+hkBaseObject,0x28,hkBaseObject,embedded,known,1,low,hkpCollisionCallbackUtil::dtor@0x140AB5780
+hkBaseObject,0x58,hkParserBuffer,embedded,known,1,low,FUN_140bc97e0@0x140BC97E0
+hkLifoAllocator,0x10,undefined4,2,known,1,low,FUN_1409fe2e0@0x1409FE2E0
+hkMemoryAllocator,0x8,IMemoryStore,embedded,known,1,low,FUN_140e8f210@0x140E8F210
+hkMoppBvTreeShapeBase,0x18,undefined4,2,known,1,low,FUN_140a99ce0@0x140A99CE0
+hkMoppBvTreeShapeBase,0x28,hkReferencedObject *,3,known,1,low,FUN_140a99ce0@0x140A99CE0
+hkaAnimationControl,0x38,longlong,2,known,1,low,FUN_140b56020@0x140B56020
+hkaDefaultAnimationControl,0x38,undefined8,2,known,1,low,FUN_140b4ea80@0x140B4EA80
+hkaDefaultAnimationControl,0x68,undefined4,4,known,1,low,FUN_140b4ea80@0x140B4EA80
+hkbNode,0x48,hkReferencedObject *,2,known,1,low,FUN_140a5ef50@0x140A5EF50
+hkbNode,0x50,hkReferencedObject *,3,known,1,low,FUN_140a5ef50@0x140A5EF50
+hkbRagdollDriver,0x1C,undefined1,3,known,1,low,FUN_140a21e00@0x140A21E00
+hkbRagdollDriver,0x80,undefined8,2,known,1,low,FUN_140a21e00@0x140A21E00
+hkpAabbPhantom,0x4C,undefined4,3,known,1,low,FUN_140aa6f30@0x140AA6F30
+hkpAction,0x30,hkReferencedObject *,2,known,1,low,FUN_140aa8c70@0x140AA8C70
+hkpAction,0x38,longlong,3,known,1,low,FUN_140b893e0@0x140B893E0
+hkpBoxShape,0x20,undefined4,3,known,1,low,FUN_140a90070@0x140A90070
+hkpBroadPhase,0x10,undefined2,2,known,1,low,FUN_140b79f70@0x140B79F70
+hkpBroadPhase,0x12,undefined2,3,known,1,low,FUN_140b79f70@0x140B79F70
+hkpBroadPhase,0x14,undefined4,4,known,1,low,FUN_140b79f70@0x140B79F70
+hkpCachingShapePhantom,0x4C,undefined4,4,known,1,low,FUN_140abef00@0x140ABEF00
+hkpCapsuleShape,0x20,undefined4,4,known,1,low,FUN_140a94770@0x140A94770
+hkpCapsuleShape,0x3C,undefined4,4,known,1,low,FUN_140a94770@0x140A94770
+hkpCapsuleShape,0x4C,undefined4,4,known,1,low,FUN_140a94770@0x140A94770
+hkpCharacterContext,0x18,hkReferencedObject *,2,known,1,low,FUN_140af0660@0x140AF0660
+hkpCharacterContext,0x20,undefined4,3,known,1,low,FUN_140af0660@0x140AF0660
+hkpCharacterContext,0x24,undefined4,3,known,1,low,FUN_140af0660@0x140AF0660
+hkpCharacterProxyListener,0x10,NiRefObject,embedded,known,1,low,FUN_140e43e30@0x140E43E30
+hkpCharacterProxyListener,0x340,bhkRefObject,embedded,known,1,low,FUN_140e43e30@0x140E43E30
+hkpCharacterProxyListener,0x360,bhkCharacterPointCollector,embedded,known,1,low,FUN_140e43e30@0x140E43E30
+hkpCompressedMeshShape,0x30,int,2,known,1,low,FUN_140e92f60@0x140E92F60
+hkpCompressedMeshShape,0x40,undefined4,3,known,1,low,FUN_140e92f60@0x140E92F60
+hkpConstraintInstance,0x18,undefined8,4,known,1,low,FUN_140abc500@0x140ABC500
+hkpConstraintInstance,0x28,undefined8,2,known,1,low,FUN_140abc500@0x140ABC500
+hkpConstraintInstance,0x30,undefined8,3,known,1,low,FUN_140abc500@0x140ABC500
+hkpConstraintInstance,0x38,undefined1,2,known,1,low,FUN_140abc800@0x140ABC800
+hkpConvexVerticesShape,0x20,undefined4,2,known,1,low,FUN_140b95aa0@0x140B95AA0
+hkpEntity,0x150,hkpKeyframedRigidMotion,embedded,known,1,low,hkpRigidBody::sub@0x140AA3540
+hkpMoppBvTreeShape,0x58,hkReferencedObject *,2,known,1,low,FUN_140a99ed0@0x140A99ED0
+hkpMouseSpringAction,0x60,undefined4,4,known,1,low,FUN_140af28c0@0x140AF28C0
+hkpMouseSpringAction,0x64,int,5,known,1,low,FUN_140af28c0@0x140AF28C0
+hkpMouseSpringAction,0x6C,undefined4,6,known,1,low,FUN_140af28c0@0x140AF28C0
+hkpRigidBody,0x150,hkpFixedRigidMotion,embedded,known,1,low,hkpRigidBody::ctor@0x140AA5430
+hkpShapeCollection,0x18,undefined4,2,known,1,low,FUN_140aa1de0@0x140AA1DE0
+hkpShapeCollection,0x29,undefined1,3,known,1,low,FUN_140aa1de0@0x140AA1DE0
+hkpSimpleShapePhantom,0x4C,undefined4,4,known,1,low,FUN_140abb0e0@0x140ABB0E0
+hkpSimulationIsland,0x20,undefined8,2,known,1,low,FUN_140ad48f0@0x140AD48F0
+hkpSphereShape,0x20,undefined4,2,known,1,low,FUN_140a93980@0x140A93980
