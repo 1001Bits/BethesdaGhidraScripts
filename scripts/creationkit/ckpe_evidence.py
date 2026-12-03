@@ -30,6 +30,15 @@ _DIRECT_OFFSET = re.compile(
     r"__CKPE_OFFSET\s*\(\s*(0[xX][0-9A-Fa-f]+|[0-9]+)\s*\)")
 _VERSION_STRING = re.compile(r"^[0-9]+(?:\.[0-9]+){3}$")
 _LABEL_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_DATABASE_VERSION = re.compile(r"^[0-9]+(?:_[0-9]+){3}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_GIT_SHA1 = re.compile(r"^[0-9a-f]{40}$")
+_TABLE_ID = re.compile(rb"^[0-9]+$")
+_TABLE_RVA = re.compile(rb"^[0-9A-Fa-f]+$")
+
+# An incremental-linking table is one unbroken run of 5-byte ``jmp rel32``
+# stubs (see ``layout_binary_check.incremental_link_stubs``).
+ILT_STUB_SIZE = 5
 
 
 class CKPEEvidenceError(ValueError):
@@ -136,6 +145,155 @@ def annotation_profile(lock):
         "bookmark_type": bookmark_type,
         "report_stem": report_stem,
     }
+
+
+def _database_version(lock):
+    path = str(((lock.get("source") or {}).get("database") or {}).get("path") or "")
+    token = path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    if not _DATABASE_VERSION.fullmatch(token):
+        raise CKPEEvidenceError(
+            "CKPE evidence lock database path does not name a version")
+    return token.replace("_", ".")
+
+
+def address_remap_spec(lock):
+    """Return the lock's validated ID-table remap, or None for exact evidence.
+
+    CKPE relocation rows are RVAs of the build their database is named after.
+    A lock whose target is another build must carry CKPE's address-library
+    tables for both builds; rows then move RVA -> ID -> RVA.  Without tables
+    the database and target versions must be identical, so an old database
+    can never be applied directly to a newer editor.
+    """
+    target_version = str((lock.get("target") or {}).get("version_string") or "")
+    database_version = _database_version(lock)
+    tables = (lock.get("source") or {}).get("address_tables")
+    if tables is None:
+        if database_version != target_version:
+            raise CKPEEvidenceError(
+                "CKPE database {} does not describe target {} and the lock has "
+                "no address tables".format(database_version, target_version))
+        return None
+    if not isinstance(tables, dict):
+        raise CKPEEvidenceError("CKPE address tables must be an object")
+    if database_version == target_version:
+        raise CKPEEvidenceError("CKPE address tables must change the version")
+    commit = str(tables.get("commit") or "").lower()
+    if not _GIT_SHA1.fullmatch(commit):
+        raise CKPEEvidenceError("CKPE address tables need an exact commit")
+    spec = {"commit": commit}
+    for side, version in (("from", database_version), ("to", target_version)):
+        entry = tables.get(side) or {}
+        path = str(entry.get("path") or "").replace("\\", "/")
+        parts = path.split("/")
+        if (not path or path.startswith("/") or ":" in path or
+                any(part in ("", ".", "..") for part in parts)):
+            raise CKPEEvidenceError("invalid CKPE address table path: " + path)
+        sha256 = str(entry.get("sha256") or "").lower()
+        if not _SHA256.fullmatch(sha256):
+            raise CKPEEvidenceError("CKPE address table needs a SHA-256: " + path)
+        if str(entry.get("version_string") or "") != version:
+            raise CKPEEvidenceError(
+                "CKPE address table {} must describe {}".format(path, version))
+        id_count = entry.get("id_count")
+        if not isinstance(id_count, int) or id_count <= 0:
+            raise CKPEEvidenceError("CKPE address table needs an ID count: " + path)
+        spec[side] = {
+            "version_string": version,
+            "path": path,
+            "sha256": sha256,
+            "id_count": id_count,
+        }
+    first_stub = tables["from"].get("incremental_link_first_stub_rva")
+    spec["from"]["incremental_link_first_stub_rva"] = (
+        None if first_stub is None else int(first_stub))
+    return spec
+
+
+def verify_address_tables(root, spec):
+    """Read both pinned ID tables; their LF-normalised bytes must hash as locked."""
+    loaded = {}
+    for side in ("from", "to"):
+        entry = spec[side]
+        path = os.path.join(os.path.abspath(root), *entry["path"].split("/"))
+        if not os.path.isfile(path):
+            raise CKPEEvidenceError("missing pinned CKPE address table: " + path)
+        blob = _canonical_bytes(path)
+        digest = hashlib.sha256(blob).hexdigest()
+        if digest != entry["sha256"]:
+            raise CKPEEvidenceError(
+                "CKPE address table does not match commit {}: {}".format(
+                    spec["commit"], path))
+        loaded[side] = {"path": path, "sha256": digest, "blob": blob}
+    return loaded
+
+
+def iter_address_table(blob, name="address table"):
+    """Yield ``(id, rva)`` from CKPE's ``ID<TAB>hex RVA`` text, failing closed."""
+    seen = set()
+    for line_number, line in enumerate(blob.split(b"\n"), 1):
+        parts = line.split()
+        if not parts:
+            continue
+        if (len(parts) != 2 or not _TABLE_ID.fullmatch(parts[0]) or
+                not _TABLE_RVA.fullmatch(parts[1])):
+            raise CKPEEvidenceError(
+                "malformed {} row {}".format(name, line_number))
+        ident = int(parts[0], 10)
+        if ident in seen:
+            raise CKPEEvidenceError(
+                "duplicate ID {} in {} row {}".format(ident, name, line_number))
+        seen.add(ident)
+        yield ident, int(parts[1], 16)
+
+
+def build_address_remap(tables, spec, rvas):
+    """Map each source RVA to ``{status, address_ids, target_rva}``.
+
+    ``remapped`` needs exactly one source ID and that ID in the target table.
+    A source RVA with no or several IDs, or an ID the target lacks, is
+    refused; nothing is guessed from neighbouring IDs or offsets.
+    """
+    wanted = set(int(rva) for rva in rvas)
+    ids_by_rva = {}
+    count = 0
+    for ident, rva in iter_address_table(tables["from"]["blob"], "source ID table"):
+        count += 1
+        if rva in wanted:
+            ids_by_rva.setdefault(rva, []).append(ident)
+    if count != spec["from"]["id_count"]:
+        raise CKPEEvidenceError("source ID table row count changed")
+    needed = set(ids[0] for ids in ids_by_rva.values() if len(ids) == 1)
+    target_by_id = {}
+    count = 0
+    for ident, rva in iter_address_table(tables["to"]["blob"], "target ID table"):
+        count += 1
+        if ident in needed:
+            target_by_id[ident] = rva
+    if count != spec["to"]["id_count"]:
+        raise CKPEEvidenceError("target ID table row count changed")
+
+    result = {}
+    for rva in sorted(wanted):
+        ids = sorted(ids_by_rva.get(rva, []))
+        if not ids:
+            status, target = "no_source_id", None
+        elif len(ids) > 1:
+            status, target = "ambiguous_source_id", None
+        elif ids[0] not in target_by_id:
+            status, target = "missing_target_id", None
+        else:
+            status, target = "remapped", target_by_id[ids[0]]
+        result[rva] = {"status": status, "address_ids": ids, "target_rva": target}
+    return result
+
+
+def on_stub_grid(rva, first_stub_rva):
+    """True when ``rva`` is a stub slot of a table starting at ``first_stub_rva``."""
+    if first_stub_rva is None:
+        return False
+    delta = int(rva) - int(first_stub_rva)
+    return delta >= 0 and delta % ILT_STUB_SIZE == 0
 
 
 def verify_ckpe_checkout(root, lock):
@@ -474,6 +632,13 @@ def write_reports(report, output_dir, stem):
         "signature", "signature_kind", "signature_anchor_rva",
         "signature_status", "source_refs", "label", "eligible", "action",
     ]
+    # Exact-version reports keep their original columns byte for byte.
+    remapped = any("source_rva" in row for row in report["rows"])
+    if remapped:
+        fields[fields.index("rva"):fields.index("rva")] = [
+            "source_rva", "address_ids", "remap_status"]
+        fields.insert(fields.index("executable") + 1,
+                      "incremental_stub_body_rva")
 
     def write_csv(handle):
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore",
@@ -484,6 +649,13 @@ def write_reports(report, output_dir, stem):
             value["rva"] = "0x{:X}".format(int(row["rva"]))
             value["va"] = ("0x{:X}".format(int(row["va"]))
                            if row.get("va") is not None else "")
+            if remapped:
+                value["source_rva"] = "0x{:X}".format(int(row["source_rva"]))
+                value["address_ids"] = " ".join(
+                    str(ident) for ident in row.get("address_ids", []))
+                value["incremental_stub_body_rva"] = (
+                    "0x{:X}".format(int(row["incremental_stub_body_rva"]))
+                    if row.get("incremental_stub_body_rva") is not None else "")
             value["signature_anchor_rva"] = (
                 "0x{:X}".format(int(row["signature_anchor_rva"]))
                 if row.get("signature_anchor_rva") is not None else "")

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Identity-pinned staged analysis for Fallout 4 Creation Kit 1.11.137.0.
+"""Identity-pinned staged analysis for Fallout 4 Creation Kit.
+
+``--runtime`` picks the exact Steam build: 1.11.246.0 (default) or 1.11.137.0.
 
 The stages are deliberately separate so the Combined project is saved and the
 JVM is released between expensive passes.  No stage will operate on a Program
@@ -22,6 +24,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -35,23 +38,58 @@ DEFAULT_PROJECT_NAME = "Combined"
 DEFAULT_SOURCE = Path(
     r"C:\games\steam\steamapps\common\Fallout 4\CreationKit.exe")
 FOLDER_PATH = "/Creation Kit"
-PROGRAM_NAME = "CreationKit Fallout 4 1.11.137.0.exe"
-PROGRAM_PATH = FOLDER_PATH + "/" + PROGRAM_NAME
-
-EXPECTED_SHA256 = (
-    "222fd0aad949e76721d85c922ae508ada6816ba2f3e1fc11647c7239c24c2e13")
-EXPECTED_FILE_SIZE = 69_017_440
 EXPECTED_MACHINE = 0x8664
 EXPECTED_POINTER_SIZE = 8
 EXPECTED_IMAGE_BASE = 0x140000000
-EXPECTED_IMAGE_SIZE = 0x84BA000
-EXPECTED_TIMESTAMP = 0x68FEB70A
-EXPECTED_FILE_VERSION = [1, 11, 137, 0]
+
+# Each exact Steam build this workflow accepts, with its CKPE evidence lock.
+# CKPE publishes relocation databases for 1.11.137.0 only; the 1.11.246.0
+# lock remaps those rows through CKPE's pinned address-library ID tables.
+RUNTIMES = {
+    "246": {
+        "program_name": "CreationKit Fallout 4 1.11.246.0.exe",
+        "sha256": "88abbb8dd6cb9e3f81df62e25b7878463ccf22b2d56a656d92074dda20127e1a",
+        "file_size": 69_108_576,
+        "image_size": 0x84DE000,
+        "timestamp": 0x6ABD8315,
+        "file_version": [1, 11, 246, 0],
+        "ckpe_lock": "ckpe_fo4_1_11_246_0.lock.json",
+    },
+    "137": {
+        "program_name": "CreationKit Fallout 4 1.11.137.0.exe",
+        "sha256": "222fd0aad949e76721d85c922ae508ada6816ba2f3e1fc11647c7239c24c2e13",
+        "file_size": 69_017_440,
+        "image_size": 0x84BA000,
+        "timestamp": 0x68FEB70A,
+        "file_version": [1, 11, 137, 0],
+        "ckpe_lock": "ckpe_fo4_1_11_137_0.lock.json",
+    },
+}
+DEFAULT_RUNTIME = "246"
+
+
+def select_runtime(key: str) -> dict:
+    """Pin the module to one build; every identity check reads these globals."""
+    global RUNTIME, PROGRAM_NAME, PROGRAM_PATH, EXPECTED_SHA256, EXPECTED_FILE_SIZE
+    global EXPECTED_IMAGE_SIZE, EXPECTED_TIMESTAMP, EXPECTED_FILE_VERSION
+    RUNTIME = RUNTIMES[key]
+    PROGRAM_NAME = RUNTIME["program_name"]
+    PROGRAM_PATH = FOLDER_PATH + "/" + PROGRAM_NAME
+    EXPECTED_SHA256 = RUNTIME["sha256"]
+    EXPECTED_FILE_SIZE = RUNTIME["file_size"]
+    EXPECTED_IMAGE_SIZE = RUNTIME["image_size"]
+    EXPECTED_TIMESTAMP = RUNTIME["timestamp"]
+    EXPECTED_FILE_VERSION = RUNTIME["file_version"]
+    return RUNTIME
+
+
+select_runtime(DEFAULT_RUNTIME)
 
 STAGE_OPTION = "BGS Creation Kit Stage"
 MANIFEST_OPTION = "BGS Target Manifest"
 DPID_OPTION = "Decompiler Parameter ID"
 AGGRESSIVE_OPTION = "Aggressive Instruction Finder"
+FUNCTION_ID_OPTION = "Function ID"
 
 if str(CORE_DIR) not in sys.path:
     sys.path.insert(0, str(CORE_DIR))
@@ -158,6 +196,8 @@ def _set_policy(program) -> tuple[bool, bool]:
     options = program.getOptions(Program.ANALYSIS_PROPERTIES)
     options.setBoolean(DPID_OPTION, False)
     options.setBoolean(AGGRESSIVE_OPTION, False)
+    # Import-time Function ID names editor bodies after unrelated library code.
+    options.setBoolean(FUNCTION_ID_OPTION, False)
     return (
         bool(options.getBoolean(DPID_OPTION, True)),
         bool(options.getBoolean(AGGRESSIVE_OPTION, True)),
@@ -297,6 +337,7 @@ def _import_target(project, source: Path, manifest: dict, monitor) -> None:
 
 def _run_analysis(project, manifest: dict, monitor, label: str) -> None:
     from ghidra.app.plugin.core.analysis import AutoAnalysisManager
+    from ghidra.app.script import GhidraScriptUtil
     from ghidra.program.model.listing import Program
     import java.lang
 
@@ -307,6 +348,9 @@ def _run_analysis(project, manifest: dict, monitor, label: str) -> None:
         manager = AutoAnalysisManager.getAnalysisManager(program)
         tx = program.startTransaction("Fallout 4 Creation Kit full analysis: " + label)
         commit = False
+        # WindowsResourceReferenceAnalyzer runs a helper GhidraScript; without
+        # a bundle host that is a NullPointerException and no resource references.
+        GhidraScriptUtil.acquireBundleHostReference()
         try:
             manager.initializeOptions()
             dpid, aggressive = _set_policy(program)
@@ -325,9 +369,12 @@ def _run_analysis(project, manifest: dict, monitor, label: str) -> None:
                 raise RuntimeError("analysis changed required policy")
             commit = True
         finally:
-            end_outer_transaction(
-                program, tx, commit,
-                "Fallout 4 Creation Kit full analysis: " + label)
+            try:
+                end_outer_transaction(
+                    program, tx, commit,
+                    "Fallout 4 Creation Kit full analysis: " + label)
+            finally:
+                GhidraScriptUtil.releaseBundleHostReference()
         program.save("Fallout 4 Creation Kit analysis checkpoint: " + label, monitor)
         print("Analysis checkpoint saved ({})".format(label))
     finally:
@@ -495,7 +542,7 @@ def _metrics(project, manifest: dict, monitor) -> dict:
         program.release(consumer)
 
 
-def _start_ghidra(temp_dir: Path, max_cpu: int) -> None:
+def _start_ghidra(temp_dir: Path, max_cpu: int, max_heap: str | None = None) -> None:
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
     temp_dir.mkdir(parents=True, exist_ok=True)
     from pyghidra.launcher import HeadlessPyGhidraLauncher
@@ -505,6 +552,8 @@ def _start_ghidra(temp_dir: Path, max_cpu: int) -> None:
         "-Djava.io.tmpdir={}".format(temp_dir.resolve()),
         "-XX:ActiveProcessorCount={}".format(max_cpu),
     )
+    if max_heap:
+        launcher.add_vmargs("-Xmx" + max_heap)
     launcher.start()
 
 
@@ -520,8 +569,12 @@ def main(argv=None) -> int:
     parser.add_argument("--label", default="full")
     parser.add_argument("--max-cpu", type=int, default=4)
     parser.add_argument(
+        "--runtime", choices=sorted(RUNTIMES), default=DEFAULT_RUNTIME,
+        help="exact Creation Kit build (default: %(default)s)")
+    parser.add_argument("--max-heap", help="JVM heap for the run, e.g. 8g")
+    parser.add_argument(
         "--temp-dir", type=Path,
-        default=Path(r"D:\GhidraTemp\Fallout4CreationKit"))
+        default=Path(tempfile.gettempdir()) / "GhidraTemp" / "Fallout4CreationKit")
     parser.add_argument(
         "--ckpe-root", type=Path,
         default=None,
@@ -530,9 +583,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.max_cpu < 1:
         parser.error("--max-cpu must be positive")
+    select_runtime(args.runtime)
+    if args.stage.startswith("ckpe") and not RUNTIME.get("ckpe_lock"):
+        parser.error("no CKPE evidence lock for {}".format(PROGRAM_NAME))
 
     manifest = _inspect_source(args.source)
-    _start_ghidra(args.temp_dir, args.max_cpu)
+    _start_ghidra(args.temp_dir, args.max_cpu, args.max_heap)
 
     import pyghidra
     from ghidra.util.task import ConsoleTaskMonitor

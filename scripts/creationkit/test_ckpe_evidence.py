@@ -1,4 +1,5 @@
 import ast
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -99,6 +100,100 @@ def test_reports_are_byte_deterministic(tmp_path):
     assert Path(first_csv).read_bytes() == Path(second_csv).read_bytes()
     assert json.loads(Path(first_json).read_text(encoding="utf-8"))["schema"] == \
         ckpe.REPORT_SCHEMA
+
+
+def _remap_spec(from_count, to_count):
+    return {
+        "commit": "0" * 40,
+        "from": {"version_string": "1.0.0.0", "path": "a.txt", "sha256": "",
+                 "id_count": from_count, "incremental_link_first_stub_rva": 0x1005},
+        "to": {"version_string": "1.0.1.0", "path": "b.txt", "sha256": "",
+               "id_count": to_count},
+    }
+
+
+def test_address_table_rows_fail_closed():
+    assert list(ckpe.iter_address_table(b"      1\t35A0E00\n4\t304D5F8\n\n")) == [
+        (1, 0x35A0E00), (4, 0x304D5F8)]
+    for blob in (b"1\n", b"1\t2\t3\n", b"x\t10\n", b"1\tZZ\n", b"1\t10\n1\t20\n"):
+        try:
+            list(ckpe.iter_address_table(blob))
+        except ckpe.CKPEEvidenceError:
+            continue
+        raise AssertionError("accepted " + repr(blob))
+
+
+def test_remap_needs_exactly_one_source_id_and_a_target_id():
+    tables = {
+        "from": {"blob": b"10\t1000\n11\t2000\n12\t2000\n13\t3000\n"},
+        "to": {"blob": b"10\t1100\n12\t2100\n"},
+    }
+    result = ckpe.build_address_remap(
+        tables, _remap_spec(4, 2), [0x1000, 0x2000, 0x3000, 0x4000])
+    assert result[0x1000] == {
+        "status": "remapped", "address_ids": [10], "target_rva": 0x1100}
+    assert result[0x2000]["status"] == "ambiguous_source_id"
+    assert result[0x2000]["address_ids"] == [11, 12]
+    assert result[0x3000] == {
+        "status": "missing_target_id", "address_ids": [13], "target_rva": None}
+    assert result[0x4000]["status"] == "no_source_id"
+    try:
+        ckpe.build_address_remap(tables, _remap_spec(5, 2), [0x1000])
+    except ckpe.CKPEEvidenceError as exc:
+        assert "row count" in str(exc)
+    else:
+        raise AssertionError("accepted a changed source table")
+
+
+def test_address_tables_are_hash_pinned_and_eol_independent(tmp_path):
+    lf = b"1\t10\n2\t20\n"
+    spec = _remap_spec(2, 2)
+    for side in ("from", "to"):
+        spec[side]["sha256"] = hashlib.sha256(lf).hexdigest()
+        (tmp_path / spec[side]["path"]).write_bytes(lf.replace(b"\n", b"\r\n"))
+    loaded = ckpe.verify_address_tables(str(tmp_path), spec)
+    assert loaded["from"]["blob"] == lf
+    (tmp_path / "b.txt").write_bytes(b"1\t10\n2\t21\n")
+    try:
+        ckpe.verify_address_tables(str(tmp_path), spec)
+    except ckpe.CKPEEvidenceError as exc:
+        assert "does not match commit" in str(exc)
+    else:
+        raise AssertionError("accepted a changed target table")
+
+
+def test_stub_grid_is_relative_to_the_first_stub():
+    assert ckpe.on_stub_grid(0x1005, 0x1005)
+    assert ckpe.on_stub_grid(0x1C968, 0x1005)
+    assert not ckpe.on_stub_grid(0x1006, 0x1005)
+    assert not ckpe.on_stub_grid(0x1000, 0x1005)
+    assert not ckpe.on_stub_grid(0x1005, None)
+
+
+def test_only_remapped_reports_add_remap_columns(tmp_path):
+    row = {
+        "database_file": "Patch.relb", "database_line": 4,
+        "patch_name": "Patch", "patch_version": 1, "index": 0,
+        "rva": 0x100, "va": 0x140000100, "memory_block": ".text",
+        "executable": True, "signature": "90", "signature_kind": "mask",
+        "signature_anchor_rva": 0x100, "signature_status": "matched",
+        "source_refs": [], "label": "CKPE_1_6_1378_1_Patch_000",
+        "eligible": True, "action": "would_apply",
+    }
+    _json, exact_csv = ckpe.write_reports({"rows": [row]}, str(tmp_path), "exact")
+    assert Path(exact_csv).read_text(encoding="utf-8").splitlines()[0] == (
+        "database_file,database_line,patch_name,patch_version,index,rva,va,"
+        "memory_block,executable,signature,signature_kind,signature_anchor_rva,"
+        "signature_status,source_refs,label,eligible,action")
+    row = dict(row, source_rva=0x80, address_ids=[7], remap_status="remapped",
+               incremental_stub_body_rva=0x900)
+    _json, remap_csv = ckpe.write_reports({"rows": [row]}, str(tmp_path), "remap")
+    header, value = Path(remap_csv).read_text(encoding="utf-8").splitlines()
+    assert header.startswith(
+        "database_file,database_line,patch_name,patch_version,index,"
+        "source_rva,address_ids,remap_status,rva,va,memory_block,executable,"
+        "incremental_stub_body_rva,")
+    assert ",0x80,7,remapped,0x100,0x140000100,.text,True,0x900," in value
 
 
 def test_ghidra_driver_has_no_function_or_primary_symbol_mutators():

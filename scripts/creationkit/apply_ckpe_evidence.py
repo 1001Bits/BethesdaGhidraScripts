@@ -8,6 +8,12 @@ treats a detour callsite as a function entry.
 Dry-run is the default.  Set ``BGS_CKPE_APPLY=go`` to apply annotations and
 ``BGS_CKPE_ROOT`` to the pinned Creation-Kit-Platform-Extended checkout.
 Reports are written in both CSV and JSON form on every successful pass.
+
+A lock with ``address_tables`` targets a newer build than its database: each
+row RVA is moved through CKPE's pinned ID tables first (RVA -> one ID -> RVA)
+and is then verified and annotated exactly like an exact-version row.  A
+remapped RVA on an incremental-linking stub is checked and annotated at the
+stub itself, never at the stub's body.
 """
 
 from __future__ import annotations
@@ -105,6 +111,43 @@ def _reader(program, image_base):
     return read
 
 
+def _incremental_stubs(program, target):
+    """``{stub RVA: body RVA}`` of the identity-verified PE's linking table.
+
+    The bytes come from the backing file ``_verify_target`` just proved to be
+    the locked executable; every build without such a table yields ``{}``.
+    """
+    import struct
+    from layout_binary_check import incremental_link_stubs
+
+    path = _windows_program_path(program.getExecutablePath())
+    sections = target.get("sections") or []
+    with open(path, "rb") as handle:
+        def read(rva, size):
+            for section in sections:
+                delta = int(rva) - int(section["rva"])
+                if 0 <= delta and delta + size <= int(section["raw_size"]):
+                    handle.seek(int(section["raw_offset"]) + delta)
+                    return handle.read(size)
+            return b""
+
+        code = []
+        for section in sections:
+            size = min(int(section["raw_size"]), int(section["virtual_size"]))
+            if section.get("executable") and size > 0:
+                code.append((int(section["rva"]), read(section["rva"], size)))
+        directory = next((entry for entry in target.get("data_directories", [])
+                          if entry.get("name") == "exception"), None)
+        blob = (read(directory["rva"], directory["size"])
+                if directory and directory["size"] >= 12 else b"")
+    image_size = int(target["image_size"])
+    ranges = sorted((begin, end) for begin, end, _unwind in
+                    struct.iter_unpack("<III", blob[:len(blob) // 12 * 12])
+                    if 0 < begin < end <= image_size)
+    return incremental_link_stubs(
+        code, [begin for begin, _end in ranges], [end for _begin, end in ranges])
+
+
 def _java_symbols(iterator):
     if iterator is None:
         return
@@ -172,7 +215,7 @@ def _merge_plate_comment(listing, address, marker, note):
                        "\n".join(line for line in lines if line))
 
 
-def _note(row, commit, profile):
+def _note(row, commit, profile, source_version=None):
     key = "{}:{}".format(row["database_file"], row["index"])
     marker = profile["marker_prefix"] + key + "]"
     roles = sorted(set(ref["role"] for ref in row.get("source_refs", [])))
@@ -183,6 +226,15 @@ def _note(row, commit, profile):
         marker,
         "patch={!r}".format(row["patch_name"]),
         "RVA=0x{:X}".format(row["rva"]),
+    ]
+    if "source_rva" in row:
+        parts.append("remapped_from={}:0x{:X} ID={}".format(
+            source_version, row["source_rva"],
+            ",".join(str(ident) for ident in row["address_ids"])))
+        if row.get("incremental_stub_body_rva") is not None:
+            parts.append("incremental_stub_body=0x{:X}".format(
+                row["incremental_stub_body_rva"]))
+    parts += [
         "signature={}".format(row["signature_status"]),
         "CKPE={}".format(commit),
     ]
@@ -193,7 +245,31 @@ def _note(row, commit, profile):
     return marker, " ".join(parts)
 
 
-def _plan_rows(program, target, patches, source_index, profile):
+def _remap_row(row, remap):
+    """Move ``row`` to its target RVA; return None (and refuse) when unsafe."""
+    source_rva = row["source_rva"]
+    found = remap["by_rva"].get(source_rva) or {
+        "status": "no_source_id", "address_ids": [], "target_rva": None}
+    row["address_ids"] = list(found["address_ids"])
+    row["remap_status"] = found["status"]
+    if found["status"] != "remapped":
+        row["action"] = "skipped_remap_" + found["status"]
+        return None
+    rva = int(found["target_rva"])
+    row["rva"] = rva
+    body = remap["stubs"].get(rva)
+    row["incremental_stub_body_rva"] = body
+    # The ID tables keep stubs and bodies as separate IDs.  A stub target is
+    # only plausible for a source row that is itself a stub slot.
+    if body is not None and not evidence.on_stub_grid(
+            source_rva, remap["first_stub_rva"]):
+        row["remap_status"] = "stub_kind_mismatch"
+        row["action"] = "skipped_remap_stub_kind_mismatch"
+        return None
+    return rva
+
+
+def _plan_rows(program, target, patches, source_index, profile, remap=None):
     image_base = int(target["image_base"])
     image_size = int(target["image_size"])
     memory = program.getMemory()
@@ -229,6 +305,18 @@ def _plan_rows(program, target, patches, source_index, profile):
                 "eligible": False,
                 "action": "skipped",
             }
+            if remap is not None:
+                row.update({
+                    "source_rva": rva,
+                    "address_ids": [],
+                    "remap_status": "not_remapped",
+                    "incremental_stub_body_rva": None,
+                })
+                if rva > 0:
+                    rva = _remap_row(row, remap)
+                    if rva is None:
+                        rows.append(row)
+                        continue
             if rva <= 0 or rva >= image_size:
                 row["action"] = "skipped_invalid_rva"
                 rows.append(row)
@@ -258,7 +346,7 @@ def _plan_rows(program, target, patches, source_index, profile):
         row["database_file"].casefold(), row["index"], row["rva"]))
 
 
-def _apply_rows(program, rows, commit, profile):
+def _apply_rows(program, rows, commit, profile, source_version=None):
     from ghidra.program.model.symbol import SourceType
 
     memory = program.getMemory()
@@ -301,7 +389,7 @@ def _apply_rows(program, rows, commit, profile):
                     str(entry_function.getName()) != function_name):
                 raise RuntimeError(
                     "CKPE evidence label unexpectedly changed a function name")
-            marker, note = _note(row, commit, profile)
+            marker, note = _note(row, commit, profile, source_version)
             _merge_plate_comment(listing, address, marker, note)
             by_address[int(row["va"])].append((row, note))
             row["action"] = "applied_" + label_action
@@ -324,17 +412,31 @@ def run(program=None, lock_path=None):
         SCRIPT_DIR, "refs", "ckpe_sse_1_6_1378_1.lock.json")
     lock = evidence.read_lock(lock_path)
     profile = evidence.annotation_profile(lock)
+    remap_spec = evidence.address_remap_spec(lock)
     target = _verify_target(program, lock)
     ckpe_root = _find_ckpe_root()
     checkout = evidence.verify_ckpe_checkout(ckpe_root, lock)
     patches = evidence.parse_relb_directory(checkout["database_dir"])
     source_index = evidence.build_source_index(checkout["cpp_paths"], ckpe_root)
-    rows = _plan_rows(program, target, patches, source_index, profile)
+    remap = source_version = None
+    if remap_spec is not None:
+        tables = evidence.verify_address_tables(ckpe_root, remap_spec)
+        remap = {
+            "by_rva": evidence.build_address_remap(
+                tables, remap_spec,
+                [row["rva"] for patch in patches for row in patch["rows"]]),
+            "stubs": _incremental_stubs(program, target),
+            "first_stub_rva": remap_spec["from"]["incremental_link_first_stub_rva"],
+        }
+        del tables
+        source_version = remap_spec["from"]["version_string"]
+    rows = _plan_rows(program, target, patches, source_index, profile, remap)
 
     apply = os.environ.get("BGS_CKPE_APPLY", "dry").casefold() == "go"
     if apply:
         _require_idle_analysis(program)
-        _apply_rows(program, rows, lock["source"]["commit"], profile)
+        _apply_rows(program, rows, lock["source"]["commit"], profile,
+                    source_version)
 
     summary = dict(collections.Counter(row["action"] for row in rows))
     report = {
@@ -370,6 +472,20 @@ def run(program=None, lock_path=None):
         },
         "rows": rows,
     }
+    if remap_spec is not None:
+        report["source"]["address_tables"] = {
+            "commit": remap_spec["commit"],
+            "from": {key: remap_spec["from"][key]
+                     for key in ("version_string", "path", "sha256")},
+            "to": {key: remap_spec["to"][key]
+                   for key in ("version_string", "path", "sha256")},
+        }
+        report["policy"]["address_remap"] = "unique_id_table"
+        report["policy"]["follows_incremental_link_stubs"] = False
+        report["summary"]["remapped"] = sum(
+            1 for row in rows if row["remap_status"] == "remapped")
+        report["summary"]["incremental_stub_targets"] = sum(
+            1 for row in rows if row["incremental_stub_body_rva"] is not None)
     output_dir = os.environ.get("BGS_CKPE_REPORT_DIR") or os.path.join(
         SCRIPT_DIR, "refs", "generated")
     stem = profile["report_stem"] + "_" + str(target["sha256"])[:12]
@@ -380,6 +496,9 @@ def run(program=None, lock_path=None):
         report["summary"]["with_direct_source_use"]))
     print("  target sha256=" + str(target["sha256"]))
     print("  CKPE commit=" + lock["source"]["commit"])
+    if remap_spec is not None:
+        print("  remapped from {} via ID tables at {}: {} rows".format(
+            source_version, remap_spec["commit"], report["summary"]["remapped"]))
     print("  report=" + json_path)
     print("  csv=" + csv_path)
     if not apply:

@@ -1,0 +1,218 @@
+{
+  "schema": "bgs-ckpe-evidence-lock-v1",
+  "source": {
+    "address_tables": {
+      "branch": "master",
+      "commit": "16b367ffdf696b56079697ed0857af9d83811901",
+      "from": {
+        "git_blob": "78712e693089282b08506608fe1901d03100e824",
+        "id_count": 1102933,
+        "incremental_link_first_stub_rva": 4101,
+        "path": "Database/FO4/CKPEBins/version-1-11-137-0.txt",
+        "sha256": "97702a60148114093b0e83ac081d8a0c9603bc32adffaaee27b727fcfc272226",
+        "version_string": "1.11.137.0"
+      },
+      "to": {
+        "git_blob": "89df15b535701021a3d0ec3b84faeec5340a89c9",
+        "id_count": 1104217,
+        "path": "Database/FO4/CKPEBins/version-1-11-246-0.txt",
+        "sha256": "1419cf73675c1569a199e24f63122c48901f8adea2a2b10a272a5581b26cc0d7",
+        "version_string": "1.11.246.0"
+      }
+    },
+    "commit": "cfd8533d7522822242d0b0602fe77d17bc929cea",
+    "database": {
+      "canonical_tree_sha256": "0e42fa72021012e12403f9cbb63e13c6bc85cc5764e487053d27fff5f1aafd54",
+      "file_count": 87,
+      "path": "Database/FO4/1_11_137_0"
+    },
+    "license": "LGPL-3.0",
+    "patch_sources": {
+      "canonical_tree_sha256": "ade689c2f29a281025ac80217c96889d757b94651a4e46319250c1d3abd3fa62",
+      "file_count": 76,
+      "path": "CKPE.Fallout4/Src/Patches"
+    },
+    "repository": "https://github.com/Perchik71/Creation-Kit-Platform-Extended"
+  },
+  "target": {
+    "anchors": [
+      {
+        "bytes": "cccccccccce9d6d19202e911ba7602e9",
+        "rva": 4096,
+        "section": ".text"
+      },
+      {
+        "bytes": "48895424104883ec284584c07409803d",
+        "rva": 8949680,
+        "section": ".text"
+      },
+      {
+        "bytes": "488bc45657415541574883ec48488958",
+        "rva": 18389968,
+        "section": ".text"
+      },
+      {
+        "bytes": "488bc44881ec58010000410f10200f29",
+        "rva": 30804032,
+        "section": ".text"
+      },
+      {
+        "bytes": "c70200000000488901488d054e6779fd",
+        "rva": 42726576,
+        "section": ".text"
+      },
+      {
+        "bytes": "002000240028002c003000340038003c",
+        "rva": 52469504,
+        "section": ".rdata"
+      },
+      {
+        "bytes": "21000000305e02013c5e020110567f03",
+        "rva": 58676880,
+        "section": ".rdata"
+      },
+      {
+        "bytes": "dca28d035f58690195586901e4a28d03",
+        "rva": 135496704,
+        "section": ".pdata"
+      }
+    ],
+    "file_size": 69108576,
+    "file_version": [
+      1,
+      11,
+      246,
+      0
+    ],
+    "image_base": 5368709120,
+    "image_size": 139321344,
+    "machine": 34404,
+    "pointer_size": 8,
+    "sections": [
+      {
+        "characteristics": 1610612768,
+        "executable": true,
+        "name": ".text",
+        "raw_offset": 1536,
+        "raw_size": 49677312,
+        "readable": true,
+        "rva": 4096,
+        "virtual_size": 49677162,
+        "writable": false
+      },
+      {
+        "characteristics": 1610612768,
+        "executable": true,
+        "name": ".interpr",
+        "raw_offset": 49678848,
+        "raw_size": 57856,
+        "readable": true,
+        "rva": 49684480,
+        "virtual_size": 57478,
+        "writable": false
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": ".rdata",
+        "raw_offset": 49736704,
+        "raw_size": 12758528,
+        "readable": true,
+        "rva": 49745920,
+        "virtual_size": 12758055,
+        "writable": false
+      },
+      {
+        "characteristics": 3221225536,
+        "executable": false,
+        "name": ".data",
+        "raw_offset": 62495232,
+        "raw_size": 1618432,
+        "readable": true,
+        "rva": 62504960,
+        "virtual_size": 71818937,
+        "writable": true
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": ".pdata",
+        "raw_offset": 64113664,
+        "raw_size": 2344960,
+        "readable": true,
+        "rva": 134324224,
+        "virtual_size": 2344908,
+        "writable": false
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": ".idata",
+        "raw_offset": 66458624,
+        "raw_size": 60928,
+        "readable": true,
+        "rva": 136671232,
+        "virtual_size": 60579,
+        "writable": false
+      },
+      {
+        "characteristics": 3221225536,
+        "executable": false,
+        "name": ".tls",
+        "raw_offset": 66519552,
+        "raw_size": 18944,
+        "readable": true,
+        "rva": 136732672,
+        "virtual_size": 18629,
+        "writable": true
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": ".00cfg",
+        "raw_offset": 66538496,
+        "raw_size": 512,
+        "readable": true,
+        "rva": 136753152,
+        "virtual_size": 283,
+        "writable": false
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": "_RDATA",
+        "raw_offset": 66539008,
+        "raw_size": 2560,
+        "readable": true,
+        "rva": 136757248,
+        "virtual_size": 2368,
+        "writable": false
+      },
+      {
+        "characteristics": 1073741888,
+        "executable": false,
+        "name": ".rsrc",
+        "raw_offset": 66541568,
+        "raw_size": 1702400,
+        "readable": true,
+        "rva": 136761344,
+        "virtual_size": 1702316,
+        "writable": false
+      },
+      {
+        "characteristics": 1107296320,
+        "executable": false,
+        "name": ".reloc",
+        "raw_offset": 68243968,
+        "raw_size": 854016,
+        "readable": true,
+        "rva": 138465280,
+        "virtual_size": 853800,
+        "writable": false
+      }
+    ],
+    "sha256": "88abbb8dd6cb9e3f81df62e25b7878463ccf22b2d56a656d92074dda20127e1a",
+    "timestamp": 1790804757,
+    "version_string": "1.11.246.0"
+  }
+}

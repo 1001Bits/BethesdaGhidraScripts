@@ -36,22 +36,38 @@ def _proposal(source: str, source_rva: int, target_rva: int, name: str):
 
 def test_fallout4_creation_kit_target_and_sources_are_exactly_pinned():
     assert f4ck.TARGET_SHA256 == (
-        "222fd0aad949e76721d85c922ae508ad"
-        "a6816ba2f3e1fc11647c7239c24c2e13")
-    assert f4ck.TARGET_PRODUCT_VERSION == "1.11.137.0"
+        "88abbb8dd6cb9e3f81df62e25b787846"
+        "3ccf22b2d56a656d92074dda20127e1a")
+    assert f4ck.TARGET_PRODUCT_VERSION == "1.11.246.0"
     assert f4ck.DEFAULT_TARGET_PATH == (
-        "/Creation Kit/CreationKit Fallout 4 1.11.137.0.exe")
+        "/Creation Kit/CreationKit Fallout 4 1.11.246.0.exe")
     assert f4ck.DEFAULT_SOURCES == (
+        ("Fallout4-1.11.240", "/Fallout4/Fallout4_1_11_240.exe"),
         ("Fallout4-1.11.221", "/Fallout4/Fallout4_1_11_221.exe"),
         ("Fallout4-1.10.163", "/Fallout4/Fallout4_OG_1_10_163.exe"),
     )
     assert f4ck.CONFIG.default_sources == f4ck.DEFAULT_SOURCES
     assert dict(f4ck.CONFIG.allowed_source_sha256) == {
+        "/Fallout4/Fallout4_1_11_240.exe":
+            "fdcef37ac1230af6d0b0050eb2142b139ef3a867b37b9211fb6edfcc646072f8",
         "/Fallout4/Fallout4_1_11_221.exe":
             "488015e2010308bfa164d3720cb618deea7e1c098b1d61af530d258a6f17d27b",
         "/Fallout4/Fallout4_OG_1_10_163.exe":
             "5b2a58004f1856e51235132ab304b20c1434017067703e4282e8b0d5bc539623",
     }
+
+
+def test_the_137_build_keeps_its_original_pins():
+    config = f4ck.config_for("137")
+    assert config.target_sha256 == (
+        "222fd0aad949e76721d85c922ae508ad"
+        "a6816ba2f3e1fc11647c7239c24c2e13")
+    assert config.default_target_path == (
+        "/Creation Kit/CreationKit Fallout 4 1.11.137.0.exe")
+    assert config.default_sources == (
+        ("Fallout4-1.11.221", "/Fallout4/Fallout4_1_11_221.exe"),
+        ("Fallout4-1.10.163", "/Fallout4/Fallout4_OG_1_10_163.exe"),
+    )
 
 
 def test_target_identity_uses_fallout4_configuration(monkeypatch):
@@ -65,7 +81,7 @@ def test_target_identity_uses_fallout4_configuration(monkeypatch):
 
     wrong = dict(manifest, sha256=shared.TARGET_SHA256)
     monkeypatch.setattr(shared, "_program_manifest", lambda *_: wrong)
-    with pytest.raises(RuntimeError, match="Fallout 4 Creation Kit 1.11.137.0"):
+    with pytest.raises(RuntimeError, match="Fallout 4 Creation Kit 1.11.246.0"):
         shared._assert_target_identity(
             object(), f4ck.DEFAULT_TARGET_PATH, config=f4ck.CONFIG)
 
@@ -158,7 +174,7 @@ def test_fallout4_evidence_is_content_and_target_bound(tmp_path):
     assert sidecar["artifact_sha256"] == hashlib.sha256(
         artifact.read_bytes()).hexdigest()
     assert sidecar["expected_target"] == {
-        "product_version": "1.11.137.0",
+        "product_version": "1.11.246.0",
         "sha256": f4ck.TARGET_SHA256,
     }
 
