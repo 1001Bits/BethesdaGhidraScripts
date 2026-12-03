@@ -5,11 +5,20 @@ header-shaped vtable must never survive merely because a layout diff did not
 contain enough evidence to patch it.  This module keeps only physical tables
 that resolve one-to-one and whose observed slot mapping covers both the binary
 reference table and the header-derived structure.
+
+One narrow exception, ``KEEP_UNPAIRED_ON_IDENTITY``: a header table with NO
+physical counterpart (no VTABLE ID: ``std::exception``, interfaces never
+instantiated) can be verified on no build -- the anchor build keeps it on the
+headers' word.  When every header table that DOES have a physical counterpart
+maps slot-for-slot to itself, completely (no moved, unmatched or new slot, the
+same slot count), the target's vtable ABI is the anchor's wherever it can be
+measured, and the unpaired header tables are kept unchanged, as on the anchor.
 """
 from __future__ import annotations
 
 
 MIN_COVERAGE = 0.75
+KEEP_UNPAIRED_ON_IDENTITY = True
 
 
 def _candidate_struct_keys(class_name):
@@ -47,8 +56,23 @@ def _slot_number(value):
     return int(str(value), 0)
 
 
+def _identity_complete(entry):
+    """The physical table maps every slot to itself and gains/loses none."""
+    try:
+        mapping = {_slot_number(ref): _slot_number(target)
+                   for ref, target in (entry.get('ref_to_target') or {}).items()}
+        counts = (entry.get('reference_slot_count'), entry.get('target_slot_count'))
+        same_count = None in counts or int(counts[0]) == int(counts[1])
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return (bool(mapping) and all(ref == target for ref, target in mapping.items()) and
+            not entry.get('unmatched_ref_slots') and not entry.get('target_only_slots') and
+            same_count)
+
+
 def strict_patch_vtable_structs(vtable_structs, shift_map_json,
-                                version_label, verbose=True):
+                                version_label, verbose=True,
+                                keep_unpaired_on_identity=None):
     """Patch and retain only strongly resolved physical vtable structures.
 
     Any absent, ambiguous, malformed, or low-coverage table is removed.  A
@@ -83,6 +107,8 @@ def strict_patch_vtable_structs(vtable_structs, shift_map_json,
         resolution_counts[struct_key] = resolution_counts.get(struct_key, 0) + 1
         resolved.append((struct_key, struct, entry))
 
+    unpaired = {key: struct for key, struct in vtable_structs.items()
+                if key not in resolution_counts}
     races = sorted(key for key, count in resolution_counts.items() if count != 1)
     if races:
         raise ValueError(
@@ -146,6 +172,15 @@ def strict_patch_vtable_structs(vtable_structs, shift_map_json,
         struct['size'] = new_slots[-1][0] + 8
         safe[struct_key] = struct
 
+    if keep_unpaired_on_identity is None:
+        keep_unpaired_on_identity = KEEP_UNPAIRED_ON_IDENTITY
+    identity = bool(resolved) and all(_identity_complete(entry) for _k, _s, entry in resolved)
+    kept_unpaired = 0
+    if keep_unpaired_on_identity and identity:
+        for key, struct in unpaired.items():
+            safe.setdefault(key, struct)
+            kept_unpaired += 1
+
     original_count = len(vtable_structs)
     vtable_structs.clear()
     vtable_structs.update(safe)
@@ -153,5 +188,9 @@ def strict_patch_vtable_structs(vtable_structs, shift_map_json,
         print('  retained {} / {} non-anchor SF vtable struct(s); '
               'unresolved/ambiguous/low-coverage tables omitted'.format(
                   len(safe), original_count))
+        if kept_unpaired:
+            print('  {} of them have no physical table and are kept as on the anchor: '
+                  'all {} header-backed tables map slot-for-slot to themselves'.format(
+                      kept_unpaired, len(resolved)))
     return vtable_structs
 

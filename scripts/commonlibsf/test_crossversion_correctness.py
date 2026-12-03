@@ -200,6 +200,41 @@ def test_nonanchor_vtables_are_strictly_omitted_and_races_rejected():
         strict_patch_vtable_structs(racing, duplicate, 'sf_test', verbose=False)
 
 
+def test_unpaired_header_vtables_survive_only_a_complete_identity_map():
+    def struct(name, slots=4):
+        return {'class_full_name': name, 'vtable_kind': 'primary',
+                'subobject_offset': 0, 'slots': [
+                    (slot * 8, 'F{}'.format(slot), None, None)
+                    for slot in range(slots)], 'size': 8 * slots}
+
+    def entry(name, mapping, **extra):
+        record = {'class_name': name, 'is_primary': True, 'subobject_offset': 0,
+                  'reference_slot_count': 4, 'target_slot_count': 4,
+                  'ref_to_target': mapping}
+        record.update(extra)
+        return record
+
+    identity = {'0x{:X}'.format(i): '0x{:X}'.format(i) for i in range(4)}
+    structs = {'A': struct('A'), 'Unpaired': struct('Unpaired')}
+    strict_patch_vtable_structs(structs, {'vtables': {'A-id': entry('A', identity)}},
+                                'sf_test', verbose=False)
+    assert set(structs) == {'A', 'Unpaired'}
+    assert [slot[0] for slot in structs['Unpaired']['slots']] == [0, 8, 16, 24]
+
+    for broken in (entry('A', dict(identity, **{'0x3': '0x2', '0x2': '0x3'})),
+                   entry('A', identity, target_only_slots=[{'slot': '0x4'}]),
+                   entry('A', identity, target_slot_count=5)):
+        structs = {'A': struct('A'), 'Unpaired': struct('Unpaired')}
+        strict_patch_vtable_structs(structs, {'vtables': {'A-id': broken}},
+                                    'sf_test', verbose=False)
+        assert 'Unpaired' not in structs
+
+    structs = {'A': struct('A'), 'Unpaired': struct('Unpaired')}
+    strict_patch_vtable_structs(structs, {'vtables': {'A-id': entry('A', identity)}},
+                                'sf_test', verbose=False, keep_unpaired_on_identity=False)
+    assert set(structs) == {'A'}
+
+
 def test_tracked_sf_anchor_preserves_physical_vtable_identities():
     path = Path(__file__).with_name('refs') / 'sf_1-16-236-0_vtables.csv.gz'
     tables = {}

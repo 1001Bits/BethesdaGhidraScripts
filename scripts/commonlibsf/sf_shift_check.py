@@ -33,7 +33,7 @@ REPO_DIR    = Path(__file__).resolve().parent.parent.parent
 SCRIPT_DIR  = Path(__file__).resolve().parent
 CORE_DIR    = REPO_DIR / "scripts" / "core"
 REFS_DIR    = SCRIPT_DIR / "refs"
-EXES_DIR    = REPO_DIR / "exes" / "starfield" / "sf"
+EXES_DIR    = REPO_DIR / "exes" / "starfield" / "sf"   # main() selects the runtime's
 PROJECTS_DIR = REPO_DIR / "ghidraprojects"
 
 GHIDRA_PROJECT_NAME = "BethesdaGhidraScripts"
@@ -42,12 +42,14 @@ sys.path.insert(0, str(CORE_DIR))
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from pe_layout import PELayout
+import sf_runtimes
 from sf_shift_manifest import (
     ANCHOR_VERSION,
     bind_generated_map,
     load_layout_identity,
     load_validated,
     map_path as _manifest_map_path,
+    rebind_equivalent_target,
 )
 
 
@@ -208,13 +210,52 @@ def _build_shift_map(ref_csv: Path, target_csv: Path,
     return True
 
 
+def rebind_to_target(exe_path: Path, version: Tuple[int, ...], sha256: str,
+                     program_path: str = '') -> int:
+    """``--rebind-equivalent``: bind this version's existing target layout and
+    shift map to the staged executable, after every layout row was verified
+    in its bytes (another Steamless output of the same build)."""
+    from self_naming_strings import PEImage
+
+    target_csv = _layout_csv(version)
+    shift_json = _manifest_map_path(REFS_DIR, version)
+    if version == ANCHOR_VERSION or not target_csv.is_file() or not shift_json.is_file():
+        print('  Nothing to rebind: no target layout/shift map for SF {}.'.format(
+            _ver_label(version)))
+        return 1
+    image = PEImage.from_file(str(exe_path))
+    try:
+        result = rebind_equivalent_target(
+            target_csv, shift_json, version, sha256, image.read, image.image_base,
+            _layout_csv(ANCHOR_VERSION),
+            reference_versionlib=_versionlib_path(ANCHOR_VERSION),
+            target_versionlib=_versionlib_path(version), program_path=program_path)
+    except (OSError, ValueError) as exc:
+        print('  ERROR: {}'.format(exc))
+        return 1
+    print('  Rebound {} and {}: {} rows hold in {} (was bound to {}).'.format(
+        target_csv.name, shift_json.name, result['rows'], sha256[:12],
+        (result['previous_sha256'] or 'nothing')[:12]))
+    return 0
+
+
 def main() -> int:
+    global EXES_DIR
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--only', choices=sf_runtimes.KEYS, default=None,
+                    help='Starfield runtime (default {})'.format(sf_runtimes.DEFAULT_KEY))
     ap.add_argument('--force-redump', action='store_true',
                     help='re-dump even if a layout for this version already exists')
     ap.add_argument('--preflight', action='store_true',
                     help='pipeline mode: exit 2 when a clean analyzed target is required')
+    ap.add_argument('--rebind-equivalent', action='store_true',
+                    help='bind the existing target layout + shift map to the staged '
+                         'executable once every layout row holds in it')
+    ap.add_argument('--program-path', default='',
+                    help='with --rebind-equivalent: the Ghidra program recorded '
+                         'in the layout identity')
     args = ap.parse_args()
+    EXES_DIR = Path(sf_runtimes.exe_dir_path(sf_runtimes.get(args.only), str(REPO_DIR)))
 
     target = _detect_sf_target()
     if target is None:
@@ -225,6 +266,9 @@ def main() -> int:
     print('SF shift check: detected version {}'.format(_ver_label(version)))
     print('  target: {}'.format(exe_path))
     print('  SHA-256: {}'.format(pe_layout.sha256))
+
+    if args.rebind_equivalent:
+        return rebind_to_target(exe_path, version, pe_layout.sha256, args.program_path)
 
     ref_csv    = _layout_csv(ANCHOR_VERSION)
     target_csv = _layout_csv(version)

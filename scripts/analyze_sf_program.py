@@ -39,6 +39,10 @@ GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / 
 CORE_DIR   = REPO_DIR / "scripts" / "core"
 STAGE_OPTION = "BGS Pipeline Stage"
 FRESH_STAGES = ("", "imported-v1")
+# Import-time Function ID names game bodies after unrelated library code, and
+# parameter ID / the aggressive finder cost hours for little gain here.
+ANALYSIS_POLICY = (("Function ID", False), ("Decompiler Parameter ID", False),
+                   ("Aggressive Instruction Finder", False))
 
 sys.path.insert(0, str(CORE_DIR))
 from binary_identity import verify_ghidra_program  # noqa: E402
@@ -68,7 +72,8 @@ def _require_unanalyzed(program, program_path, force, program_info="Program Info
 
 
 def analyze(program, program_path, monitor, *, candidates=(), force=False,
-            manager_factory=None, program_info="Program Information"):
+            manager_factory=None, program_info="Program Information",
+            analysis_options=None):
     """Verify, guard, analyze inside one proven transaction, then save."""
     _executable, manifest = select_target_pe(program, candidates)
     verify_ghidra_program(program, [manifest])
@@ -79,6 +84,10 @@ def analyze(program, program_path, monitor, *, candidates=(), force=False,
     commit = False
     try:
         mgr.initializeOptions()
+        if analysis_options is not None:
+            options = program.getOptions(analysis_options)
+            for name, enabled in ANALYSIS_POLICY:
+                options.setBoolean(name, enabled)
         # reAnalyzeAll(null) schedules every analyzer over all memory;
         # startAnalysis blocks until the queue drains.
         mgr.reAnalyzeAll(None)
@@ -109,11 +118,15 @@ def main():
     ap.add_argument('--force-reanalyze', action='store_true',
                     help="analyze a program that is already analyzed (runs "
                          "every analyzer over existing enrichment)")
+    ap.add_argument('--max-heap', help="JVM heap for the run, e.g. 8g")
     args = ap.parse_args()
 
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from pyghidra.launcher import HeadlessPyGhidraLauncher
+    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
+    if args.max_heap:
+        launcher.add_vmargs("-Xmx" + args.max_heap)
+    launcher.start()
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.app.plugin.core.analysis import AutoAnalysisManager
     from ghidra.program.model.listing import Program
@@ -143,7 +156,8 @@ def main():
             analyze(program, args.program_path, monitor,
                     candidates=args.target_pe, force=args.force_reanalyze,
                     manager_factory=AutoAnalysisManager.getAnalysisManager,
-                    program_info=Program.PROGRAM_INFO)
+                    program_info=Program.PROGRAM_INFO,
+                    analysis_options=Program.ANALYSIS_PROPERTIES)
         except Exception as exc:  # noqa: BLE001
             print(f"ERROR: {type(exc).__name__}: {exc}")
             return 1

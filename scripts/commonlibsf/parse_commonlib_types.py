@@ -13,7 +13,11 @@ priority order:
      (best-effort -- if the libclang parse fails, fall through to a
      label/symbol-only script)
 
-Output: ``ghidrascripts/CommonLibImport_SF.py``.
+Targets (``sf_runtimes.py``): Starfield 1.16.244 by default -- the executable
+in ``exes/starfield/244`` -> ``ghidrascripts/CommonLibImport_SF.py``;
+``--only 236`` generates 1.16.236 from ``exes/starfield/sf`` ->
+``ghidrascripts/CommonLibImport_SF_236.py``.  The staged executable's PE
+version must be the runtime's.
 """
 
 import json as _json
@@ -28,7 +32,6 @@ COMMONLIB_INCLUDE = os.path.join(PROJECT_DIR, 'extern', 'CommonLibSF', 'include'
 STARFIELD_H = os.path.join(COMMONLIB_INCLUDE, 'RE', 'Starfield.h')
 RE_INCLUDE  = os.path.join(COMMONLIB_INCLUDE, 'RE')
 OUTPUT_DIR  = os.path.join(PROJECT_DIR, 'ghidrascripts')
-EXES_DIR    = os.path.join(PROJECT_DIR, 'exes', 'starfield', 'sf')
 
 sys.path.insert(0, os.path.join(SCRIPT_DIR))
 sys.path.insert(0, os.path.join(os.path.dirname(SCRIPT_DIR), 'core'))
@@ -37,6 +40,25 @@ from address_library import AddressLibrary
 from ids_parser import collect_all as collect_id_symbols
 from pe_layout import PELayout, attach_section
 from pe_version import get_pe_version
+from sf_layout_sizes import LayoutSizeError, layout_size_hook
+from sf_reflection_layouts import ReflectionLayoutError, ReflectionLayoutHook
+import sf_runtimes
+
+# The target runtime: main() selects it from --only (default 1.16.244).
+RUNTIME     = sf_runtimes.default()
+EXES_DIR    = sf_runtimes.exe_dir_path(RUNTIME, PROJECT_DIR)
+
+
+def select_runtime(key=None):
+    """Point the generator at runtime ``key`` (``244``/``236``; None = default)."""
+    global RUNTIME, EXES_DIR
+    RUNTIME = sf_runtimes.get(key)
+    EXES_DIR = sf_runtimes.exe_dir_path(RUNTIME, PROJECT_DIR)
+    return RUNTIME
+
+
+def _importer_stem():
+    return os.path.splitext(RUNTIME.importer)[0]
 
 
 def _detect_sf_version():
@@ -108,11 +130,13 @@ def _target_binding(source_path):
     return inspect_pe(source_path), source_path
 
 
-def _make_symbols(funcs, labels, layout):
+def _make_symbols(funcs, labels, layout, class_labels=None):
     """Convert ids_parser output into the SYMBOLS array used by the import script.
 
     ``sf_off`` carries the offset; the script-side ``version_key`` map
     looks symbols up by the ``'sf'`` key (see scripts/core/ghidra_import_gen.py).
+    ``class_labels``, when given, receives ``{VTABLE_ label: header class}``
+    for the RTTI check (secondary tables are renamed ``__sub_<off>``).
     """
     symbols = []
     seen = set()
@@ -186,8 +210,42 @@ def _make_symbols(funcs, labels, layout):
         if not attach_section(symbol, 'sf', layout, declared_kind='label'):
             continue
         symbols.append(symbol)
+        if class_labels is not None and l.get('vtable_class'):
+            class_labels[symbol['n']] = l['vtable_class']
 
     return symbols
+
+
+def _report_dir():
+    """Dropped-label reports are evidence: gitignored build/, never the source tree.
+    1.16.236 keeps the original folder; every other runtime gets its own."""
+    base = os.path.join(PROJECT_DIR, 'build', 'evidence', 'vtable_labels',
+                        os.path.basename(SCRIPT_DIR))
+    return base if RUNTIME.key == '236' else os.path.join(base, RUNTIME.key)
+
+
+def _label_ids(symbols, label_syms):
+    """``{(label, rva): address-library ID}`` for the dropped-label reports."""
+    by_rva = {}
+    for label in label_syms:
+        ident = label.get('id') or label.get('vtable_id')
+        if ident:
+            by_rva.setdefault(label['sf_off'], set()).add(ident)
+    return {(s['n'], s['sf']): next(iter(by_rva[s['sf']]))
+            for s in symbols
+            if s.get('t') == 'label' and len(by_rva.get(s.get('sf'), ())) == 1}
+
+
+def validate_vtable_labels(symbols, layout, class_labels=None, ids=None):
+    """Drop VTABLE_/RTTI_ offsets refuted by the staged executable's own RTTI.
+
+    Mirrors the Skyrim / Fallout 4 generators (core/vtable_label_check.py) and
+    re-places RTTI_ labels the 1.16.236 address library permuted among
+    themselves (sf_label_check.py).  Reports: build/evidence/vtable_labels/.
+    """
+    from sf_label_check import validate_labels
+    return validate_labels(symbols, layout, class_labels, ids,
+                           report_dir=_report_dir())
 
 
 SF_IMAGE_BASE = 0x140000000
@@ -382,13 +440,17 @@ def _build_fallback_symbols(addr_lib, sf_version, layout, verbose=True):
     return out
 
 
-def _try_clang_types(verbose=True):
+def _try_clang_types(verbose=True, layout_patch=None, reflection_patch=None):
     """Best-effort clang AST parse of CommonLibSF headers.
 
     Wrapped in a broad try/except: CommonLibSF uses C++23 features and may
     need additional system include stubs.  When the parse fails we return
     empty type containers so the rest of the pipeline still produces a
     usable labels-only script.
+
+    ``layout_patch(structs, vtable_structs)`` runs on the parsed records'
+    own fields, before vtable pointers are injected and bases flattened;
+    ``reflection_patch(enums, structs, vtable_structs)`` right after it.
     """
     from clang_types import ToolchainMismatchError
     try:
@@ -427,6 +489,10 @@ def _try_clang_types(verbose=True):
         if verbose:
             print('Building vtable structs...')
         vtable_structs = build_vtable_structs(structs)
+        if layout_patch is not None:
+            layout_patch(structs, vtable_structs)
+        if reflection_patch is not None:
+            reflection_patch(enums, structs, vtable_structs)
         inject_vtable_fields(structs, vtable_structs)
         flatten_structs(structs)
         apply_secondary_vtable_typing(structs)
@@ -436,8 +502,9 @@ def _try_clang_types(verbose=True):
             print('  structs:  {}'.format(len(structs)))
             print('  vtables:  {}'.format(len(vtable_structs)))
         return enums, structs, vtable_structs, template_source
-    except ToolchainMismatchError:
-        # An unpinned compiler must stop generation, not degrade it.
+    except (ToolchainMismatchError, LayoutSizeError, ReflectionLayoutError):
+        # An unpinned compiler must stop generation, not degrade it; so must
+        # game-size evidence that cannot be computed for its validated build.
         raise
     except (Exception, SystemExit) as e:
         # clang_types.collect_types() calls sys.exit() when clang.exe isn't
@@ -454,8 +521,16 @@ def _try_clang_types(verbose=True):
         return {}, {}, {}, ''
 
 
-def main():
-    print('=== CommonLibSF -> Ghidra import script ===')
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description='CommonLibSF -> Ghidra import script')
+    parser.add_argument('--only', choices=sf_runtimes.KEYS, default=None,
+                        help='Starfield runtime (default: {} or ${})'.format(
+                            sf_runtimes.DEFAULT_KEY, sf_runtimes.ENV_KEY))
+    args = parser.parse_args(argv)
+    runtime = select_runtime(args.only)
+    print('=== CommonLibSF -> Ghidra import script (Starfield {}) ==='.format(
+        sf_runtimes.version_text(runtime)))
     print('PROJECT_DIR        =', PROJECT_DIR)
     print('COMMONLIB_INCLUDE  =', COMMONLIB_INCLUDE)
     print('STARFIELD_H        =', STARFIELD_H)
@@ -476,6 +551,10 @@ def main():
     sf_exe, sf_version, pe_layout = target
     print('Detected Starfield.exe version: {}'.format(
         '.'.join(str(x) for x in sf_version)))
+    if sf_runtimes.for_version(sf_version) != runtime:
+        print('ERROR: {} is Starfield {}, but {} is the 1.16.{} target directory.'.format(
+            sf_exe, '.'.join(str(x) for x in sf_version), EXES_DIR, runtime.key))
+        sys.exit(1)
     print('Target SHA-256: {}'.format(pe_layout.sha256))
 
     addr_lib = AddressLibrary()
@@ -496,11 +575,29 @@ def main():
     # 2. Manifest symbol scan
     func_syms, label_syms = collect_id_symbols(RE_INCLUDE, addr_lib, verbose=True)
 
-    # 3. Type extraction via libclang (best-effort)
-    enums, structs, vtable_structs, template_source = _try_clang_types(verbose=True)
+    # 3. Type extraction via libclang (best-effort).  Stub records and
+    # constructor-verified tails get the size the executable itself uses --
+    # only for the build that was validated (sf_layout_sizes.EVIDENCE_SHA256).
+    layout_patch = layout_size_hook(
+        _target_binding(sf_exe)[1], pe_layout.sha256, PROJECT_DIR,
+        report_path=os.path.join(PROJECT_DIR, 'build', 'evidence', 'layout_sizes',
+                                 _importer_stem() + '.csv'))
+    # The game's own BSReflection layouts (sf_reflection_layouts): types
+    # CommonLibSF lacks, named unknown slots, reviewed fixes -- validated
+    # build only, from the bound harvest of the analyzed executable.
+    reflection_patch = ReflectionLayoutHook(
+        pe_layout.sha256, PROJECT_DIR,
+        report_path=os.path.join(PROJECT_DIR, 'build', 'evidence', 'reflection_layouts',
+                                 _importer_stem() + '.csv'),
+        exe_path=_target_binding(sf_exe)[1])
+    enums, structs, vtable_structs, template_source = _try_clang_types(
+        verbose=True, layout_patch=layout_patch, reflection_patch=reflection_patch)
 
-    # 4. Assemble SYMBOLS array
-    symbols      = _make_symbols(func_syms, label_syms, pe_layout)
+    # 4. Assemble SYMBOLS array; every label is checked against the exe's RTTI.
+    vtable_classes = {}
+    symbols      = _make_symbols(func_syms, label_syms, pe_layout, vtable_classes)
+    validate_vtable_labels(symbols, pe_layout, vtable_classes,
+                           _label_ids(symbols, label_syms))
     symbols_json = _json.dumps(symbols, separators=(',', ':'))
 
     n_func  = sum(1 for s in symbols if s['t'] == 'func')
@@ -591,7 +688,7 @@ def main():
 
     # 7. Generate the Ghidra Jython import script
     from ghidra_import_gen import generate_script
-    output_path = os.path.join(OUTPUT_DIR, 'CommonLibImport_SF.py')
+    output_path = os.path.join(OUTPUT_DIR, RUNTIME.importer)
     n_enums, n_structs = generate_script(
         enums, structs, vtable_structs,
         output_path,
@@ -601,6 +698,7 @@ def main():
         template_source=template_source,
         project_name='CommonLibSF',
         target_manifest=_target_binding(sf_exe)[0],
+        struct_descriptions=(reflection_patch.summary or {}).get('descriptions'),
     )
     print('\nWrote {}'.format(output_path))
     print('  {} enums, {} structs, {} vtable structs, {} symbols, {} fallback'.format(

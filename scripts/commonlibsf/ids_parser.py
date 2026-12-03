@@ -199,7 +199,7 @@ def parse_rtti_h(re_include: str, addr_lib, filename: str,
         if not off:
             continue
         lname = raw_name if raw_name.startswith(name_prefix) else f'{name_prefix}{raw_name}'
-        out.append({'name': lname, 'sf_off': off})
+        out.append({'name': lname, 'sf_off': off, 'id': sid})
     return out
 
 

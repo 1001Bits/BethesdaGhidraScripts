@@ -1,0 +1,6 @@
+class,method,slot,note
+Actor,PlayPickUpSound,0x130,CommonLibSF Actor.h // 130; 1.16.244 slot = 1.16.236 slot (shift_sf_1-16-244-0 maps every Actor slot to itself)
+Actor,DrawWeaponMagicHands,0x136,// 136; same slot in 1.16.244
+Actor,SetPosition,0x137,// 137; same slot in 1.16.244
+Actor,Resurrect,0x139,// 139; same slot in 1.16.244
+Actor,Update,0x13F,// 13F; same slot in 1.16.244

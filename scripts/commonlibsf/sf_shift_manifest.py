@@ -365,3 +365,93 @@ def bind_generated_map(path: os.PathLike, target_version: Sequence[int],
     })
     _write_json_atomic(path, doc)
     return doc
+
+
+# ---------------------------------------------------------------------------
+# Rebinding to a byte-equivalent executable
+# ---------------------------------------------------------------------------
+
+def layout_matches_executable(layout_path: os.PathLike, read, image_base: int,
+                              limit: int = 20) -> Tuple[int, list]:
+    """``(rows, problems)``: every layout row checked against an executable.
+
+    ``read(rva, size)`` returns the executable's bytes (None outside it).
+    A row holds when the qword at ``vtable_addr + 8 * slot`` is its
+    ``func_addr`` and its fingerprint is the first bytes of that function.
+    At most ``limit`` problems are listed (the count is still exact).
+    """
+    layout_path = Path(layout_path)
+    opener = gzip.open if str(layout_path).endswith('.gz') else open
+    rows = 0
+    problems: list = []
+    failed = 0
+    with opener(layout_path, 'rt', encoding='utf-8', newline='') as fh:
+        for row in csv.DictReader(fh):
+            rows += 1
+            try:
+                vtable = int(row['vtable_addr'], 16) - image_base
+                slot = int(row['slot'])
+                expected = int(row['func_addr'], 16)
+            except (KeyError, TypeError, ValueError):
+                failed += 1
+                problem = 'row {}: unreadable'.format(rows)
+            else:
+                raw = read(vtable + 8 * slot, 8)
+                actual = int.from_bytes(raw, 'little') if raw and len(raw) == 8 else None
+                fingerprint = (row.get('fingerprint') or '').replace(' ', '')
+                problem = None
+                if actual != expected:
+                    problem = 'row {}: {} slot {} is {} not {}'.format(
+                        rows, row.get('vtable_id'), slot,
+                        None if actual is None else hex(actual), hex(expected))
+                elif fingerprint:
+                    want = bytes.fromhex(fingerprint)
+                    if read(expected - image_base, len(want)) != want:
+                        problem = 'row {}: {} slot {} fingerprint differs'.format(
+                            rows, row.get('vtable_id'), slot)
+                if problem:
+                    failed += 1
+            if problem and len(problems) < limit:
+                problems.append(problem)
+    if failed > len(problems):
+        problems.append('... {} rows fail in total'.format(failed))
+    return rows, problems
+
+
+def rebind_equivalent_target(layout_path: os.PathLike, map_path: os.PathLike,
+                             target_version: Sequence[int], target_sha256: str,
+                             read, image_base: int, reference_layout: os.PathLike,
+                             reference_versionlib: Optional[os.PathLike] = None,
+                             target_versionlib: Optional[os.PathLike] = None,
+                             program_path: str = '') -> dict:
+    """Bind a target layout and its shift map to ANOTHER file of the same build.
+
+    Steamless output is not byte-reproducible (one run keeps the dead
+    ``.bind`` section, another strips it), so the executable a Ghidra program
+    was imported from can differ from the one a layout was dumped from while
+    every RVA and code byte is the same.  Only when every row of the layout
+    holds in ``read`` (``layout_matches_executable``) are the identity
+    sidecar and the map rebound -- through ``write_layout_identity`` and
+    ``bind_generated_map``, which re-derive and re-validate the mapping.
+    """
+    rows, problems = layout_matches_executable(layout_path, read, image_base)
+    if not rows or problems:
+        raise ValueError('layout {} does not hold in the target: {}'.format(
+            Path(layout_path).name, '; '.join(problems[:5]) or 'no rows'))
+    with layout_identity_path(Path(layout_path)).open('r', encoding='utf-8') as fh:
+        previous = json.load(fh)
+    method = str(previous.get('enumeration_method') or 'unknown')
+    old_sha = str(previous.get('target_sha256') or '')
+    if old_sha and old_sha != target_sha256.lower():
+        method = '{}; {} rows verified in {} (dumped from {})'.format(
+            method.split('; ')[0], rows, target_sha256.lower()[:12], old_sha[:12])
+    write_layout_identity(
+        layout_path, target_version, target_sha256,
+        program_path=program_path or str(previous.get('program_path') or ''),
+        versionlib_path=target_versionlib, enumeration_method=method,
+        function_names_included=bool(previous.get('function_names_included')),
+        fingerprint_mode=str(previous.get('fingerprint_mode') or 'none'))
+    doc = bind_generated_map(map_path, target_version, target_sha256, reference_layout,
+                             layout_path, reference_versionlib=reference_versionlib,
+                             target_versionlib=target_versionlib)
+    return {'rows': rows, 'previous_sha256': old_sha, 'target_sha256': doc['target_sha256']}
