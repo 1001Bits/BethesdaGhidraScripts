@@ -22,14 +22,19 @@ Recognized patterns
            DEFINE_MEMBER_FN(MethodName, retType, 0x12345678, args);
        };
 
-   Becomes ``Foo::MethodName`` at 0x12345678.  Tracks brace depth and
-   the enclosing ``class``/``struct`` identifier.
+   Becomes ``Foo::MethodName`` at 0x12345678; the enclosing (possibly
+   nested or namespaced) class comes from the brace-aware scope parser.
 
 3. **Casted-to-fn-pointer constants**:
 
        static TESForm * (*LookupFormByID)(UInt32) = (TESForm* (*)(UInt32))0x00483A00;
 
    Becomes a function symbol at 0x00483A00.
+
+Only code a release RUNTIME build compiles is scanned: comments, string
+contents and ``#if EDITOR`` / ``_DEBUG`` / ``#if 0`` branches are blanked
+first (extract_wrapper_targets.strip_source / preprocess), so GECK.exe
+addresses never label FalloutNV.exe.
 
 Returns
 -------
@@ -51,6 +56,8 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from addressing import AddressError, normalize_address
+from extract_wrapper_targets import (RUNTIME_DEFINES, innermost, parse_scopes,
+                                     preprocess, scope_prefix, strip_source)
 
 # FNV's PE image base.  No ASLR on x86, addresses in xNVSE headers are
 # straight VAs that bake this in.
@@ -104,28 +111,23 @@ _FN_PTR_CAST_RE = re.compile(
     r'\([^)]+\)\s*0x([0-9A-Fa-f]{6,8})'
 )
 
-# Class/struct scope tracker
-_CLASS_OPEN_RE = re.compile(r'\b(?:class|struct)\s+([A-Za-z_]\w*)\b[^;{]*\{')
-
-# Single-line comment + block-comment patterns for sanitizing
-_LINE_COMMENT_RE  = re.compile(r'//.*$')
-_BLOCK_COMMENT_RE = re.compile(r'/\*.*?\*/', re.DOTALL)
-
 
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
 
-def _strip_comments(text: str) -> str:
-    """Drop block + line comments before scanning.
+def _live_code(text: str) -> str:
+    """The text a release RUNTIME build of xNVSE actually compiles.
 
-    Many xNVSE headers embed hex addresses inside comments as breadcrumbs
-    (``// see 0x008A083C``).  Those are not symbols -- they're notes for
-    humans about the surrounding code.  Removing comments avoids picking
-    them up.
+    Comments and literal contents are blanked: many headers embed hex
+    addresses as breadcrumbs (``// see 0x008A083C``) that are notes, not
+    symbols.  ``#if EDITOR`` / ``_DEBUG`` / ``#if 0`` branches are blanked
+    too -- their constants are GECK.exe or debug-only addresses, and a GECK
+    address labels an unrelated (often mid-function) spot in FalloutNV.exe.
+    Offsets and line breaks are preserved.
     """
-    text = _BLOCK_COMMENT_RE.sub('', text)
-    return '\n'.join(_LINE_COMMENT_RE.sub('', ln) for ln in text.split('\n'))
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    return preprocess(strip_source(text), RUNTIME_DEFINES, text).code
 
 
 def _va_to_rva(va: int) -> Optional[int]:
@@ -187,43 +189,35 @@ def _scan_header(path: str) -> List[dict]:
     except OSError:
         return []
 
-    text = _strip_comments(text)
+    text = _live_code(text)
     out: List[dict] = []
 
-    # Tier 2: scan with line-by-line class tracker so DEFINE_MEMBER_FN
-    # gets the enclosing class name when present.
-    depth = 0
-    scope_stack: List[Tuple[str, int]] = []  # (className, brace_depth_at_open)
-    for line in text.split('\n'):
-        for m in _CLASS_OPEN_RE.finditer(line):
-            scope_stack.append((m.group(1), depth))
-        opens = line.count('{')
-        closes = line.count('}')
-        depth += opens - closes
-        while scope_stack and scope_stack[-1][1] >= depth:
-            scope_stack.pop()
-
-        for m in _MEMBER_FN_RE.finditer(line):
-            cls_explicit, fn_name, addr_hex = m.groups()
-            cls = cls_explicit or (scope_stack[-1][0] if scope_stack else None)
-            # Skip the macro-template line itself (`_MEMBER_FN_BASE_TYPE`
-            # is the placeholder used in DEFINE_MEMBER_FN's recursive
-            # expansion).
-            if cls == '_MEMBER_FN_BASE_TYPE':
-                cls = None
-            rva = _va_to_rva(int(addr_hex, 16))
-            if rva is None:
-                continue
-            out.append({
-                'name':   fn_name,
-                'class_': cls,
-                'rva':    rva,
-                'kind':   'func',
-                'src':    'xNVSE/DEFINE_MEMBER_FN',
-                # This macro is a typed call through the exact member-procedure
-                # entry address, rather than a hook/return-site breadcrumb.
-                'verified_entry': True,
-            })
+    # Tier 2: DEFINE_MEMBER_FN takes the qualified name of its enclosing
+    # class.  The brace-aware scope parser also sees xNVSE's usual layout of
+    # ``class Foo`` and ``{`` on separate lines, which a per-line class
+    # regex missed (leaving e.g. DataHandler::DoAddForm as bare DoAddForm).
+    scopes = parse_scopes(text)
+    for m in _MEMBER_FN_RE.finditer(text):
+        cls_explicit, fn_name, addr_hex = m.groups()
+        cls = cls_explicit or scope_prefix(innermost(scopes, m.start())) or None
+        # Skip the macro-template line itself (`_MEMBER_FN_BASE_TYPE`
+        # is the placeholder used in DEFINE_MEMBER_FN's recursive
+        # expansion).
+        if cls == '_MEMBER_FN_BASE_TYPE':
+            cls = None
+        rva = _va_to_rva(int(addr_hex, 16))
+        if rva is None:
+            continue
+        out.append({
+            'name':   fn_name,
+            'class_': cls,
+            'rva':    rva,
+            'kind':   'func',
+            'src':    'xNVSE/DEFINE_MEMBER_FN',
+            # This macro is a typed call through the exact member-procedure
+            # entry address, rather than a hook/return-site breadcrumb.
+            'verified_entry': True,
+        })
 
     # Tier 1: typed-constant addresses (whole-text, not line-by-line).
     # Most of these are top-level so class scope doesn't apply.

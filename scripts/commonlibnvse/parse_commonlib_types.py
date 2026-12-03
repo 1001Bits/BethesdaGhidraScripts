@@ -12,6 +12,13 @@ CommonLib-style ``REL::ID`` macros.  Symbol sources, in priority order:
      for struct/enum types (best-effort: xNVSE uses pre-modern C++ and
      relies on Windows headers, so parse failures are expected and we
      fall back to labels-only).
+  4. ``refs/fnv_type_layouts.json`` (reconstructed_types.py): reconstructed
+     class layouts and enums; they fill empty stubs and add missing types,
+     a real xNVSE layout is never replaced.
+  5. Optional: enums, layouts, names, signatures and locals recovered from
+     the Xbox debug builds' symbols (on by default; ``--no-debug-symbols``
+     or ``BGS_FNV_DEBUG_SYMBOLS=0`` leaves all of it out, together with
+     everything from the reconstructed tables whose origin is not known).
 
 Output: ``ghidrascripts/CommonLibImport_FNV.py``.
 """
@@ -66,6 +73,8 @@ def _make_symbols(funcs, labels):
         }
         if f.get('verified_entry') is True:
             entry['verified_entry'] = True
+        if f.get('confidence'):
+            entry['confidence'] = f['confidence']
         symbols.append(entry)
 
     for l in labels:
@@ -177,34 +186,8 @@ def _try_clang_types(verbose=True):
         return {}, {}, {}, ''
 
 
-def main():
-    print('=== xNVSE -> Ghidra import script (Fallout NV) ===')
-    print('PROJECT_DIR     =', PROJECT_DIR)
-    print('XNVSE_ROOT      =', XNVSE_ROOT)
-    print('ENTRY_HEADER    =', ENTRY_HEADER)
-    print('OUTPUT_DIR      =', OUTPUT_DIR)
-    print()
-
-    target_binary, target_lineage = resolve_pc_target_binding()
-    print('TARGET_BINARY   =', target_binary)
-
-    if not os.path.isdir(XNVSE_ROOT):
-        print('ERROR: {} not found.  Run `git submodule update --init` first.'.format(
-            XNVSE_ROOT))
-        sys.exit(1)
-
-    # 1. Symbol scan: xNVSE headers + optional CSV overlay
-    func_syms, label_syms = collect_xnvse_symbols(
-        XNVSE_ROOT, REFS_DIR, verbose=True)
-
-    if not func_syms and not label_syms:
-        print('ERROR: no symbols extracted from xNVSE.  Check that '
-              '`extern/xNVSE/nvse/nvse/` is populated.')
-        sys.exit(1)
-
-    # 2. Type extraction via libclang (best-effort)
-    enums, structs, vtable_structs, template_source = _try_clang_types(verbose=True)
-
+def _merge_debug_symbol_types(enums, structs):
+    """Merge enums and struct layouts from the Xbox debug builds' PDBs."""
     # 2a. PDB-derived enums (3.4k of them; clang produces ~40).  Merge
     # from all 4 PDBs (Debug + Retail + Release-Beta + Release-MemDebug),
     # first-win, WITHOUT clobbering xNVSE enums.
@@ -315,20 +298,80 @@ def main():
         print('WARNING: post-PDB flatten failed: {}: {}'.format(
               type(e).__name__, e))
 
-    # 3. Assemble SYMBOLS array
-    symbols      = _make_symbols(func_syms, label_syms)
+
+def main(argv=None):
+    import argparse
+    from pdb_naming import debug_symbols_enabled
+    ap = argparse.ArgumentParser(description='Generate the Fallout NV import script.')
+    ap.add_argument('--no-debug-symbols', action='store_true',
+                    help='leave out everything recovered from the Xbox debug builds '
+                         '(PDB enums, layouts, names, signatures, locals); same as '
+                         'BGS_FNV_DEBUG_SYMBOLS=0')
+    args = ap.parse_args(argv)
+    debug_symbols = debug_symbols_enabled() and not args.no_debug_symbols
+
+    print('=== xNVSE -> Ghidra import script (Fallout NV) ===')
+    print('PROJECT_DIR     =', PROJECT_DIR)
+    print('XNVSE_ROOT      =', XNVSE_ROOT)
+    print('ENTRY_HEADER    =', ENTRY_HEADER)
+    print('OUTPUT_DIR      =', OUTPUT_DIR)
+    print('DEBUG_SYMBOLS   =', 'on' if debug_symbols else 'off')
+    print()
+
+    target_binary, target_lineage = resolve_pc_target_binding()
+    print('TARGET_BINARY   =', target_binary)
+
+    if not os.path.isdir(XNVSE_ROOT):
+        print('ERROR: {} not found.  Run `git submodule update --init` first.'.format(
+            XNVSE_ROOT))
+        sys.exit(1)
+
+    # 1. Symbol scan: xNVSE headers + optional CSV overlay
+    func_syms, label_syms = collect_xnvse_symbols(
+        XNVSE_ROOT, REFS_DIR, verbose=True)
+
+    if not func_syms and not label_syms:
+        print('ERROR: no symbols extracted from xNVSE.  Check that '
+              '`extern/xNVSE/nvse/nvse/` is populated.')
+        sys.exit(1)
+
+    # 2. Type extraction via libclang (best-effort)
+    enums, structs, vtable_structs, template_source = _try_clang_types(verbose=True)
+
+    # 2a. Reconstructed layouts and enums; they only fill gaps.
+    from reconstructed_types import merge_type_layouts
+    merge_type_layouts(enums, structs, debug_symbols=debug_symbols)
+
+    # 2b-2d. Enums and layouts from the Xbox debug builds' PDBs (optional).
+    if debug_symbols:
+        _merge_debug_symbol_types(enums, structs)
+    else:
+        print('Debug symbols: off -- no PDB enums, layouts, names, signatures '
+              'or locals from the Xbox debug builds')
+
+    # 3. Assemble SYMBOLS array.  Where xNVSE only declares a constant at a
+    # function entry that a plugin wrapper names, the wrapper's method name
+    # becomes the function's name (pdb_naming.promote_wrapper_names).  It is
+    # listed ahead of every label, so the importer names the function before
+    # the constant lands as a secondary label; xNVSE functions keep theirs.
+    from pdb_naming import build_fallback_symbols, promote_wrapper_names
+    fb_all = build_fallback_symbols(
+        debug_symbols=debug_symbols,
+        known_structs={name: st.get('size', 0) for name, st in structs.items()},
+        known_enums={name: en.get('size', 4) for name, en in enums.items()})
+    promoted = promote_wrapper_names(func_syms, label_syms, fb_all)
+    symbols      = _make_symbols(promoted + func_syms, label_syms)
     symbols_json = _json.dumps(symbols, separators=(',', ':'))
 
     n_func  = sum(1 for s in symbols if s['t'] == 'func')
     n_label = sum(1 for s in symbols if s['t'] == 'label')
-    print('\nSymbols: {} total ({} funcs, {} labels)'.format(
-        len(symbols), n_func, n_label))
+    print('\nSymbols: {} total ({} funcs, {} labels; {} wrapper names over '
+          'xNVSE constants)'.format(len(symbols), n_func, n_label,
+                                    len(promoted)))
 
     # 3b. PDB-derived fallback symbols (NVSE-known + Xbox dev-kit PDB).
     # Primary xNVSE wins on address collision; fallbacks only fill gaps.
     primary_addrs = {s['fnv'] for s in symbols if s.get('fnv')}
-    from pdb_naming import build_fallback_symbols
-    fb_all = build_fallback_symbols()
     fallback_symbols = [s for s in fb_all if s['a'] not in primary_addrs]
     n_fb_func  = sum(1 for s in fallback_symbols if s['t'] == 'func')
     n_fb_label = sum(1 for s in fallback_symbols if s['t'] == 'label')
@@ -348,6 +391,11 @@ def main():
     else:
         print('Skipping vtable anchor verification: no vtable_structs '
               '(labels-only run).')
+
+    # 4b. Named vtable structs for classes whose slot order is proven.  Added
+    # after the anchor check, which covers the clang-derived vtables only.
+    from reconstructed_types import merge_vtable_slots
+    merge_vtable_slots(structs, vtable_structs, debug_symbols=debug_symbols)
 
     # 5. Generate the Ghidra Jython import script
     from ghidra_import_gen import generate_script

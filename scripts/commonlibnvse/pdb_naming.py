@@ -13,6 +13,22 @@ Sources, in priority order (lower index wins on address collision):
   3. ``refs/fnv_pdb_matched_classes.txt`` -- legacy pre-matched cross-ref
      (predates the direct vtable extraction).  Only consumes classes
      with exact PDB-method-count == PC-vfunc-count (~112 classes).
+  4. ``refs/fnv_wrapper_targets.txt`` -- engine functions named after the
+     xNVSE / JIP LN method that does nothing but call them
+     (extract_wrapper_targets.py).  Lowest-priority function source.
+
+``refs/fnv_function_names.csv`` lists names at exact function entries with
+where each came from; it ranks after the vtable sources and before the
+heuristic pairings.  ``refs/fnv_function_signatures.json`` holds a structured
+prototype per function RVA that attaches to those rows only, and
+``refs/fnv_data_labels.csv`` names data globals and vtables at the lowest
+label priority.
+
+Sources 2 and 3, the string / global / call-graph pairings and the PDB
+signatures and locals all come from the Xbox debug builds' symbols
+(``DEBUG_SYMBOL_SOURCES``); ``build_fallback_symbols(debug_symbols=False)``
+or ``BGS_FNV_DEBUG_SYMBOLS=0`` leaves them out, and with them every table row
+that cannot be attributed to another origin.
 
 Returns a list of symbol entries shaped for the FNV pipeline's
 ``fallback_symbols_json`` slot:
@@ -36,6 +52,7 @@ from addressing import (AddressError, load_vtable_records,
                         normalize_address)  # noqa: E402
 from vtable_schema import load_xbox_tables  # noqa: E402
 from paths import ARTIFACTS, artifact  # noqa: E402
+from extract_wrapper_targets import load_wrapper_targets  # noqa: E402
 
 _XBOX_METHOD_IDENTITY_BY_RVA = {}
 
@@ -43,8 +60,10 @@ _VTABLE_HINTS = ('_vtbl', '_vtable', 'vtable_', 'VTABLE_', '::vftable',
                  '_RTTI', 'RTTI_', '_RTTIType', 'kVtbl_', 'g_vftable_',
                  's_vtbl_')
 
-# These sources identify the PC address by decoding a vtable slot.  That is
-# direct executable-entry evidence, independent of how the method name was
+# These sources identify the PC address by decoding a vtable slot, or by a
+# shipping plugin calling it through a typed call wrapper / function pointer
+# (the same evidence addresses.py accepts for DEFINE_MEMBER_FN).  That is
+# direct executable-entry evidence, independent of how the name was
 # recovered.  Heuristic xref/callgraph/immediate/constructor corpora are
 # intentionally absent: they may rename an existing Ghidra function but must
 # never cause the x86 importer to materialize a new one.
@@ -52,7 +71,30 @@ _VERIFIED_ENTRY_SOURCES = frozenset((
     'commonlib_vtable',
     'xbox_vtable',
     'xbox_pdb_matched',
+    'nvse_wrapper',
+    'function_table',
 ))
+
+# Names chosen by plugin authors, not recovered PDB identities: a PDB
+# signature or DIA locals found under the same spelling may belong to a
+# different function, so none is attached by name.
+_PLUGIN_NAME_SOURCES = frozenset(('nvse_wrapper', 'function_table',))
+
+# Sources whose names come from the Xbox development builds' debug symbols
+# (PDB publics, vtables, string/global/call-graph pairing against them).
+# ``build_fallback_symbols(debug_symbols=False)`` leaves all of them out, and
+# with them every PDB signature, DIA local and compiland tag.
+DEBUG_SYMBOL_SOURCES = frozenset((
+    'xbox_vtable', 'xbox_pdb_matched', 'string_anchor', 'string_xref',
+    'source_file', 'imm_paired', 'callgraph_align', 'thunk_jmp',
+    'global_label', 'global_ghidra_pair',
+))
+
+
+def debug_symbols_enabled() -> bool:
+    """``BGS_FNV_DEBUG_SYMBOLS=0`` opts out of the Xbox debug-build symbols."""
+    return os.environ.get('BGS_FNV_DEBUG_SYMBOLS', '1').strip().lower() not in (
+        '0', 'no', 'false', 'off')
 
 
 def _verified_entry_source(source: str) -> bool:
@@ -102,6 +144,21 @@ def _load_nvse_known(path: Path) -> List[Tuple[int, str]]:
             va = int(addr_s, 16)
         except ValueError:
             continue
+        try:
+            out.append((normalize_address(va, 'VA'), name))
+        except AddressError:
+            continue
+    return out
+
+
+def _load_wrapper_targets(path: Path) -> List[Tuple[int, str]]:
+    """Named rows of fnv_wrapper_targets.txt as ``(rva, Qualified::Name)``.
+
+    Unnamed rows (call targets without a safe name) only feed the anchor
+    list; a file without the extractor's evidence header yields nothing.
+    """
+    out: List[Tuple[int, str]] = []
+    for va, name in load_wrapper_targets(path, named_only=True):
         try:
             out.append((normalize_address(va, 'VA'), name))
         except AddressError:
@@ -321,6 +378,155 @@ def _load_xbox_vtable_methods() -> List[Tuple[int, str]]:
                     continue
                 _emit_slot(entry, pc_rva, cls, i,
                            (xb.identity, pc.identity), out)
+    return out
+
+
+def _function_table_rows(path: Path, debug_symbols: bool = True):
+    """Yield the fields of each fnv_function_names.csv row the switch keeps.
+
+    Rows are ``0xRVA|qualified name|origin|confidence[|source file]``.  Without
+    debug symbols only rows whose origin is known and is not the Xbox builds
+    are kept: an untagged name may have come from them.
+    """
+    if not path.is_file():
+        return
+    for ln in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        if not ln or ln.startswith('#'):
+            continue
+        p = ln.split('|')
+        if len(p) < 3:
+            continue
+        if not debug_symbols and p[2] in ('XBOX_PDB', 'UNTAGGED'):
+            continue
+        yield p
+
+
+def _load_function_names(path: Path, debug_symbols: bool = True) -> List[Tuple[int, str]]:
+    """``(rva, name)`` of the function table; every address is an exact entry."""
+    out = []
+    for p in _function_table_rows(path, debug_symbols):
+        try:
+            out.append((int(p[0], 16), p[1]))
+        except ValueError:
+            continue
+    return out
+
+
+def _load_function_source_files(path: Path, debug_symbols: bool = True) -> Dict[int, str]:
+    """``{rva: source file basename}`` from the function table's fifth column."""
+    out: Dict[int, str] = {}
+    for p in _function_table_rows(path, debug_symbols):
+        if len(p) < 5 or not p[4].strip():
+            continue
+        try:
+            out[int(p[0], 16)] = p[4].strip()
+        except ValueError:
+            continue
+    return out
+
+
+def _load_data_labels(path: Path, debug_symbols: bool = True) -> List[Tuple[int, str]]:
+    """Parse fnv_data_labels.csv (``0xRVA|name|origin``): data globals, vtables.
+
+    Rows are DATA addresses, always labels.  Without debug symbols only rows
+    whose own origin is known and is not the Xbox builds are kept.
+    """
+    out: List[Tuple[int, str]] = []
+    if not path.is_file():
+        return out
+    for ln in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        if not ln or ln.startswith('#'):
+            continue
+        p = ln.split('|')
+        if len(p) < 3:
+            continue
+        if not debug_symbols and p[2] in ('XBOX_PDB', 'UNTAGGED'):
+            continue
+        try:
+            out.append((normalize_address(int(p[0], 16), 'RVA'), p[1].strip()))
+        except (AddressError, ValueError):
+            continue
+    return out
+
+
+_SIG_SCHEMA = 'fnv-function-signatures-v1'
+
+
+def _usable_signature_type(desc, byval, known_structs, known_enums):
+    """A signature type resolvable in this importer, or None to drop the row.
+
+    A pointer to an unknown record stays a pointer and an unknown enum its
+    4-byte integer, but a by-value record whose size cannot be confirmed
+    would shift every following argument, so it invalidates the prototype.
+    """
+    if known_structs is None:
+        return desc
+    if desc.startswith('ptr:'):
+        target = desc[4:]
+        while target.startswith('ptr:'):
+            target = target[4:]
+        if target.startswith('struct:') and target[7:] not in known_structs:
+            return 'ptr'
+        if target.startswith('enum:') and target[5:] not in (known_enums or ()):
+            return 'ptr'
+        return desc
+    if desc.startswith('struct:'):
+        name = desc[7:]
+        size = known_structs.get(name)
+        return desc if size and size == byval.get(name) else None
+    if desc.startswith('enum:') and desc[5:] not in (known_enums or ()):
+        return 'i32'
+    return desc
+
+
+def _load_function_signatures(path: Path, debug_symbols: bool = True,
+                              known_structs: Dict[str, int] = None,
+                              known_enums: Dict[str, int] = None) -> Dict[int, list]:
+    """``{rva: sd}`` from fnv_function_signatures.json.
+
+    Rows are ``[rva, convention, flags, ret, param...]``; types are indexes into
+    the file's interned ``types`` table.  ``flags``: 1 = no typed ``this``
+    (free function, static member, or a member whose class is unknown), 2 =
+    varargs, 4 = an untyped ``this`` first parameter.  ``pnames`` gives declared
+    parameter names, ``[rva, name index or -1 ...]``, in parameter order;
+    a parameter without one keeps ``p<i>``.  Without debug symbols only rows
+    the file lists under ``non_debug`` survive, and without their names (a
+    declared name may have come from the Xbox builds); ``known_structs`` /
+    ``known_enums`` (``{name: size}``) restrict types to those in the importer.
+    """
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(data, dict) or data.get('schema') != _SIG_SCHEMA:
+        return {}
+    ccs = data.get('ccs', [])
+    types = data.get('types', [])
+    byval = data.get('byval', {})
+    allowed = set(data.get('non_debug', ()))
+    name_table = data.get('names', [])
+    declared: Dict[int, list] = {}
+    if debug_symbols:
+        for rva, *indexes in data.get('pnames', ()):
+            declared[rva] = [name_table[i] if i >= 0 else None for i in indexes]
+    out: Dict[int, list] = {}
+    for row in data.get('rows', ()):
+        rva, cc, flags, ret, *param_ids = row
+        if not debug_symbols and rva not in allowed:
+            continue
+        descs = [_usable_signature_type(types[i], byval, known_structs, known_enums)
+                 for i in [ret] + param_ids]
+        if any(desc is None for desc in descs):
+            continue
+        names = declared.get(rva, ())
+        params = [[names[i] if i < len(names) and names[i] else 'p{}'.format(i), desc]
+                  for i, desc in enumerate(descs[1:])]
+        if flags & 4:
+            params.insert(0, ['this', 'ptr'])
+        is_static = 1 if flags & 1 else 0
+        sd = [descs[0], params, is_static, ccs[cc]]
+        if flags & 2:
+            sd.append(1)
+        out[rva] = sd
     return out
 
 
@@ -648,9 +854,60 @@ def _build_rva_to_sig_index(sig_by_qname: Dict[str, str]) -> Dict[int, Tuple[str
     return out
 
 
-def build_fallback_symbols() -> List[dict]:
-    """Return the merged fallback symbol list for the FNV pipeline."""
+def promote_wrapper_names(funcs: List[dict], labels: List[dict],
+                          fallback: List[dict]) -> List[dict]:
+    """Primary-route function rows for wrapper names a constant label hides.
+
+    The xNVSE primary route (addresses.py) owns every address it names, so a
+    plugin wrapper's method name was lost wherever xNVSE only declares a
+    constant there (``kScript_ExecuteFnAddr``).  For each nvse_wrapper
+    fallback entry whose address carries primary *labels* but no primary
+    function, return an addresses.py-shaped function row with the wrapper's
+    name.  Listed before the labels, it names the function and the constant
+    stays a secondary label at the entry.  A primary function
+    (DEFINE_MEMBER_FN, typed function pointer) or a vtable label at the
+    address is never overridden, and fallback ranking already keeps every
+    vtable/PDB-derived name ahead of a wrapper name.
+    """
+    func_rvas = {row['rva'] for row in funcs}
+    label_names: Dict[int, List[str]] = {}
+    for row in labels:
+        label_names.setdefault(row['rva'], []).append(row['name'])
+    promoted = []
+    for sym in fallback:
+        if sym.get('t') != 'func' or \
+                not str(sym.get('src', '')).startswith('nvse_wrapper'):
+            continue
+        rva = sym['a']
+        names = label_names.get(rva)
+        if rva in func_rvas or not names or any(map(_looks_like_label, names)):
+            continue
+        promoted.append({
+            'name': sym['n'],
+            'class_': None,
+            'rva': rva,
+            'kind': 'func',
+            'src': 'nvse_wrapper',
+            'verified_entry': True,
+            # Same Ghidra source priority the fallback route would give it.
+            'confidence': 'heuristic',
+        })
+    return promoted
+
+
+def build_fallback_symbols(debug_symbols: bool = True,
+                           known_structs: Dict[str, int] = None,
+                           known_enums: Dict[str, int] = None) -> List[dict]:
+    """Return the merged fallback symbol list for the FNV pipeline.
+
+    ``debug_symbols=False`` keeps only names that do not come from the Xbox
+    debug builds (xNVSE / JIP LN scrapes, CommonLib vtable methods, plugin
+    wrapper targets, the PC executable's own RTTI vtables and constructors).
+    ``known_structs`` / ``known_enums`` (``{name: size}``) are the types the
+    importer will contain; signature rows are restricted to those.
+    """
     include_experimental = os.environ.get('BGS_FNV_INCLUDE_EXPERIMENTAL') == '1'
+    debug_experimental = include_experimental and debug_symbols
     nvse_syms     = _load_nvse_known(REFS_DIR / 'fnv_pc_symbols.txt')
     jip_syms      = _load_nvse_known(REFS_DIR / 'fnv_jip_addresses.txt')
     commonlib_path = REFS_DIR / 'fnv_commonlib_vtable_methods.csv'
@@ -662,14 +919,19 @@ def build_fallback_symbols() -> List[dict]:
         # Legacy output combined duplicate tables and also wrote VAs in an
         # RVA-labelled CSV.  It must be regenerated by the fixed scanner.
         commonlib = []
-    pdb_syms      = _load_matched_vtable_methods(REFS_DIR / 'fnv_pdb_matched_classes.txt')
-    xbox_vt       = _load_xbox_vtable_methods()
-    string_anch   = _load_string_anchored(REFS_DIR / 'fnv_string_anchored.csv')
-    string_xref   = _load_string_xref_names(REFS_DIR / 'fnv_string_xref_names.csv')
+    # Debug-build sources (DEBUG_SYMBOL_SOURCES) load only when wanted.
+    pdb_syms      = (_load_matched_vtable_methods(REFS_DIR / 'fnv_pdb_matched_classes.txt')
+                     if debug_symbols else [])
+    xbox_vt       = _load_xbox_vtable_methods() if debug_symbols else []
+    fn_names      = _load_function_names(REFS_DIR / 'fnv_function_names.csv', debug_symbols)
+    string_anch   = (_load_string_anchored(REFS_DIR / 'fnv_string_anchored.csv')
+                     if debug_symbols else [])
+    string_xref   = (_load_string_xref_names(REFS_DIR / 'fnv_string_xref_names.csv')
+                     if debug_symbols else [])
     src_file      = (_load_source_file_names(REFS_DIR / 'fnv_source_file_names.csv')
-                     if include_experimental else [])
+                     if debug_experimental else [])
     imm_pairs     = (_load_imm_paired_names(REFS_DIR / 'fnv_imm_paired_names.csv')
-                     if include_experimental else [])
+                     if debug_experimental else [])
     constructors  = (_load_constructor_names(
         REFS_DIR / 'fnv_constructor_names.csv', 'RVA',
         'nearest-start;max-distance=256;opcode=C7')
@@ -679,13 +941,23 @@ def build_fallback_symbols() -> List[dict]:
     ghidra_dtors  = (_load_constructor_names(REFS_DIR / 'fnv_ghidra_dtor_names.csv')
                      if include_experimental else [])
     cgalign       = (_load_constructor_names(REFS_DIR / 'fnv_callgraph_names.csv')
-                     if include_experimental else [])
-    thunks        = _load_constructor_names(REFS_DIR / 'fnv_thunk_names.csv')  # same format
-    globals_      = _load_global_labels(REFS_DIR / 'fnv_global_label_names.csv')
+                     if debug_experimental else [])
+    # Thunk names repeat their target's name, which the debug sources supplied.
+    thunks        = (_load_constructor_names(REFS_DIR / 'fnv_thunk_names.csv')  # same format
+                     if debug_symbols else [])
+    wrappers      = _load_wrapper_targets(REFS_DIR / 'fnv_wrapper_targets.txt')
+    globals_      = (_load_global_labels(REFS_DIR / 'fnv_global_label_names.csv')
+                     if debug_symbols else [])
     ghidra_globs  = (_load_global_labels(REFS_DIR / 'fnv_ghidra_global_names.csv')
-                     if include_experimental else [])
+                     if debug_experimental else [])
     pc_vtables    = (_load_pc_vtable_labels(REFS_DIR / 'fnv_pc_vtables.txt')
                      + _load_pc_vtable_labels(REFS_DIR / 'fnv_pc_vtables_rtti_extra.txt'))
+    data_labels   = _load_data_labels(REFS_DIR / 'fnv_data_labels.csv', debug_symbols)
+    table_sources = _load_function_source_files(REFS_DIR / 'fnv_function_names.csv',
+                                                debug_symbols)
+    table_sigs    = _load_function_signatures(
+        REFS_DIR / 'fnv_function_signatures.json', debug_symbols,
+        known_structs, known_enums)
 
     # Address -> (name, source).  Earlier source wins on collision.
     by_addr: Dict[int, Tuple[str, str]] = {}
@@ -702,6 +974,8 @@ def build_fallback_symbols() -> List[dict]:
         by_addr.setdefault(rva, (name, 'commonlib_vtable'))
     for rva, name in xbox_vt:
         by_addr.setdefault(rva, (name, 'xbox_vtable'))
+    for rva, name in fn_names:
+        by_addr.setdefault(rva, (name, 'function_table'))
     for rva, name in string_anch:
         by_addr.setdefault(rva, (name, 'string_anchor'))
     for rva, name in string_xref:
@@ -722,6 +996,15 @@ def build_fallback_symbols() -> List[dict]:
         by_addr.setdefault(rva, (name, 'thunk_jmp'))
     for rva, name in pdb_syms:
         by_addr.setdefault(rva, (name, 'xbox_pdb_matched'))
+    # Plugin wrapper names come after every other function source, so they
+    # never displace a vtable/PDB-derived name; as a function source they
+    # still replace the label-only nvse_known scrape ("ThisCall",
+    # "WriteRelJump", ...) at the same entry.  A vtable address is never a
+    # call target -- such a row would be an extraction error.
+    vtable_rvas = {rva for rva, _ in pc_vtables}
+    for rva, name in wrappers:
+        if rva not in vtable_rvas:
+            by_addr.setdefault(rva, (name, 'nvse_wrapper'))
     # Globals are DATA addresses -- never collide with function RVAs from
     # the sources above.  Tracked separately so they're always emitted as
     # labels, regardless of the looks-like-label heuristic.
@@ -731,41 +1014,49 @@ def build_fallback_symbols() -> List[dict]:
         label_addrs.setdefault(rva, (name, 'global_ghidra_pair'))
     for rva, name in pc_vtables:
         label_addrs.setdefault(rva, (name, 'pc_vtable'))
-    sig_index = _load_pdb_sig_index()
-    rva_sig_index = _build_rva_to_sig_index(sig_index)
-    compiland_index = _load_pdb_compiland_index()
+    # Lowest label priority: names data at addresses nothing else claims.
+    for rva, name in data_labels:
+        label_addrs.setdefault(rva, (name, 'data_table'))
+    if debug_symbols:
+        sig_index = _load_pdb_sig_index()
+        rva_sig_index = _build_rva_to_sig_index(sig_index)
+        compiland_index = _load_pdb_compiland_index()
+    else:
+        sig_index, rva_sig_index, compiland_index = {}, {}, {}
 
     # Build a known-types index from the PDB types + enums + typedefs JSONs
     # so we can parse sigs into structured form.
     _types_known: set = set()
     _enums_known: set = set()
     _typedefs: dict = {}
-    try:
-        import json as _j
-        types_p = artifact('Fallout_Debug_types.json')
-        enums_p = artifact('Fallout_Debug_enums.json')
-        tdefs_p = artifact('Fallout_Debug_typedefs.json')
-        if types_p.is_file():
-            _types_known = set(_j.loads(types_p.read_text(encoding='utf-8')))
-        if enums_p.is_file():
-            _enums_known = set(_j.loads(enums_p.read_text(encoding='utf-8')))
-        if tdefs_p.is_file():
-            _typedefs = _j.loads(tdefs_p.read_text(encoding='utf-8'))
-    except Exception:
-        pass
+    parse_sig = sd_from_dia = annotate_comment = None
+    if debug_symbols:
+        try:
+            import json as _j
+            types_p = artifact('Fallout_Debug_types.json')
+            enums_p = artifact('Fallout_Debug_enums.json')
+            tdefs_p = artifact('Fallout_Debug_typedefs.json')
+            if types_p.is_file():
+                _types_known = set(_j.loads(types_p.read_text(encoding='utf-8')))
+            if enums_p.is_file():
+                _enums_known = set(_j.loads(enums_p.read_text(encoding='utf-8')))
+            if tdefs_p.is_file():
+                _typedefs = _j.loads(tdefs_p.read_text(encoding='utf-8'))
+        except Exception:
+            pass
 
-    try:
-        from pdb_sig_to_structured import parse_sig
-    except Exception:
-        parse_sig = None
+        try:
+            from pdb_sig_to_structured import parse_sig
+        except Exception:
+            parse_sig = None
 
-    # DIA-derived per-function locals (authoritative param names + types)
-    try:
-        from pdb_locals_apply import sd_from_dia, annotate_comment, load_locals
-        _ = load_locals()  # warm cache
-    except Exception:
-        sd_from_dia = None
-        annotate_comment = None
+        # DIA-derived per-function locals (authoritative param names + types)
+        try:
+            from pdb_locals_apply import sd_from_dia, annotate_comment, load_locals
+            _ = load_locals()  # warm cache
+        except Exception:
+            sd_from_dia = None
+            annotate_comment = None
 
     def _alias_lookups(name: str) -> List[str]:
         """Yield alternate qualified-name forms to try for sig lookup.
@@ -804,12 +1095,14 @@ def build_fallback_symbols() -> List[dict]:
     n_sd_attached  = 0
     n_sd_from_dia  = 0
     n_locals_anno  = 0
+    n_sd_table     = 0
     for rva, (name, src) in by_addr.items():
         source_kind = src
         is_label = _looks_like_label(name)
+        pdb_identity = source_kind not in _PLUGIN_NAME_SOURCES
         sig = ''
         sd  = None
-        if not is_label:
+        if not is_label and pdb_identity:
             identity = _XBOX_METHOD_IDENTITY_BY_RVA.get(rva, {})
             resolver = getattr(sig_index, 'resolve', None)
             sig = (resolver(name, identity.get('demangled', ''))
@@ -838,13 +1131,15 @@ def build_fallback_symbols() -> List[dict]:
         # ghidra_import_gen surfaces it via the existing ``Source: ...``
         # plate-comment path -- no shared-code changes needed.
         cmp = compiland_index.get(rva, '')
+        if not cmp and source_kind == 'function_table':
+            cmp = table_sources.get(rva, '')
         if cmp:
             src = f'{src} / {cmp}'
         # Structured-sig form: ghidra_import_gen applies via
         # FunctionDefinitionDataType (more reliable than the raw-sig path
         # which goes through CParserUtils.parseSignature).
         # 1) Prefer DIA-derived sig (authoritative param names + types).
-        if sd is None and sd_from_dia is not None:
+        if sd is None and sd_from_dia is not None and pdb_identity:
             try:
                 d_sd = sd_from_dia(name, sig, _types_known, _enums_known, _typedefs)
                 if d_sd is not None:
@@ -862,8 +1157,13 @@ def build_fallback_symbols() -> List[dict]:
                     n_sd_attached += 1
             except Exception:
                 pass
+        # A function-table row's prototype: only under that row's own name.
+        if sd is None and source_kind == 'function_table' and not is_label:
+            sd = table_sigs.get(rva)
+            if sd is not None:
+                n_sd_table += 1
         # 3) Annotate src with locals if DIA has them
-        if annotate_comment is not None:
+        if annotate_comment is not None and pdb_identity:
             try:
                 anno = annotate_comment(name, sig_hint=sig)
                 if anno:
@@ -912,11 +1212,13 @@ def build_fallback_symbols() -> List[dict]:
               f'(total {n_sd_attached:,})')
     if n_locals_anno:
         print(f'  Annotated {n_locals_anno:,} symbols with DIA param/local names')
+    if n_sd_table:
+        print(f'  Attached function-table prototypes: {n_sd_table:,}')
     return out
 
 
 if __name__ == '__main__':
-    syms = build_fallback_symbols()
+    syms = build_fallback_symbols(debug_symbols=debug_symbols_enabled())
     n_func  = sum(1 for s in syms if s['t'] == 'func')
     n_label = sum(1 for s in syms if s['t'] == 'label')
     by_src: Dict[str, int] = {}

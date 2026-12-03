@@ -9,6 +9,10 @@
 #   Hook/patch addresses:  412
 #   Call-site addresses:   281
 #
+# FILTER=filter_fnv_pc_symbols.py: rows whose address (on its source line, else anywhere in that file) is only in comments, strings or code a release RUNTIME build does not compile are dropped; rows whose source is not found are kept
+# FILTER_SOURCE=xNVSE|https://github.com/xNVSE/NVSE|68047f86558f1c4663f0c312e67780af4e85c6bc (superproject gitlink)
+# FILTER_SOURCE=JIP-LN-NVSE|https://github.com/jazzisparis/JIP-LN-NVSE|5a30ac4356ea0e93b9ff357b5031b1e420240a4d
+# FILTER_RESULT=dropped 345 (comment or string 238, not compiled in a release RUNTIME build 107); kept 7555 (live code 7555, source not located 0)
 
 0x00400000|kEvent_OnFire (0x008BAFB9 (references to package use item and use weapon ar)|nvse\GameAPI.h:201
 0x00400000|  aka: kFlag1_TreeBillboard|internal\netimmerse.h:1237
@@ -19,24 +23,9 @@
 0x00400000|  aka: in_Cmd_TogglePurgeOnUnload_Execute|functions_jip\jip_fn_misc_ref.h:2478
 0x00401000|FormHeap_Allocate (global/data)|nvse\GameAPI.cpp:142
 0x00401030|FormHeap_Free (global/data)|nvse\GameAPI.cpp:159
-0x00401030|  aka: CdeclCall|nvse\GameAPI.cpp:155
-0x00401180|FormHeap_Free (global/data)|nvse\GameAPI.cpp:201
 0x004013E0|hookedCall|nvse\Hooks_Other.cpp:187
-0x00404EB0|GAME - 0x404EB0|nvse\GameTypes.cpp:151
-0x00404F30|GAME - 0x404F30|nvse\GameTypes.cpp:145
-0x00404F50|GAME - 0x404F50|nvse\GameTypes.cpp:139
-0x00404F70|GAME - 0x404F70|nvse\GameTypes.cpp:158
 0x00406720|WriteRelCall|internal\patches_game.h:5370
 0x004069D4|WriteRelJump|internal\patches_game.h:5342
-0x004072AF|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:134
-0x004073FA|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:135
-0x004094B1|see 0x40E600, 0x40E577, 0x40E1EF, 0x4094B1|nvse\GameForms.h:2138
-0x0040C8A0|GECK - 0x40C8A0|nvse\GameTypes.cpp:159
-0x0040E1EF|see 0x40E600, 0x40E577, 0x40E1EF, 0x4094B1|nvse\GameForms.h:2138
-0x0040E577|see 0x40E600, 0x40E577, 0x40E1EF, 0x4094B1|nvse\GameForms.h:2138
-0x0040E600|see 0x40E600, 0x40E577, 0x40E1EF, 0x4094B1|nvse\GameForms.h:2138
-0x0040E65F|see 0x40E65F (AlwaysApplyNotSet?)|nvse\GameForms.h:2142
-0x0040E67F|see 0x40E67F|nvse\GameForms.h:2143
 0x0040F75B|SafeWrite8|internal\patches_game.h:5278
 0x0040F9D7|SafeWrite8|internal\patches_game.h:5288
 0x0040FAE0|ThisStdCall|nvse\GameBSExtraData.h:54
@@ -68,22 +57,12 @@
 0x0041D0F6|SafeWrite8|internal\patches_game.h:5289
 0x0041D212|SafeWrite8|internal\patches_game.h:5290
 0x0041D25A|SafeWrite8|internal\patches_game.h:5291
-0x0041FE0D|SafeWrite8_kExtraOwnershipDefaultSetting2|nvse\Hooks_Gameplay.cpp:1160
-0x0041FE0D|  aka: kExtraOwnershipDefaultSetting2|nvse\Hooks_Gameplay.cpp:827
 0x00427F30|SafeWrite32|internal\patches_game.h:5298
 0x0042C328|SafeWrite32|internal\patches_game.h:5297
-0x0042C760|s_ExtraScript_init|nvse\GameExtraData.cpp:77
 0x00430200|ThisCall|functions_jip\jip_fn_actor.h:1831
 0x00430A90|ThisStdCall|nvse\Hooks_Other.cpp:342
-0x00438170|GAME - 0x438170|nvse\NiTypes.cpp:41
-0x004381B0|GAME - 0x4381B0|nvse\NiTypes.cpp:56
-0x004395A9|kFinishedWithFile_HookAddr|nvse\Commands_Array.cpp:25
-0x004395A9|  aka: WriteRelJump_kFinishedWithFile_HookAddr|nvse\Commands_Array.cpp:147
-0x004395AE|kFinishedWithFile_RetnAddr|nvse\Commands_Array.cpp:26
 0x0043A010|CdeclCall|nvse\GameTypes.h:521
 0x0043B640|ThisCall|nvse\GameTasks.h:446
-0x0043D410|0C	c'tor @ 0x43D410|internal\netimmerse.h:195
-0x00442650|C'tor: 0x442650|nvse\GameTasks.h:646
 0x00444850|ThisCall|nvse\GameTasks.h:667
 0x00444850|  aka: kModelLoader_QueueReference|nvse\GameTasks.cpp:9
 0x004459E0|ThisCall|nvse\GameExtraData.h:363
@@ -99,8 +78,6 @@
 0x004572E0|ThisCall|nvse\GameData.h:792
 0x00457FE0|CdeclCall|functions_jip\jip_fn_utility.h:537
 0x00458E20|ThisCall|nvse\GameData.h:797
-0x0045C708|038	table at offset : 0x045C708. Pickable, invisible, unpick|nvse\GameTasks.h:236
-0x0045C708|  aka: 38	table at offset : 0x045C708. Pickable, invisible, unpicka|nvse\GameTasks.h:380
 0x0045CEE0|StdCall|nvse\GameTypes.h:531
 0x004603B0|DataHandler::DoAddForm|nvse\GameData.h:307
 0x004603B0|  aka: ThisCall|nvse\GameData.h:282
@@ -113,24 +90,16 @@
 0x00468CE7|SafeWrite8|internal\patches_game.h:5223
 0x00469800|ThisStdCall|nvse\GameAPI.cpp:2946
 0x00470D56|WriteRelJump|internal\patches_game.h:5311
-0x00471870|func at 0x00471870 for the Runtime gore, from refModNames|nvse\Hooks_CreatedObject.cpp:42
 0x004726B0|ModInfo::GetNextChunk|nvse\GameData.h:179
-0x004726B0|  aka: GetNextChunk|nvse\GameData.h:129
 0x004726B0|  aka: _ModInfo_GetNextChunk (args: none retn: UInt32 subrecordType (third call in TESObjectARMO_LoadForm))|nvse\GameData.h:34
 0x004726F0|ModInfo::HasMoreSubrecords|nvse\GameData.h:182
-0x004726F0|  aka: HasMoreSubrecords|nvse\GameData.h:132
 0x004726F0|  aka: _ModInfo_HasMoreSubrecords (Last call before "looping" to GetNextChunk in TESObjectARMO_LoadForm.)|nvse\GameData.h:37
 0x004727F0|ModInfo::Read32|nvse\GameData.h:181
-0x004727F0|  aka: Read32|nvse\GameData.h:131
 0x004727F0|  aka: _ModInfo_Read32 (args: void* buf retn: void (find 'LPER', then next call, still in TESObjectARMO_)|nvse\GameData.h:36
 0x00472890|ModInfo::GetChunkData|nvse\GameData.h:180
-0x00472890|  aka: GetChunkData|nvse\GameData.h:130
 0x00472890|  aka: _ModInfo_GetChunkData (args: void* buf, UInt32 bufSize retn: bool readSucceeded (fifth call in TESObjec)|nvse\GameData.h:35
 0x00472F60|_ModInfo_InitializeForm (args: TESForm* retn: void (second call in TESObjectARMO_LoadForm))|nvse\GameData.h:38
-0x004763E7|0x004763E7/0x0047ADEE|nvse\GameAPI.h:200
 0x00476C00|CdeclCall|internal\patches_game.h:5117
-0x0047ACCA|0x0047ACCA in relation to container|nvse\GameAPI.h:199
-0x0047ADEE|0x004763E7/0x0047ADEE|nvse\GameAPI.h:200
 0x0047C850|SafeWrite32|internal\patches_game.h:5265
 0x0047CF3E|kBackgroundLoaderThreadHookAddr|nvse\ThreadLocal.cpp:6
 0x0047CF3E|  aka: WriteRelJump_kBackgroundLoaderThreadHookAddr|nvse\ThreadLocal.cpp:68
@@ -144,8 +113,6 @@
 0x00484490|  aka: ThisCall|internal\patches_game.h:5569
 0x00484E03|SafeWrite8|internal\patches_game.h:5300
 0x0048E761|WriteRelCall|internal\patches_game.h:5367
-0x00491300|ACTOR_VALUE_ADDRESS|nvse\Compiler\NVSECompilerUtils.cpp:132
-0x00491300|  aka: CdeclCall|nvse\GameAPI.cpp:727
 0x00495740|ThisCall|functions_jip\jip_fn_weapon.h:382
 0x00496500|ThisCall|functions_jip\jip_fn_weapon.h:384
 0x00497F20|ThisCall|nvse\GameProcess.h:910
@@ -154,18 +121,11 @@
 0x004994F0|ThisCall|nvse\GameProcess.h:926
 0x004A0EB0|ThisCall|internal\netimmerse.cpp:1867
 0x004A10D0|ThisCall|nvse\GameProcess.h:1835
-0x004A2374|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:136
-0x004A23E8|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:137
-0x004A2B9B|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:138
-0x004A3CE2|in_ApplyPatchEditorOpCodeDataList|nvse\CommandTable.cpp:139
 0x004A4020|ThisStdCall|nvse\GameAPI.h:404
-0x004A4390|OpCodeDataListAddress (The function containing the fith element of array kPatch_ScriptCommands_MaxIdx)|nvse\CommandTable.cpp:214
-0x004A5562|hookOpCodeDataListAddress (call hookOpCodeDataList. This is the second reference to the function.)|nvse\CommandTable.cpp:215
 0x004AB400|WriteRelJump|internal\patches_game.h:5379
 0x004AC645|WriteRelJump|internal\hooks.h:5175
 0x004ACCF1|WriteRelJump|internal\hooks.h:5162
 0x004AD0C0|ThisCall|internal\netimmerse.h:189
-0x004AD1D0|ThisCall_~NiObjectCopyInfo() {ThisCall(0x4AD1D0, this);}|internal\netimmerse.h:192
 0x004AF0DE|WriteRelJump|internal\hooks.h:5163
 0x004B0310|ThisCall|internal\Ni_types.h:725
 0x004B29B0|CdeclCall|nvse\GameData.h:824
@@ -182,8 +142,6 @@
 0x004C273A|WriteRelCall|internal\patches_game.h:5336
 0x004C37D0|kCreateReferenceCallAddr|nvse\Hooks_Gameplay.cpp:1032
 0x004C3976|WriteRelJump|internal\patches_game.h:5352
-0x004C41DC|0x57510E, 0x4C41DC, 0x4C42B2|nvse\GameAPI.h:179
-0x004C42B2|0x57510E, 0x4C41DC, 0x4C42B2|nvse\GameAPI.h:179
 0x004CA200|WriteRelJump|internal\patches_game.h:5308
 0x004CAFA3|WriteRelJump|internal\patches_game.h:5309
 0x004D5EB0|MISC_STAT|nvse\Compiler\NVSECompilerUtils.cpp:140
@@ -191,27 +149,19 @@
 0x004E21B0|ThisCall|nvse\GameData.cpp:187
 0x004E4000|SafeWrite32|internal\patches_game.h:5399
 0x004E400E|WriteRelCall|internal\patches_game.h:5400
-0x004ED5F0|B0 c'tor @ 0x4ED5F0|nvse\GameData.h:657
 0x004ED900|ThisCall|nvse\GameTypes.h:569
-0x004F4100|IsInventoryObjectType (global/data)|nvse\GameForms.cpp:394
 0x004F49AB|WriteRelCall|internal\patches_game.h:5412
 0x004F49D2|WriteRelCall|internal\patches_game.h:5413
-0x004F9620|LookupFormByID (global/data)|nvse\GameAPI.cpp:198
-0x004F9650|Search for aNonPersistentR and aPlayer (third call below aPl|nvse\GameAPI.cpp:199
-0x004FB450|ThisStdCall|nvse\GameForms.cpp:426
 0x00502670|ThisCall|nvse\GameObjects.h:357
 0x00509660|WriteRelJump|nvse\Hooks_Gameplay.cpp:695
 0x00509667|NormalRetnAddr|nvse\Hooks_Gameplay.cpp:674
 0x00509880|PreventSleepingAddr|nvse\Hooks_Gameplay.cpp:675
-0x0050D810|ThisCall|nvse\GameForms.h:2465
-0x0050DCE7|SAFE_WRITE_BUF(0x50DCE7, "\x8B\x4D\xD4\x83\xC1\x7C\x8B\x82\x|internal\hooks.h:5165
 0x0050DE20|WriteRelJump|internal\hooks.h:5166
 0x0050EF46|WriteRelJump|internal\hooks.h:5158
 0x0050F9E0|WriteRelJump|internal\hooks.h:5189
 0x00512F3D|WriteRelCall|internal\patches_game.h:5329
 0x00512FAF|WriteRelCall|internal\patches_game.h:5330
 0x00517360|ThisStdCall|nvse\Hooks_Other.cpp:378
-0x00518B00|WriteRelCall|nvse\Hooks_Other.cpp:388
 0x00524014|WriteRelJump|internal\hooks.h:5185
 0x00524072|in_st|internal\hooks.h:4927
 0x005248EF|SafeWrite8|internal\patches_game.h:5206
@@ -221,14 +171,11 @@
 0x005299A0|CdeclCall|internal\jip_core.h:118
 0x00529A37|WriteRelCall|nvse\Hooks_Other.cpp:306
 0x00529D37|WriteRelCall|nvse\Hooks_Other.cpp:307
-0x0052E790|MISC_STAT|nvse\Compiler\NVSECompilerUtils.cpp:135
-0x0052E790|  aka: CdeclCall|nvse\GameAPI.cpp:775
 0x00546A40|ThisCall|functions_jip\jip_fn_cell.h:73
 0x00547770|ThisCall|nvse\GameObjects.cpp:1728
 0x0054E2A4|WriteRelCall|internal\patches_game.h:4903
 0x0054E421|SafeWrite16|internal\patches_game.h:5395
 0x0054E4E1|WriteRelJump|internal\patches_game.h:5396
-0x0054E5FB|0x0054E5FB|nvse\GameAPI.h:206
 0x00555C20|SafeWrite8|functions_jip\jip_fn_minimap.h:1797
 0x00559450|in_InitGamePatches|internal\patches_game.h:5120
 0x0055A2F0|s_TESObject_REFR_init (TESObject_REFR initialization routine (first reference to s_TESObject_REFR_vtbl))|nvse\GameObjects.cpp:9
@@ -252,20 +199,12 @@
 0x0057318E|kActivate_HookAddr|nvse\EventManager.cpp:67
 0x0057318E|  aka: WriteRelJump_kActivate_HookAddr|nvse\EventManager.cpp:316
 0x00573194|kActivate_RetnAddr|nvse\EventManager.cpp:68
-0x00574AFA|0x57506B, 0x574AFA, 0x574C28, 0x574D00, 0x574F03|nvse\GameAPI.h:174
 0x00574B30|ThisCall|functions_jip\jip_fn_misc_ref.h:988
-0x00574C28|0x57506B, 0x574AFA, 0x574C28, 0x574D00, 0x574F03|nvse\GameAPI.h:174
-0x00574D00|0x57506B, 0x574AFA, 0x574C28, 0x574D00, 0x574F03|nvse\GameAPI.h:174
-0x00574F03|0x57506B, 0x574AFA, 0x574C28, 0x574D00, 0x574F03|nvse\GameAPI.h:174
-0x0057506B|0x57506B, 0x574AFA, 0x574C28, 0x574D00, 0x574F03|nvse\GameAPI.h:174
-0x0057510E|0x57510E, 0x4C41DC, 0x4C42B2|nvse\GameAPI.h:179
 0x0057515A|kCreateDroppedReferenceHookAddr|nvse\Hooks_Gameplay.cpp:1033
 0x0057515A|  aka: WriteRelJump_kCreateDroppedReferenceHookAddr|nvse\Hooks_Gameplay.cpp:1136
 0x00575162|kCreateDroppedReferenceRetnAddr|nvse\Hooks_Gameplay.cpp:1034
-0x005753C9|0x88E162, 0x88E179, 0x5753C9|nvse\GameAPI.h:180
 0x00575A7F|WriteRelJump|internal\hooks.h:5169
 0x00577DE0|ThisCall|functions_jip\jip_fn_miscellaneous.h:1102
-0x005791C1|in Func0050 0x005791C1 in relation to SayToTopicInfo (OnSayT|nvse\GameAPI.h:197
 0x00579942|WriteRelJump|internal\patches_game.h:5248
 0x0057D3B9|SafeWrite16|internal\patches_game.h:5145
 0x0058E9D0|WriteRelJump|internal\patches_game.h:5408
@@ -282,7 +221,6 @@
 0x00593E5A|SafeWrite16|nvse\Hooks_Script.cpp:336
 0x00593FBC|WriteRelJump|internal\patches_game.h:4836
 0x005949D4|WriteRelJump|nvse\Hooks_Script.cpp:359
-0x005949D4|  aka: WriteRelCall|nvse\Hooks_Script.cpp:360
 0x00595560|WriteRelJump|internal\patches_game.h:5414
 0x005956BC|WriteRelCall|internal\patches_game.h:5409
 0x0059A030|ADDR_ApplyAmmoEffects|internal\base_defs.h:352
@@ -290,36 +228,26 @@
 0x0059D0B3|WriteRelCall|internal\patches_game.h:5346
 0x005A03F7|WriteRelJump|nvse\Hooks_Gameplay.cpp:793
 0x005A0401|ContinueFuncAddr|nvse\Hooks_Gameplay.cpp:475
-0x005A0410|CdeclCall_call Cmd_GetHeadingAngle|nvse\Commands_MiscRef.cpp:384
 0x005A64D7|WriteRelJump|internal\patches_game.h:5318
 0x005A8BC0|ThisStdCall|nvse\Hooks_Other.cpp:107
-0x005A8BD4|WriteRelCall|nvse\Hooks_Other.cpp:465
 0x005A8C90|ThisStdCall|nvse\Hooks_Other.cpp:133
 0x005A8E20|ThisCall|functions_jip\jip_fn_script.h:305
 0x005A8ECF|in_InitGamePatches|internal\patches_game.h:5121
 0x005A9168|kResolveNumericVarPatchAddr (From previous sub, third call before the end.)|nvse\Hooks_Script.cpp:57
 0x005A9168|  aka: SafeWrite8_kResolveNumericVarPatchAddr|nvse\Hooks_Script.cpp:328
 0x005A9480|ThisStdCall|nvse\Hooks_Script.cpp:307
-0x005A9D0C|WriteRelCall|nvse\Hooks_Other.cpp:466
 0x005A9E11|WriteRelCall|nvse\Hooks_Script.cpp:311
 0x005A9E91|in_HookScriptLocals_SaveGame|nvse\Hooks_Script.cpp:302
-0x005AA09C|WriteRelCall|nvse\Hooks_Other.cpp:467
 0x005AA0F0|Script::Constructor|nvse\GameScript.h:135
 0x005AA0F0|  aka: ThisCall|nvse\GameScript.h:81
-0x005AA0F0|  aka: auto script = MakeUnique<Script, 0x5AA0F0, 0x5AA1A0>();|nvse\LambdaManager.cpp:152
 0x005AA0F0|  aka: in_CompileScriptEx|nvse\GameScript.cpp:264
 0x005AA1A0|Script::Destructor|nvse\GameScript.h:138
-0x005AA1A0|  aka: ThisStdCall_ThisStdCall(0x5AA1A0, scriptLambda); // call destructor to f|nvse\LambdaManager.cpp:244
 0x005AA1A0|  aka: ThisCall|nvse\GameScript.h:85
-0x005AA1A0|  aka: auto script = MakeUnique<Script, 0x5AA0F0, 0x5AA1A0>();|nvse\LambdaManager.cpp:152
 0x005AA1A0|  aka: in_CompileScriptEx|nvse\GameScript.cpp:264
 0x005AA206|WriteRelCall|nvse\Hooks_Other.cpp:472
 0x005AA500|CdeclCall|nvse\Hooks_Other.cpp:444
 0x005AA580|CdeclCall|nvse\Hooks_Other.cpp:450
-0x005AAF20|Copying some code from Script::FinalizeCompilation (runtime:|nvse\Hooks_Script.cpp:637
-0x005AB7F0|CdeclCall_scriptLambda->refList = parentScript->refList; // CdeclCall(|nvse\LambdaManager.cpp:123
 0x005AB7F0|  aka: CdeclCall|nvse\LambdaManager.cpp:125
-0x005AB930|CdeclCall_scriptLambda->varList = parentScript->varList; // CdeclCall(|nvse\LambdaManager.cpp:122
 0x005AB930|  aka: CdeclCall|nvse\LambdaManager.cpp:124
 0x005ABE50|Script::SetText|nvse\GameScript.h:136
 0x005ABF60|ThisStdCall_4th sub above Script::Execute (was 1st above in Oblivion) Ex|nvse\GameScript.cpp:337
@@ -339,9 +267,7 @@
 0x005AC756|kMarkEvent_RetnAddr|nvse\EventManager.cpp:65
 0x005AC7A0|CdeclCall|nvse\Hooks_Script.cpp:177
 0x005ACB9D|in_InitGamePatches|internal\patches_game.h:5125
-0x005ACBC0|SafeWriteBuf(0x5ACBC0, "\x90\x90", 2);|nvse\Hooks_Script.cpp:348
 0x005ACCB0|ExtractArgs (global/data)|nvse\GameAPI.cpp:139
-0x005ACCB0|  aka: WriteRelJump|nvse\Hooks_Script.cpp:346
 0x005ACCD4|kExtractArgsReadNumArgsPatchAddr (FalloutNV uses a different sequence, see the end of this file)|nvse\Hooks_Script.cpp:70
 0x005ACCD4|  aka: WriteRelJump_kExtractArgsReadNumArgsPatchAddr|nvse\Hooks_Script.cpp:1532
 0x005ACCE9|kExtractArgsReadNumArgsRetnAddr (FalloutNV uses a different sequence, see the end of this file)|nvse\Hooks_Script.cpp:71
@@ -373,25 +299,12 @@
 0x005B0A91|in_PatchMismatchedParenthesisCheck|nvse\Hooks_Script.cpp:47
 0x005B0F68|WriteRelJump|nvse\Hooks_Script.cpp:222
 0x005B0FB4|skipReturn|nvse\Hooks_Script.cpp:205
-0x005B19B1|{0x005B19B1, 0x00}, ||nvse\CommandTable.cpp:73
 0x005B19BA|WriteRelJump_Runtime|nvse\Hooks_Script.cpp:810
-0x005B19CE|{0x005B19CE, 0x04}, ||nvse\CommandTable.cpp:74
-0x005B19F8|{0x005B19F8, 0x08}, Removed with ParseCommandToken hook|nvse\CommandTable.cpp:75
-0x005B1AD9|kInfixToPostfixHookAddr_1|nvse\Hooks_Editor.cpp:16
-0x005B1AD9|  aka: kExpressionParserBufferOverflowHookAddr_1 (First call before reference to aInfixToPostfix, then first reference to var_44	()|nvse\Hooks_Script.cpp:382
-0x005B1AD9|  aka: WriteRelJump_kInfixToPostfixHookAddr_1|nvse\Hooks_Editor.cpp:44
-0x005B1ADE|kInfixToPostfixRetnAddr_1|nvse\Hooks_Editor.cpp:17
-0x005B1ADE|  aka: kExpressionParserBufferOverflowRetnAddr_1 (Two ops below	(F3:0x005B704E))|nvse\Hooks_Script.cpp:383
 0x005B1BA0|g_defaultParseCommand (global/data)|nvse\CommandTable.cpp:48
 0x005B1BA0|  aka: in_if|nvse\ScriptAnalyzer.cpp:761
 0x005B1BFD|continueLoop|nvse\Hooks_Editor.cpp:819
 0x005B1C65|WriteRelJump|nvse\Hooks_Editor.cpp:857
 0x005B1C6A|returnAddress|nvse\Hooks_Editor.cpp:820
-0x005B1C6C|kInfixToPostfixHookAddr_2|nvse\Hooks_Editor.cpp:19
-0x005B1C6C|  aka: kExpressionParserBufferOverflowHookAddr_2 (Same proc, next reference to var-44	(F3:0x005B71F5))|nvse\Hooks_Script.cpp:385
-0x005B1C6C|  aka: WriteRelJump_kInfixToPostfixHookAddr_2|nvse\Hooks_Editor.cpp:45
-0x005B1C73|kInfixToPostfixRetnAddr_2|nvse\Hooks_Editor.cpp:20
-0x005B1C73|  aka: kExpressionParserBufferOverflowRetnAddr_2 (Two ops below also	(F3:0x005B71FC))|nvse\Hooks_Script.cpp:386
 0x005B3A8D|SafeWrite8|nvse\Hooks_Script.cpp:427
 0x005B3AB4|prematureReturn|nvse\Hooks_Editor.cpp:821
 0x005B3C30|SafeWrite8|nvse\Hooks_Script.cpp:339
@@ -406,104 +319,19 @@
 0x005B6CA6|kExitGameViaQQQPatchAddr (Inside Cmd_QuitGame_Execute, after mov ecx, g_osGlobals)|nvse\Hooks_Gameplay.cpp:1061
 0x005B6CA6|  aka: WriteRelJump_kExitGameViaQQQPatchAddr|nvse\Hooks_Gameplay.cpp:1140
 0x005B6CB0|kExitGameViaQQQRetnAddr (original call)|nvse\Hooks_Gameplay.cpp:1062
-0x005B7049|First call before reference to aInfixToPostfix, then first r|nvse\Hooks_Script.cpp:382
-0x005B704E|Two ops below	(F3:0x005B704E)|nvse\Hooks_Script.cpp:383
-0x005B71F5|Same proc, next reference to var-44	(F3:0x005B71F5)|nvse\Hooks_Script.cpp:385
-0x005B71FC|Two ops below also	(F3:0x005B71FC)|nvse\Hooks_Script.cpp:386
 0x005BCBC2|WriteRelJump_Hook|nvse\Hooks_Script.cpp:288
-0x005BCC0A|{0x005BCC0A, 0x0C}, ||nvse\CommandTable.cpp:76
-0x005BCC2D|{0x005BCC2D, 0x00}, ||nvse\CommandTable.cpp:77
-0x005BCC50|{0x005BCC50, 0x04}, ||nvse\CommandTable.cpp:78
-0x005BCC70|{0x005BCC70, 0x0C}, ||nvse\CommandTable.cpp:79
-0x005BCC86|{0x005BCC86, 0x0C}, ||nvse\CommandTable.cpp:80
-0x005BCCA6|{0x005BCCA6, 0x04}, ||nvse\CommandTable.cpp:81
-0x005BCCB8|{0x005BCCB8, 0x04}, ||nvse\CommandTable.cpp:82
-0x005BCCD4|{0x005BCCD4, 0x0C}, ||nvse\CommandTable.cpp:83
-0x005BCCE4|{0x005BCCE4, 0x04}, ||nvse\CommandTable.cpp:84
-0x005BCCF4|{0x005BCCF4, 0x00}, ||nvse\CommandTable.cpp:85
-0x005BCD13|{0x005BCD13, 0x0C}, ||nvse\CommandTable.cpp:86
-0x005BCD23|{0x005BCD23, 0x00}, ||nvse\CommandTable.cpp:87
-0x005BCD42|{0x005BCD42, 0x04}, ||nvse\CommandTable.cpp:88
-0x005BCD54|{0x005BCD54, 0x04}, ||nvse\CommandTable.cpp:89
-0x005BCD70|{0x005BCD70, 0x04}, ||nvse\CommandTable.cpp:90
-0x005BCD80|{0x005BCD80, 0x00}, ||nvse\CommandTable.cpp:91
-0x005BCD9F|{0x005BCD9F, 0x00}, Removed with Cmd_Help hook|nvse\CommandTable.cpp:92
 0x005BCDB6|rtnAddr|nvse\Hooks_Script.cpp:276
 0x005BE2A0|in_Cmd_GetKiller_Execute|functions_jip\jip_fn_actor.h:1318
-0x005C01F0|editor default parse routine	(g_defaultParseCommand in Comma|nvse\Hooks_Script.cpp:879
-0x005C038C|find function referencing aInvalidOwnerSF, follow the jz bef|nvse\Hooks_Script.cpp:376
-0x005C16A2|find aGameMode, down +0x1C, follow offset, follow first jle,|nvse\Hooks_Script.cpp:375
 0x005C1D40|Cmd_AddSpell_Execute (global/data)|nvse\Commands_Game.cpp:15
-0x005C2581|stricmp(cmdInfo->longName, blockName)	// proc containing ref|nvse\Hooks_Script.cpp:900
-0x005C2595|stricmp(cmdInfo->altName, blockName)		// same proc, first ca|nvse\Hooks_Script.cpp:901
-0x005C27B0|kScript_SetTextFnAddr|nvse\GameScript.h:22
-0x005C27C3|same proc of course, 3 ops BEFORE next addr (mov ecx, [eax])|nvse\Hooks_Script.cpp:915
-0x005C27C9|same proc, mov kBeginBlockDataOffsetPtr, ebx after reference|nvse\Hooks_Script.cpp:916
-0x005C2CE0|CdeclCall_CdeclCall(0x5C2CE0, &this->m_scriptBuf->vars, &lambdaScriptB|nvse\ScriptUtils.cpp:3060
-0x005C2D5D|same proc, jump before reference to aSyntaxError__3	(F3:0x00|nvse\Hooks_Script.cpp:908
-0x005C2E29|same proc, last call to nullsub(_3) before the endp	(F3:0x00|nvse\Hooks_Script.cpp:912
-0x005C3099|calls CompileScript()	// Find reference to aScriptDDS, then |nvse\Hooks_Script.cpp:378
-0x005C309E|next op. (F3:0x005C309E)|nvse\Hooks_Script.cpp:380
-0x005C3310|CdeclCall_CdeclCall(0x5C3310, &this->m_scriptBuf->refVars, &lambdaScri|nvse\ScriptUtils.cpp:3059
-0x005C4331|basePatchAddr|nvse\Hooks_Editor.cpp:379
 0x005C453C|WriteRelCall|nvse\Hooks_Other.cpp:455
 0x005C47B6|WriteRelCall|nvse\Hooks_Other.cpp:454
 0x005C4B30|CdeclCall|internal\jip_core.h:86
-0x005C5100|Copying some code from Script::FinalizeCompilation (runtime:|nvse\Hooks_Script.cpp:637
-0x005C53B0|CdeclCall_return CdeclCall<char>(0x5C53B0, parseToken);|nvse\Hooks_Script.cpp:1264
-0x005C53FD|WriteRelJump_HookParseCommandToken|nvse\Hooks_Script.cpp:1317
-0x005C5596|WriteRelCall_HookIsValidVariableName|nvse\Hooks_Script.cpp:1318
-0x005C55C0|WriteRelCall_HookParseCommandToken|nvse\Hooks_Script.cpp:1313
-0x005C5660|in_GetVariableType|nvse\GameScript.h:272
-0x005C5730|ShowCompilerError (global/data)|nvse\GameAPI.cpp:202
-0x005C5830|WriteRelJump|nvse\Hooks_Editor.cpp:808
 0x005C5980|in_PatchDisable_ScriptBufferValidateRefVars|nvse\Hooks_Editor.cpp:885
-0x005C5C20|ThisStdCall|nvse\GameAPI.cpp:281
-0x005C6190|CdeclCall|nvse\GameAPI.cpp:263
-0x005C6190|  aka: fnParseScriptWord|nvse\Hooks_Editor.cpp:479
-0x005C63D4|WriteRelCall_HookParseCommandToken|nvse\Hooks_Script.cpp:1314
-0x005C64AC|WriteRelCall_HookParseCommandToken|nvse\Hooks_Script.cpp:1315
-0x005C64C0|0x5C64C0 <- start of huge editor function that IDA can't dis|nvse\GameAPI.cpp:204
-0x005C67E0|patchLoc (editor default parse routine	(g_defaultParseCommand in CommandTable)	(F3:0x005C0)|nvse\Hooks_Script.cpp:879
-0x005C67E0|  aka: g_defaultParseCommand (global/data)|nvse\CommandTable.cpp:57
-0x005C67E0|  aka: WriteRelJump|nvse\Hooks_Editor.cpp:802
-0x005C67E0|  aka: WriteRelJump_patchLoc|nvse\Hooks_Script.cpp:888
 0x005C67E0|  aka: in_Contains|nvse\Compiler\NVSECompilerUtils.cpp:128
-0x005C68C0|WriteRelJump|nvse\Hooks_Editor.cpp:805
-0x005C68C5|returnAddress|nvse\Hooks_Editor.cpp:481
 0x005C6C1F|WriteRelJump|internal\patches_game.h:5632
 0x005C7A01|in_InitEditorPatches|internal\patches_game.h:5632
-0x005C7A70|kCopyStringArgHookAddr (find function referencing aInvalidOwnerSF, follow the jz before the switch  67 c)|nvse\Hooks_Script.cpp:376
-0x005C7A70|  aka: WriteRelCall_kCopyStringArgHookAddr|nvse\Hooks_Script.cpp:1303
-0x005C7E9C|continueLoop|nvse\Hooks_Editor.cpp:480
-0x005C7EBC|kEndOfLineCheckPatchAddr (find aGameMode, down +0x1C, follow offset, follow first jle, the following jnb	()|nvse\Hooks_Script.cpp:375
-0x005C7EBC|  aka: SafeWrite8_kEndOfLineCheckPatchAddr|nvse\Hooks_Script.cpp:417
-0x005C7F1E|prematureReturn|nvse\Hooks_Editor.cpp:482
-0x005C82DC|SafeWrite32|nvse\Hooks_Editor.cpp:798
-0x005C830C|SafeWrite8|nvse\Hooks_Editor.cpp:794
-0x005C8910|in_GetVariableType|nvse\GameScript.h:272
-0x005C8D49|stricmpPatchAddr_1 (stricmp(cmdInfo->longName, blockName)	// proc containing reference to aSyntaxErr)|nvse\Hooks_Script.cpp:900
-0x005C8D49|  aka: WriteRelCall_stricmpPatchAddr_1|nvse\Hooks_Script.cpp:1083
-0x005C8D5D|stricmpPatchAddr_2 (stricmp(cmdInfo->altName, blockName)		// same proc, first call above that same r)|nvse\Hooks_Script.cpp:901
-0x005C8D5D|  aka: WriteRelCall_stricmpPatchAddr_2|nvse\Hooks_Script.cpp:1084
-0x005C8F8A|storeBlockLenHookAddr (same proc of course, 3 ops BEFORE next addr (mov ecx, [eax])	(F3:0x005C27C3))|nvse\Hooks_Script.cpp:915
-0x005C8F8A|  aka: WriteRelJump_storeBlockLenHookAddr|nvse\Hooks_Script.cpp:1090
-0x005C8F90|storeBlockLenRetnAddr (same proc, mov kBeginBlockDataOffsetPtr, ebx after reference to aSyntaxError__3	)|nvse\Hooks_Script.cpp:916
 0x005C9100|CdeclCall|functions_jip\jip_fn_ccc.h:552
-0x005C92C9|kCopyBlockArgsAddr (same proc, jump before reference to aSyntaxError__3	(F3:0x005C2D5D))|nvse\Hooks_Script.cpp:908
-0x005C933C|WriteRelJump|nvse\Hooks_Script.cpp:45
-0x005C934A|in_PatchMismatchedParenthesisCheck|nvse\Hooks_Script.cpp:45
-0x005C95EB|nullCallAddr (same proc, last call to nullsub(_3) before the endp	(F3:0x005C2E29, nullsub_19))|nvse\Hooks_Script.cpp:912
-0x005C95EB|  aka: WriteRelCall_nullCallAddr|nvse\Hooks_Script.cpp:1087
-0x005C96E0|kBeginScriptCompileCallAddr (bool __fastcall CompileScript(unk, unk, Script*, ScriptBuffer*)	(F3:0x005C96E0))|nvse\Hooks_Script.cpp:379
-0x005C96E0|  aka: ThisStdCall|nvse\Hooks_Script.cpp:1164
-0x005C96E0|  aka: address|nvse\GameScript.cpp:246
 0x005C97CF|in_PatchDisable_ScriptBufferValidateRefVars|nvse\Hooks_Editor.cpp:881
-0x005C9859|kBeginScriptCompilePatchAddr (calls CompileScript()	// Find reference to aScriptDDS, then follow the 5th call )|nvse\Hooks_Script.cpp:378
-0x005C9859|  aka: WriteRelCall|nvse\Hooks_Script.cpp:1298
-0x005C985E|kBeginScriptCompileRetnAddr (next op. (F3:0x005C309E))|nvse\Hooks_Script.cpp:380
-0x005C99AC|WriteRelCall|nvse\Hooks_Script.cpp:1299
-0x005CC186|WriteRelCall|nvse\Hooks_Other.cpp:386
 0x005CCB20|ADDR_MoveToMarker|internal\base_defs.h:353
 0x005CD73B|Cmd_SetCombatStyle_Execute|internal\hooks.h:1407
 0x005D0060|Cmd_EquipItem_Execute (global/data)|nvse\Commands_Inventory.cpp:11
@@ -512,11 +340,8 @@
 0x005D3B69|SafeWrite16|internal\patches_game.h:5130
 0x005D4580|Cmd_OutputLocalMapPictures_Execute (global/data)|nvse\Commands_Game.cpp:313
 0x005D45A5|kuGridsSquareAddr|nvse\Commands_Game.cpp:312
-0x005D8D50|0x005D8D50	Cmd_EnterTrigger_Execute|nvse\GameAPI.h:204
-0x005D8D6A|0x005D8D6A	Cmd_EnterTrigger_Execute|nvse\GameAPI.h:203
 0x005DBCFD|WriteRelJump|internal\patches_game.h:5349
 0x005E00E0|WriteRelCall|nvse\Hooks_Gameplay.cpp:666
-0x005E00F7|If it's not Cmd_ShowSleepWaitMenu attempting to open the men|nvse\Hooks_Gameplay.cpp:706
 0x005E0D51|kScriptRunner_RunHookAddr (Start from Script::Execute, second call after pushing "all" arguments, take 3rd )|nvse\Hooks_Script.cpp:74
 0x005E0D51|  aka: WriteRelJump|nvse\Hooks_Other.cpp:203
 0x005E0D56|retnAddr|nvse\Hooks_Other.cpp:174
@@ -536,7 +361,6 @@
 0x005E234B|kOpHandlerRetnAddr (global/data)|nvse\Commands_Scripting.cpp:25
 0x005E234B|  aka: in_Cmd_ScriptWait_Execute|functions_jip\jip_fn_script.h:380
 0x005E2383|shut up Dispel and RemoveMe|nvse\Hooks_Logging.cpp:25
-0x005E3630|28	0x5E3630|nvse\GameSound.h:374
 0x005E58F0|ADDR_ApplyPerkModifiers|internal\base_defs.h:354
 0x005E58F0|  aka: CdeclCall|internal\jip_core.h:102
 0x005EB6A0|ThisCall|internal\serialization.h:176
@@ -563,7 +387,6 @@
 0x0061EB60|ThisStdCall|nvse\GameForms.h:1652
 0x0061EB60|  aka: ThisCall|nvse\GameForms.h:1393
 0x0061F170|ThisCall|nvse\GameForms.h:1397
-0x00620850|C'tor @ 0x620850|nvse\GameObjects.h:904
 0x006259D3|WriteRelCall|nvse\Hooks_Logging.cpp:158
 0x00625A23|WriteRelCall|nvse\Hooks_Logging.cpp:159
 0x00625A63|WriteRelCall|nvse\Hooks_Logging.cpp:160
@@ -573,7 +396,6 @@
 0x006295E9|kHookRefFlag5F_NoZPosReset|functions_jip\jip_fn_misc_ref.h:2247
 0x006296D0|ThisCall|nvse\GameData.h:647
 0x0062B4E0|CdeclCall|internal\jip_core.h:94
-0x0062C946|0x0062C946	OnTriggerLeave ?|nvse\GameAPI.h:205
 0x00631620|ThisStdCall|nvse\Hooks_Other.cpp:302
 0x00633C90|ThisStdCall|nvse\Hooks_Other.cpp:282
 0x00634A70|ThisCall|nvse\GameData.cpp:151
@@ -582,8 +404,6 @@
 0x0063C52C|WriteRelCall|internal\patches_game.h:5351
 0x0063C8F0|ThisCall|nvse\GameData.h:565
 0x0063C918|WriteRelJump|internal\hooks.h:5183
-0x0063D740|g_isContainer|nvse\Compiler\NVSECompilerUtils.cpp:222
-0x0063D740|  aka: ThisStdCall|nvse\GameAPI.cpp:317
 0x0063E705|SafeWrite8|internal\patches_game.h:5188
 0x0063F385|SafeWrite8|internal\patches_game.h:5200
 0x0063F38C|SafeWrite8|internal\patches_game.h:5201
@@ -603,54 +423,25 @@
 0x006815C0|ADDR_ReturnThis|internal\base_defs.h:355
 0x006815C0|  aka: SafeWrite32|internal\patches_game.h:5266
 0x00681600|ThisCall|nvse\GameForms.h:386
-0x006B46A0|5C	c'tor @ 0x6B46A0; d'tor @ 0x6B6390|nvse\GameForms.h:3884
-0x006B6390|5C	c'tor @ 0x6B46A0; d'tor @ 0x6B6390|nvse\GameForms.h:3884
 0x006C0720|CdeclCall|functions_jip\jip_fn_miscellaneous.h:93
 0x006C1130|ThisCall|functions_jip\jip_fn_miscellaneous.h:101
 0x006C1150|ThisCall|functions_jip\jip_fn_miscellaneous.h:93
 0x006D4EB0|CdeclCall|nvse\GameObjects.cpp:2228
 0x006DCD70|ThisCall|nvse\GameObjects.h:336
-0x006F5160|2C	C'tor @ 0x6F5160|nvse\GameForms.h:3672
-0x006F9999|kLoadFile_HookAddr|nvse\Commands_Array.cpp:21
-0x006F9999|  aka: WriteRelJump_kLoadFile_HookAddr|nvse\Commands_Array.cpp:146
-0x006F999E|kLoadFile_RetnAddr|nvse\Commands_Array.cpp:22
-0x006FC490|3C	C'tor @ 0x6FC490|nvse\GameForms.h:3647
-0x006FD210|60	C'tor @ 0x6FD210|nvse\GameForms.h:3709
 0x006FF9C0|kNiObjectNET_GetExtraData|nvse\NiNodes.h:457
 0x00702360|CdeclCall|nvse\Hooks_Gameplay.cpp:962
 0x00702FC0|kScriptRunner_RunCallAddr (overwritten call)|nvse\Hooks_Script.cpp:76
 0x00702FC0|  aka: hookedCall|nvse\Hooks_Other.cpp:173
-0x007036A4|check 4 at 0xA1D9EC (when closing menu) :: set at 0x7036A4, |nvse\GameUI.h:358
 0x00703E80|ShowMessageBox (global/data)|nvse\GameAPI.cpp:168
 0x007052F0|QueueUIMessage (global/data)|nvse\GameAPI.cpp:166
 0x0070535C|WriteRelJump|internal\patches_game.h:5151
 0x00705780|StdCall|nvse\GameAPI.h:1147
 0x00707990|TempMenuByType (global/data)|nvse\GameUI.cpp:9
-0x00708B94|see 0x8C2E3C, 0x7294A3, 0x7293D8, 0x708B94|nvse\GameForms.h:2140
 0x00709910|WriteRelJump|nvse\Hooks_Other.cpp:462
 0x0070B285|WriteRelCall|internal\patches_game.h:5462
-0x0070B94E|set to 3 at 0x714E96, 0x714E20 - checked at 0x70B94E|nvse\GameUI.h:98
-0x0070B972|set to 5 at 0x70B972 - checked at 0x70BA84, 0x70CA14, 0x70CC|nvse\GameUI.h:100
-0x0070BA84|set to 5 at 0x70B972 - checked at 0x70BA84, 0x70CA14, 0x70CC|nvse\GameUI.h:100
-0x0070BA8D|set to 2 at 0x70BA8D|nvse\GameUI.h:97
-0x0070BA97|checked for 1 at 0x70BA97|nvse\GameUI.h:96
-0x0070C105|WritePushRetRelJump(0x70C105, 0x70C135, (UInt32)SetCrosshair|internal\hooks.h:5186
-0x0070C135|WritePushRetRelJump(0x70C105, 0x70C135, (UInt32)SetCrosshair|internal\hooks.h:5186
-0x0070CA14|set to 5 at 0x70B972 - checked at 0x70BA84, 0x70CA14, 0x70CC|nvse\GameUI.h:100
-0x0070CC7A|set to 5 at 0x70B972 - checked at 0x70BA84, 0x70CA14, 0x70CC|nvse\GameUI.h:100
-0x0070D529|check 1 at 0xA0B174, 0x70D529, 0x70D592 :: set at 0x712224|nvse\GameUI.h:356
-0x0070D592|check 1 at 0xA0B174, 0x70D529, 0x70D592 :: set at 0x712224|nvse\GameUI.h:356
 0x0070E5FE|WriteRelCall|internal\patches_game.h:5331
 0x0070EDF0|CdeclCall|nvse\Hooks_SaveLoad.cpp:167
-0x00711FF1|check 2 at 0x711FF1 :: set 2 at 0xA1D987 (when closes menu),|nvse\GameUI.h:357
-0x0071204D|check 4 at 0xA1D9EC (when closing menu) :: set at 0x7036A4, |nvse\GameUI.h:358
-0x00712194|check 8 at 0x712194 :: set 8 at 0xA1DB8F (when opening menu)|nvse\GameUI.h:359
-0x00712224|check 1 at 0xA0B174, 0x70D529, 0x70D592 :: set at 0x712224|nvse\GameUI.h:356
 0x007147C4|WriteRelCall|nvse\Hooks_Gameplay.cpp:1144
-0x00714D5D|set to 4 at 0x714D5D, 0x715177 (CloseAllMenus)|nvse\GameUI.h:99
-0x00714E20|set to 3 at 0x714E96, 0x714E20 - checked at 0x70B94E|nvse\GameUI.h:98
-0x00714E96|set to 3 at 0x714E96, 0x714E20 - checked at 0x70B94E|nvse\GameUI.h:98
-0x00715177|set to 4 at 0x714D5D, 0x715177 (CloseAllMenus)|nvse\GameUI.h:99
 0x00717B90|in_if|functions_ln\ln_fn_gamepad.h:214
 0x00717BA5|in_if|functions_ln\ln_fn_gamepad.h:214
 0x00717BBE|in_if|functions_ln\ln_fn_gamepad.h:217
@@ -671,7 +462,6 @@
 0x0071DE11|kBufferSCOF|nvse\Hooks_Logging.cpp:17
 0x0071DE73|kPatchSCOF|nvse\Hooks_Logging.cpp:15
 0x0071E070|ThisCall|nvse\GameAPI.cpp:45
-0x00720B39|check 8 at 0x712194 :: set 8 at 0xA1DB8F (when opening menu)|nvse\GameUI.h:359
 0x007269D0|ThisCall|nvse\GameUI.h:475
 0x007274E1|SafeWrite8|functions_jip\jip_fn_ui.h:1409
 0x007274E1|  aka: in_Cmd_EnableImprovedRecipeMenu_Execute|functions_jip\jip_fn_ui.h:1407
@@ -682,20 +472,15 @@
 0x00728933|in_Cmd_ToggleCraftingMessages_Execute|functions_jip\jip_fn_ui.h:1188
 0x00728A0C|WriteRelJump|functions_jip\jip_fn_ui.h:1413
 0x00728D99|WriteRelJump|functions_jip\jip_fn_ui.h:1551
-0x007293D8|see 0x8C2E3C, 0x7294A3, 0x7293D8, 0x708B94|nvse\GameForms.h:2140
-0x007294A3|see 0x8C2E3C, 0x7294A3, 0x7293D8, 0x708B94|nvse\GameForms.h:2140
 0x007294DC|WriteRelJump|internal\patches_game.h:5344
 0x00729616|SafeWrite32|internal\patches_game.h:5182
 0x00729FE0|ThisCall|nvse\GameUI.h:448
 0x0072D661|WriteRelCall|internal\patches_game.h:5328
-0x0072FE29|0x0072FE29 and 0x0072FF05, linked to 'Barter Amount Traded' |nvse\GameAPI.h:192
 0x0072FE3E|WriteRelCall|nvse\EventManager.cpp:291
-0x0072FF05|0x0072FE29 and 0x0072FF05, linked to 'Barter Amount Traded' |nvse\GameAPI.h:192
 0x0072FF20|WriteRelCall|nvse\EventManager.cpp:292
 0x0073005C|WriteRelCall|internal\patches_game.h:5339
 0x00730671|WriteRelJump|functions_jip\jip_fn_ui.h:1550
 0x00730690|CdeclCall|functions_jip\jip_fn_ui.h:973
-0x00748100|kLoadFile_CallAddr (__cdecl BSFile* LoadFile(char* path, UInt32 arg1, UInt32 arg2))|nvse\Commands_Array.cpp:23
 0x00755552|in_if|functions_ln\ln_fn_gamepad.h:214
 0x00755569|in_if|functions_ln\ln_fn_gamepad.h:214
 0x0075C280|ThisCall|nvse\GameUI.h:1009
@@ -707,7 +492,6 @@
 0x00770B0E|WriteRelCall|internal\patches_game.h:4859
 0x007714DA|SafeWrite8|internal\patches_game.h:5166
 0x00771700|CdeclCall|nvse\GameUI.cpp:125
-0x00771972|important for updating RolloverText and such at 0x771972|nvse\Hooks_Gameplay.cpp:418
 0x007753B8|SafeWrite8|internal\patches_game.h:5154
 0x007753D2|SafeWrite8|internal\patches_game.h:5155
 0x007753EA|SafeWrite8|internal\patches_game.h:5156
@@ -744,7 +528,6 @@
 0x00790461|WriteRelCall|nvse\Hooks_Other.cpp:382
 0x00798020|WriteRelJump|nvse\Hooks_Gameplay.cpp:758
 0x00798026|NormalRetnAddr|nvse\Hooks_Gameplay.cpp:733
-0x00798026|  aka: Reason we don't simply use a detour at 0x798026 is to preven|nvse\Hooks_Gameplay.cpp:755
 0x00798348|PreventAddr|nvse\Hooks_Gameplay.cpp:734
 0x0079DBB0|ThisCall|internal\jip_core.cpp:1337
 0x0079DF73|WriteRelJump|internal\patches_game.h:5371
@@ -800,22 +583,13 @@
 0x00800000|  aka: in_if|functions_jip\jip_fn_actor.h:327
 0x00804210|ThisCall|nvse\GameEffects.h:53
 0x00815EE6|WriteRelJump|internal\hooks.h:5190
-0x00816173|see 0x8169A8, 0x816173, 0x816849, 0x8169A8|nvse\GameForms.h:2144
 0x00816519|WriteRelJump|internal\patches_game.h:5343
-0x00816849|see 0x8169A8, 0x816173, 0x816849, 0x8169A8|nvse\GameForms.h:2144
-0x008169A8|see 0x8169A8, 0x816173, 0x816849, 0x8169A8|nvse\GameForms.h:2144
-0x00818DD0|see 0x818DD0|nvse\GameForms.h:2141
 0x00822B90|ThisCall|functions_jip\jip_fn_ui.h:1469
-0x0082326F|EffectSetting* 0x0082326F|nvse\GameAPI.h:191
 0x008232B5|kDestroyCIOS_HookAddr|nvse\EventManager.cpp:70
 0x008232B5|  aka: WriteRelCall_kDestroyCIOS_HookAddr|nvse\EventManager.cpp:145
 0x008232EF|kDestroyCIOS_RetnAddr|nvse\EventManager.cpp:71
 0x008236FD|WriteRelJump|internal\patches_game.h:5402
-0x00823C2C|see 0x823C2C|nvse\GameForms.h:2139
 0x008248E0|ThisStdCall|nvse\GameObjects.h:301
-0x0082D150|20	0x82D150|nvse\GameSound.h:372
-0x0082D280|24	0x82D280|nvse\GameSound.h:373
-0x0082D400|2C	0x82D400|nvse\GameSound.h:375
 0x0082D416|WriteRelJump|internal\patches_game.h:5405
 0x0082D8CA|WriteRelJump|internal\patches_game.h:5397
 0x008300C0|CdeclCall|nvse\GameSound.h:455
@@ -835,7 +609,6 @@
 0x00848C91|kPostLoadGameFinishedAddr (exit point for TESSaveLoadGame::LoadGame())|nvse\Hooks_SaveLoad.cpp:38
 0x00848C91|  aka: WriteRelJump_kPostLoadGameFinishedAddr|nvse\Hooks_SaveLoad.cpp:209
 0x008497CD|WriteRelCall|internal\patches_game.h:5301
-0x0084A690|ThisCall_ThisCall(0x84A690, *(void**)0x11DDF38, thisObj, 1, 0);|functions_ln\ln_fn_misc_ref.h:64
 0x0084A690|  aka: ThisCall|nvse\GameForms.h:314
 0x0084A690|  aka: in_MemCopy|internal\utility.h:7
 0x0084FF30|_SaveGameManager_ConstructSavegamePath|nvse\GameAPI.h:704
@@ -857,7 +630,6 @@
 0x008696E0|ThisStdCall|nvse\NiTypes.h:144
 0x008696E0|  aka: ThisCall|internal\Ni_types.h:729
 0x0086AC60|WriteRelCall|internal\patches_game.h:5417
-0x0086AF4B|STATIC_ASSERT(sizeof(OSGlobals) == 0x0A4);	// found in oldWi|nvse\GameOSDepend.h:249
 0x0086B0F4|WriteRelCall|jip_nvse.cpp:1499
 0x0086B1EE|in_NVSEMessageHandler|jip_nvse.cpp:1500
 0x0086B386|kMainLoopHookPatchAddr (7th call BEFORE first call to Sleep in oldWinMain	// 006EEC15 looks best for FO3)|nvse\Hooks_Gameplay.cpp:36
@@ -865,10 +637,8 @@
 0x0086B38B|kMainLoopHookRetnAddr|nvse\Hooks_Gameplay.cpp:37
 0x0086FE75|WriteRelCall|nvse\Hooks_Other.cpp:308
 0x0087055E|WriteRelCall|nvse\Hooks_Gameplay.cpp:1143
-0x008706B0|WriteRelJump|internal\hooks.h:5170
 0x008751C6|WriteRelCall|internal\patches_game.h:5431
 0x00878203|WriteRelCall|internal\patches_game.h:5285
-0x0087B990|20	0x87B990|nvse\GameOSDepend.h:270
 0x0087CE34|SafeWrite32|internal\hooks.h:5097
 0x0087DE3F|WriteRelCall|internal\patches_game.h:4913
 0x0087F427|WriteRelJump|internal\hooks.h:5184
@@ -879,32 +649,21 @@
 0x0088C790|s_Actor_UnequipItem (maybe, also, would be: 007133E0 for FOSE next sub after EquipItem)|nvse\GameObjects.cpp:11
 0x0088C790|  aka: ADDR_UnequipItem|internal\base_defs.h:358
 0x0088C790|  aka: ThisCall|nvse\GameObjects.h:737
-0x0088C8A5|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
-0x0088C8BC|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
 0x0088CAEB|WriteRelCall|nvse\EventManager.cpp:201
 0x0088CB97|WriteRelCall|nvse\EventManager.cpp:202
 0x0088CD11|WriteRelCall|nvse\EventManager.cpp:203
-0x0088CF32|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
-0x0088D10A|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
-0x0088D25B|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
-0x0088D272|0x88C8A5, 0x88C8BC, 0x88CF32, 0x88D25B, 0x88D272, 0x88D10A|nvse\GameAPI.h:177
 0x0088DB20|ThisCall|internal\patches_game.h:3008
 0x0088DCDC|SafeWrite8|internal\patches_game.h:5185
-0x0088E162|0x88E162, 0x88E179, 0x5753C9|nvse\GameAPI.h:180
-0x0088E179|0x88E162, 0x88E179, 0x5753C9|nvse\GameAPI.h:180
 0x0088EBAA|WriteRelJump|internal\patches_game.h:5423
 0x00891DB0|ThisStdCall|nvse\Hooks_Other.cpp:368
 0x00894CC0|ThisStdCall|nvse\GameObjects.cpp:296
 0x00894CC0|  aka: ThisCall|nvse\GameObjects.cpp:2415
-0x0089AB12|See 0x0089AB12|nvse\GameAPI.h:185
-0x0089AB2F|TESObjectWEAP*	0x0089AB2F|nvse\GameAPI.h:186
 0x0089ABDC|WriteRelJump|internal\patches_game.h:5422
 0x0089D2FF|WriteRelJump|internal\patches_game.h:5390
 0x0089DC0E|WriteRelCall|internal\patches_game.h:5389
 0x0089E790|SafeWrite8|internal\patches_game.h:5255
 0x0089F351|SafeWrite16|internal\patches_game.h:5256
 0x008A04B2|WriteRelCall|internal\patches_game.h:5429
-0x008A083C|See 0x008A083C|nvse\GameAPI.h:184
 0x008A0C20|ThisCall|functions_jip\jip_fn_ccc.h:384
 0x008A0DAB|WriteRelCall|internal\patches_game.h:5319
 0x008A1291|WriteRelCall|internal\patches_game.h:5320
@@ -916,15 +675,11 @@
 0x008ADED0|ThisCall|functions_jip\jip_fn_ccc.h:760
 0x008B0FBF|WriteRelCall|internal\patches_game.h:4936
 0x008B3EF0|ThisCall_Actor::GetHitLocationForNode|functions_jip\jip_fn_miscellaneous.h:1391
-0x008BAFB9|0x008BAFB9 (references to package use item and use weapon ar|nvse\GameAPI.h:201
 0x008BB650|ThisStdCall|nvse\GameObjects.cpp:291
 0x008BB650|  aka: ThisCall|nvse\GameObjects.cpp:2414
 0x008BCA90|WriteRelJump|internal\patches_game.h:4914
 0x008C17C0|ThisCall|internal\patches_game.h:3220
-0x008C1E5F|0x8C1E5F, 0x8C1E76|nvse\GameAPI.h:178
-0x008C1E76|0x8C1E5F, 0x8C1E76|nvse\GameAPI.h:178
 0x008C227F|SafeWrite16|internal\patches_game.h:5421
-0x008C2E3C|see 0x8C2E3C, 0x7294A3, 0x7293D8, 0x708B94|nvse\GameForms.h:2140
 0x008C7C4E|WriteRelCall|internal\hooks.h:5167
 0x008C7E18|WriteRelCall|internal\hooks.h:5168
 0x008D0360|ADDR_ReturnTrue|internal\base_defs.h:359
@@ -938,23 +693,16 @@
 0x008D6F50|ThisCall|internal\netimmerse.h:3899
 0x008DAA6F|WriteRelJump|internal\patches_game.h:5337
 0x008E5100|ThisCall|internal\havok.h:1397
-0x008E5D85|0x0072FE29 and 0x0072FF05, linked to 'Barter Amount Traded' |nvse\GameAPI.h:192
-0x008E5DD7|0x0072FE29 and 0x0072FF05, linked to 'Barter Amount Traded' |nvse\GameAPI.h:192
-0x008EC59B|SafeWrite16|internal\patches_game.h:5392
 0x008FE9E0|ThisCall|functions_jip\jip_fn_misc_ref.h:901
 0x008FEB60|ThisCall|functions_jip\jip_fn_miscellaneous.h:1103
 0x009054A0|ThisCall|internal\jip_core.h:195
-0x0091FAD1|0x0072FE29 and 0x0072FF05, linked to 'Barter Amount Traded' |nvse\GameAPI.h:192
 0x00931384|WriteRelCall|internal\hooks.h:5164
 0x009313EC|WriteRelJump|internal\patches_game.h:5241
-0x00937280|bit 0x01	used in list of modified ActorValue for Player and |nvse\GameForms.h:4898
 0x00939258|SafeWrite32|internal\patches_game.h:5314
-0x009394AE|SafeWrite32|internal\patches_game.h:5315
 0x0093AB30|ThisCall|nvse\GameObjects.cpp:2411
 0x0093B84F|in_st|internal\hooks.h:2811
 0x0093B87F|WriteRelJump|internal\patches_game.h:5398
 0x0093DB69|WriteRelCall|nvse\Hooks_SaveLoad.cpp:177
-0x0094098B|todo: maybe add hook+flag to disable AmmoSwap at 0x94098B|nvse\Hooks_Gameplay.cpp:814
 0x00940998|WriteRelJump|functions_jip\jip_fn_miscellaneous.h:1055
 0x00941157|in_if|functions_ln\ln_fn_gamepad.h:214
 0x00941177|in_if|functions_ln\ln_fn_gamepad.h:214
@@ -979,10 +727,6 @@
 0x00947DD2|WriteRelJump|internal\patches_game.h:5348
 0x009489FB|WriteRelJump|nvse\Hooks_Gameplay.cpp:544
 0x00948A02|NormalRetnAddr|nvse\Hooks_Gameplay.cpp:524
-0x00948A18|We do this by essentially pretending g_bPreventNextAttack is|nvse\Hooks_Gameplay.cpp:509
-0x00948F45|Fixes bug where automatic weapons when attacks are prevented|nvse\Hooks_Gameplay.cpp:508
-0x009491BC|We do this by essentially pretending g_bPreventNextAttack is|nvse\Hooks_Gameplay.cpp:509
-0x00949676|We do this by essentially pretending g_bPreventNextAttack is|nvse\Hooks_Gameplay.cpp:509
 0x00949676|  aka: PreventAddr|nvse\Hooks_Gameplay.cpp:525
 0x00949CF1|WriteRelCall|nvse\Hooks_Gameplay.cpp:504
 0x0094A34E|SafeWrite8|functions_jip\jip_fn_miscellaneous.h:993
@@ -1003,13 +747,7 @@
 0x00952F6B|WriteRelCall|functions_jip\jip_fn_minimap.h:1802
 0x00953FF0|ThisCall|functions_jip\jip_fn_misc_ref.h:984
 0x0095400F|WriteRelJump|internal\patches_game.h:5353
-0x0095F590|Copy code at 0x95F590 to force out of sneak etc|nvse\Hooks_Gameplay.cpp:411
-0x0095F6DE|todo: maybe add hook+flag to disable grabbing @ 0x95F6DE|nvse\Hooks_Gameplay.cpp:813
-0x0095FACD|0x0095FACD and 0x009604B0 (same func which is called from Pl|nvse\GameAPI.h:198
-0x009604B0|0x0095FACD and 0x009604B0 (same func which is called from Pl|nvse\GameAPI.h:198
 0x00969C41|WriteRelCall|internal\patches_game.h:5416
-0x00969DCF|658	Something to do with SleepDeprivation; see 0x969DCF|nvse\GameObjects.h:971
-0x0096D020|C'tor: 0x96D020|nvse\GameProcess.h:1405
 0x00970D50|ThisCall|internal\patches_game.h:5571
 0x00973710|ThisCall|nvse\GameProcess.h:1458
 0x0097D55F|SafeWrite8|internal\hooks.h:5180
@@ -1021,9 +759,7 @@
 0x00992416|SafeWrite8|internal\hooks.h:5179
 0x009951B3|WriteRelCall|internal\hooks.h:5182
 0x009A6AE0|CdeclCall|internal\patches_game.h:3665
-0x009AC6A5|WriteRelCall|internal\patches_game.h:5386
 0x009ACEC6|WriteRelCall|internal\patches_game.h:5427
-0x009AD024|WriteRelCall|internal\patches_game.h:5385
 0x009AD2C5|WriteRelJump|internal\patches_game.h:5428
 0x009AE68C|WriteRelCall|internal\patches_game.h:5388
 0x009B5628|in_if|internal\patches_game.h:3572
@@ -1044,7 +780,6 @@
 0x009EA3E0|ThisStdCall|nvse\Hooks_Gameplay.cpp:440
 0x009ED3F8|SafeWrite32|internal\patches_game.h:5280
 0x009ED528|SafeWrite32|internal\patches_game.h:5281
-0x009EE18C|g_FormMap (global/data)|nvse\GameAPI.cpp:195
 0x009F50C4|WriteRelJump|internal\patches_game.h:5378
 0x009F996E|WriteRelJump|internal\xinput.cpp:132
 0x009FF5FB|WriteRelJump|nvse\Hooks_Other.cpp:461
@@ -1064,21 +799,16 @@
 0x00A07DC0|ThisCall|nvse\GameTiles.h:317
 0x00A07FC0|ThisCall|nvse\GameTiles.h:321
 0x00A081A8|SafeWrite8|internal\patches_game.h:5372
-0x00A081B5|18	0-4, see 0xA081B5|nvse\GameTiles.h:349
 0x00A08718|SafeWrite32|internal\patches_game.h:5373
 0x00A0871C|SafeWrite32|internal\patches_game.h:5374
 0x00A09080|ThisCall|nvse\GameTiles.h:253
 0x00A09130|ThisCall|nvse\GameTiles.h:249
 0x00A09200|ThisCall|nvse\GameTiles.h:257
 0x00A09410|ThisCall|nvse\GameTiles.h:245
-0x00A0A300|ThisCall|nvse\GameTiles.h:236
-0x00A0ABB0|g_TES (global/data)|nvse\GameAPI.cpp:197
 0x00A0B110|ThisCall|nvse\GameTiles.h:330
-0x00A0B174|check 1 at 0xA0B174, 0x70D529, 0x70D592 :: set at 0x712224|nvse\GameUI.h:356
 0x00A0B350|ThisCall|functions_jip\jip_fn_ui.h:1231
 0x00A0B520|ThisCall|nvse\GameTiles.h:329
 0x00A0D9E0|CdeclCall|nvse\GameUI.cpp:243
-0x00A0E064|g_dataHandler (global/data)|nvse\GameAPI.cpp:196
 0x00A0F8B0|ThisCall|nvse\GameUI.h:2187
 0x00A12020|ADDR_InitFontInfo|internal\base_defs.h:363
 0x00A12020|  aka: ThisStdCall|nvse\GameAPI.cpp:2915
@@ -1088,10 +818,6 @@
 0x00A1308A|kHookTextRtn|nvse\Hooks_Dialog.cpp:17
 0x00A1B020|ThisCall|nvse\GameUI.h:2085
 0x00A1B032|SafeWrite8|internal\patches_game.h:5463
-0x00A1D987|check 2 at 0x711FF1 :: set 2 at 0xA1D987 (when closes menu),|nvse\GameUI.h:357
-0x00A1D9EC|check 4 at 0xA1D9EC (when closing menu) :: set at 0x7036A4, |nvse\GameUI.h:358
-0x00A1DA41|check 2 at 0x711FF1 :: set 2 at 0xA1D987 (when closes menu),|nvse\GameUI.h:357
-0x00A1DB8F|check 8 at 0x712194 :: set 8 at 0xA1DB8F (when opening menu)|nvse\GameUI.h:359
 0x00A1DDB0|ThisCall|nvse\GameUI.h:363
 0x00A1F035|SafeWrite16|internal\patches_game.h:5194
 0x00A20610|ThisCall|nvse\GameTiles.h:382
@@ -1106,14 +832,12 @@
 0x00A23E73|in_if|functions_ln\ln_fn_gamepad.h:217
 0x00A23E87|in_if|functions_ln\ln_fn_gamepad.h:214
 0x00A23E9C|in_if|functions_ln\ln_fn_gamepad.h:217
-0x00A2E750|GAME - 0xA2E750|nvse\NiTypes.cpp:62
 0x00A36810|CdeclCall|internal\netimmerse.cpp:57
 0x00A403F0|CdeclCall|internal\netimmerse.h:426
 0x00A5B630|SafeWrite8|internal\patches_game.h:5283
 0x00A5B690|kNiObjectNET_SetNameAddr|nvse\NiNodes.cpp:17
 0x00A5B690|  aka: WriteRelJump|internal\patches_game.h:5284
 0x00A5B690|  aka: CdeclCall|nvse\NiTypes.h:519
-0x00A5B690|  aka: JMP_EAX(0xA5B690)|internal\patches_game.h:171
 0x00A5BA40|ThisCall|internal\netimmerse.h:983
 0x00A5CEB0|CdeclCall|internal\netimmerse.h:1063
 0x00A5DD70|ThisCall|functions_jip\jip_fn_minimap.h:2134
@@ -1150,14 +874,11 @@
 0x00AE5680|ThisCall|nvse\GameSound.h:296
 0x00AE5870|ThisCall|nvse\GameSound.h:304
 0x00AE5A50|ThisCall|nvse\GameSound.h:300
-0x00B33A10|g_ioManager (global/data)|nvse\GameTasks.cpp:7
 0x00B4E150|ThisCall|internal\netimmerse.h:1663
 0x00B660D0|ThisCall|internal\netimmerse.cpp:1868
 0x00B6B730|CdeclCall|nvse\Hooks_Gameplay.cpp:1126
 0x00B6FC90|ThisCall|internal\netimmerse.h:1309
 0x00B707E0|in_InitGamePatches|internal\patches_game.h:5122
-0x00B8A9E0|50	vtbl: 0x10AFF8C; size: 0x88; c'tor: 0xB8A9E0|nvse\GameUI.h:77
-0x00BBBDCF|doesn't clean stack						// the proc called below	(F3:0x00BB|nvse\Hooks_Script.cpp:899
 0x00C1B7F0|CdeclCall|internal\netimmerse.h:3574
 0x00C43190|CdeclCall|internal\netimmerse.h:821
 0x00C44405|SafeWrite8|internal\patches_game.h:5148
@@ -1167,15 +888,11 @@
 0x00C584A0|CdeclCall|nvse\GameData.h:854
 0x00C59200|CdeclCall|nvse\GameData.h:810
 0x00C59A50|CdeclCall|nvse\GameData.h:815
-0x00C5C61A|stricmpAddr (doesn't clean stack						// the proc called below	(F3:0x00BBBDCF))|nvse\Hooks_Script.cpp:899
-0x00C616B3|IsAlphaCallAddr|nvse\Hooks_Editor.cpp:395
-0x00C61730|ScriptIsAlpha_PatchAddr|nvse\Hooks_Editor.cpp:394
 0x00C61BA1|hookCallAddr|loader_common\IdentifyEXE.cpp:351
 0x00C62AF1|hookCallAddr|loader_common\IdentifyEXE.cpp:358
 0x00C62BC1|hookCallAddr|loader_common\IdentifyEXE.cpp:365
 0x00C65B47|SafeWrite32|internal\patches_game.h:5251
 0x00C72EA3|WriteRelJump|internal\patches_game.h:4858
-0x00C7E45B|0A0	Populated @ 0xC7E45B|internal\havok.h:1786
 0x00C7FA90|CdeclCall|internal\jip_core.h:90
 0x00C9C1D0|ThisCall|internal\havok.h:1720
 0x00C9EBA0|ThisCall|internal\havok.h:565
@@ -1185,48 +902,22 @@
 0x00D2218C|loadLibAddr|loader_common\IdentifyEXE.cpp:352
 0x00D2318C|loadLibAddr|loader_common\IdentifyEXE.cpp:359
 0x00D61660|in_InitEditorPatches|internal\patches_game.h:5634
-0x00E12270|ScriptCharTableAddr|nvse\Hooks_Editor.cpp:396
 0x00E68810|ADDR_ReturnThis2|internal\base_defs.h:365
 0x00E74C3C|WriteRelJump|functions_jip\jip_fn_minimap.h:1803
 0x00E7C1E0|D3DFMTToTextureFormat (global/data)|nvse\NiNodes.cpp:12
-0x00E91188|g_criticalStageNames (global/data)|nvse\GameAPI.cpp:212
-0x00E93C40|g_equipTypeNames (global/data)|nvse\GameAPI.cpp:211
-0x00E93FF4|g_alignmentTypeNames (global/data)|nvse\GameAPI.cpp:210
-0x00E98290|g_animGroupInfos (global/data)|nvse\GameAPI.cpp:207
 0x00E98F20|ThisCall|internal\netimmerse.h:3909
 0x00E98FA0|ThisCall|internal\netimmerse.h:3913
-0x00E9AB18|SEX_0|nvse\Compiler\NVSECompilerUtils.cpp:133
-0x00E9AB1C|SEX_1|nvse\Compiler\NVSECompilerUtils.cpp:134
-0x00E9BE74|string variable|nvse\Hooks_Editor.cpp:388
-0x00E9BE9C|reserved for array variable	// Find "Unknown variable or fun|nvse\Hooks_Editor.cpp:387
-0x00E9C1DC|in_PatchDefaultCommandParser|nvse\Hooks_Editor.cpp:795
-0x00E9C1E4|in_PatchDefaultCommandParser|nvse\Hooks_Editor.cpp:799
-0x00E9DB88|g_offsetConsoleCommandsStart|nvse\CommandTable.cpp:53
-0x00E9FB90|g_offsetConsoleCommandsLast|nvse\CommandTable.cpp:54
-0x00E9FBB8|g_offsetScriptCommandsStart|nvse\CommandTable.cpp:55
-0x00EA5FB8|g_offsetScriptCommandsLast|nvse\CommandTable.cpp:56
-0x00EA6DB8|g_formTypeNames (global/data)|nvse\GameAPI.cpp:209
 0x00EC6130|kHookTextStrLen|nvse\Hooks_Dialog.cpp:18
 0x00EC67AA|CdeclCall|nvse\Utilities.h:351
 0x00ECA7F4|CdeclCall|nvse\Utilities.h:350
 0x00ECC3FB|hookCallAddr|loader_common\IdentifyEXE.cpp:395
 0x00ECC46B|hookCallAddr|loader_common\IdentifyEXE.cpp:402
-0x00ECFDF8|scriptCompiler (global/data)|nvse\GameScript.cpp:247
-0x00ED3B0C|g_dataHandler (global/data)|nvse\GameData.cpp:13
-0x00ED9D54|kBeginBlockDataOffsetPtr (global/data)|nvse\Hooks_Script.cpp:904
-0x00EDDA34|p_mapMarker|nvse\Compiler\NVSECompilerUtils.cpp:221
 0x00EE820A|WriteRelJump|internal\patches_game.h:5332
-0x00F9879C|in_NtCurrentTeb|nvse\GameTypes.cpp:135
-0x00FC6D38|same proc, address moved into before reference to aInvalidBl|nvse\Hooks_Script.cpp:904
 0x00FDF02C|thunkAddress|nvse\Hooks_DirectInput8Create.cpp:224
 0x00FDF0B0|loadLibAddr|loader_common\IdentifyEXE.cpp:396
 0x00FFFEED|refId|nvse\Commands_MiscRef.cpp:606
-0x00FFFFFF|use this->modIndex|nvse\Hooks_CreatedObject.h:104
-0x00FFFFFF|  aka: checks if below 0x800|nvse\Hooks_CreatedObject.h:107
-0x00FFFFFF|  aka: set modIndex to 0|nvse\Hooks_CreatedObject.h:108
 0x00FFFFFF|  aka: in_Cmd_GetLocalRefIndex_Execute|nvse\Commands_Game.cpp:221
 0x00FFFFFF|  aka: in_Cmd_BuildRef_Execute|nvse\Commands_Game.cpp:237
-0x00FFFFFF|  aka: in_DoModScriptWindow|nvse\Hooks_Editor.cpp:289
 0x00FFFFFF|  aka: in_LookupFormByID|nvse\ScriptDataCache.cpp:410
 0x00FFFFFF|  aka: in_Cmd_GetFormFromMod_Execute|functions_ln\ln_fn_game_data.h:297
 0x00FFFFFF|  aka: in_IsFolder|internal\utility.h:724
@@ -1235,14 +926,6 @@
 0x01000000|  aka: kNiFlag_HighDetail|internal\netimmerse.h:1553
 0x01000000|  aka: kFormFlag_Destructible|nvse\GameForms.h:254
 0x01000000|  aka: kEffFlag_Painless|nvse\GameForms.h:1978
-0x01001060|0x01001060|nvse\nvse_version.h:28
-0x010010C0|0x010010C0|nvse\nvse_version.h:18
-0x0100E3A8|0x0100e3a8;|nvse\GameBSExtraData.cpp:6
-0x0100F874|0x0100f874;|nvse\GameExtraData.cpp:71
-0x0100F88C|0x0100f88c;|nvse\GameExtraData.cpp:72
-0x0100FB78|0x0100fb78;|nvse\GameExtraData.cpp:66
-0x010110F0|0x010110F0|nvse\nvse_version.h:19
-0x01011180|0x01011180|nvse\nvse_version.h:20
 0x0101144C|kVtbl_BGSDehydrationStage|internal\class_vtbls.h:5
 0x010115B4|kVtbl_BGSHungerStage|internal\class_vtbls.h:6
 0x010116FC|kVtbl_BGSSleepDeprevationStage|internal\class_vtbls.h:7
@@ -1355,7 +1038,6 @@
 0x01015BDC|kVtbl_ExtraWorn|internal\class_vtbls.h:101
 0x01015BDC|  aka: s_ExtraWornVtbl|nvse\GameExtraData.cpp:67
 0x01015BE8|kVtbl_ExtraWornLeft|internal\class_vtbls.h:102
-0x01015BE8|  aka: s_ExtraWornLeftVtbl|nvse\GameExtraData.cpp:68
 0x01015BF4|kVtbl_ExtraCannotWear|internal\class_vtbls.h:103
 0x01015BF4|  aka: s_ExtraCannotWearVtbl|nvse\GameExtraData.cpp:69
 0x01015C00|kVtbl_ExtraInfoGeneralTopic|internal\class_vtbls.h:104
@@ -1491,7 +1173,6 @@
 0x0101DE3C|kVtbl_BSAnimGroupSequence|internal\class_vtbls.h:228
 0x0101E07C|kVtbl_NiStencilProperty|internal\class_vtbls.h:229
 0x0101E2EC|kVtbl_BSCullingProcess|internal\class_vtbls.h:230
-0x0101E2EC|  aka: C8	vtbl @ 0x101E2EC|internal\netimmerse.h:3656
 0x0101E588|kVtbl_hkpAllRayHitCollector|internal\class_vtbls.h:231
 0x0101E594|kVtbl_hkpRayHitCollector|internal\class_vtbls.h:232
 0x0101E72C|kVtbl_BGSPrimitive|internal\class_vtbls.h:233
@@ -1541,7 +1222,6 @@
 0x01024970|kVtbl_BGSPreloadable|internal\class_vtbls.h:273
 0x01024A94|kVtbl_BGSExplosion|internal\class_vtbls.h:274
 0x01024CEC|kVtbl_BGSMovableStatic|internal\class_vtbls.h:275
-0x01024E84|Has an irregular structure; the enumed vtbl is the "effectiv|internal\class_vtbls.h:275
 0x01024F4C|kVtbl_BGSPlaceableWater|internal\class_vtbls.h:276
 0x010251AC|kVtbl_BGSProjectile|internal\class_vtbls.h:277
 0x0102535C|kVtbl_BGSStaticCollection|internal\class_vtbls.h:278
@@ -2035,8 +1715,6 @@
 0x0108AE28|in_WriteHook|nvse\Hooks_Gameplay.cpp:787
 0x0108AED4|SafeWrite32|internal\patches_game.h:4923
 0x0108AED8|SafeWrite32|internal\patches_game.h:4924
-0x0108B050|Sound::PlayEDID(toggle ? (const char*)0x108B050 : (const cha|nvse\GameObjects.cpp:2407
-0x0108B064|Sound::PlayEDID(toggle ? (const char*)0x108B050 : (const cha|nvse\GameObjects.cpp:2407
 0x0108C3C4|kVtbl_BeamProjectile|internal\class_vtbls.h:738
 0x0108CAB8|kVtbl_CombatAction|internal\class_vtbls.h:739
 0x0108CB50|kVtbl_CombatActionAttackRanged|internal\class_vtbls.h:740
@@ -2395,22 +2073,16 @@
 0x010ADCF8|kVtbl_ShadowSceneNode|internal\class_vtbls.h:1090
 0x010ADEA8|kVtbl_TallGrassShaderProperty|internal\class_vtbls.h:1091
 0x010ADFF8|kVtbl_BSShaderAccumulator|internal\class_vtbls.h:1092
-0x010ADFF8|  aka: 280	vtbl @ 0x10ADFF8|internal\netimmerse.h:2996
-0x010AE0C8|68	Seen 0x10AE0C8|nvse\GameEffects.h:378
 0x010AE0D0|kVtbl_BSShaderPPLightingProperty|internal\class_vtbls.h:1093
 0x010AE438|kVtbl_WaterShaderProperty|internal\class_vtbls.h:1094
-0x010AE500|0x10AE500|internal\netimmerse.h:2919
 0x010AE670|kVtbl_BSShaderNoLightingProperty|internal\class_vtbls.h:1095
 0x010AE7B0|kVtbl_BSShaderLightingProperty|internal\class_vtbls.h:1096
 0x010AF8E8|kVtbl_BSShaderBloodSplatterProperty|internal\class_vtbls.h:1097
-0x010AFF8C|50	vtbl: 0x10AFF8C; size: 0x88; c'tor: 0xB8A9E0|nvse\GameUI.h:77
-0x010B7DC0|0x10B7DC0|internal\netimmerse.h:3017
 0x010B7DC8|kVtbl_BSBatchRenderer|internal\class_vtbls.h:1098
 0x010B7EB8|kVtbl_LightingData|internal\class_vtbls.h:1099
 0x010B80A8|kVtbl_ParticleShader|internal\class_vtbls.h:1100
 0x010B8250|kVtbl_ParticleShaderProperty|internal\class_vtbls.h:1101
 0x010B8330|kVtbl_SpeedTreeBillboardShaderProperty|internal\class_vtbls.h:1102
-0x010B8480|14	vtbl 0x10B8480|internal\netimmerse.h:1158
 0x010B8488|kVtbl_BSShaderProperty|internal\class_vtbls.h:1103
 0x010B8980|kVtbl_TallGrassShader|internal\class_vtbls.h:1104
 0x010B8CE0|kVtbl_SkyShaderProperty|internal\class_vtbls.h:1105
@@ -3112,7 +2784,6 @@
 0x010EFF44|kVtbl_NiDX9FragmentShader|internal\class_vtbls.h:1798
 0x010F0094|kVtbl_NiD3DGPUProgramCache|internal\class_vtbls.h:1799
 0x010F017C|kVtbl_NiGeometryBufferData|internal\class_vtbls.h:1800
-0x010F017C|  aka: 54	vtbl @ 0x010F017C|internal\netimmerse.h:3167
 0x010F02F0|kVtbl_NiDX9IndexBufferManager|internal\class_vtbls.h:1801
 0x010F02FC|kVtbl_NiDX9RenderedTextureData|internal\class_vtbls.h:1802
 0x010F049C|kVtbl_NiDX9RenderedCubeMapData|internal\class_vtbls.h:1803
@@ -3164,9 +2835,7 @@
 0x01186CF4|g_alignmentTypeNames (global/data)|nvse\GameAPI.cpp:188
 0x01187008|s_ModInfo_ChunkAndFormTypes (global/data)|nvse\GameData.h:46
 0x01189280|in_FormatString|nvse\ScriptAnalyzer.cpp:489
-0x0118A2D8|g_formTypeNames (global/data)|nvse\GameAPI.cpp:191
 0x0118A838|in_IS_ID|functions_jip\jip_fn_weapon.h:382
-0x0118C360|0x0118C360 is an array of struct: { char * Name, UInt8 kForm|nvse\GameForms.h:5123
 0x0118C684|ShowMessageBox_button (global/data)|nvse\GameAPI.cpp:171
 0x0118CBCC|tokenAliasLong|nvse\Hooks_Editor.cpp:854
 0x0118CBF4|tokenAliasFloat|nvse\Hooks_Editor.cpp:853
@@ -3184,7 +2853,6 @@
 0x011A3CC0|s_procNames (global/data)|nvse\GameForms.cpp:704
 0x011A4880|TCAI|functions_jip\jip_fn_miscellaneous.h:915
 0x011AC3A0|in_Cmd_GetGlobalTimeMultiplier_Execute|functions_ln\ln_fn_miscellaneous.h:213
-0x011AFE88|Callbacks array @ 0x11AFE88|internal\havok.h:1046
 0x011C31FC|kGMST_sMagicEffectItemRestore|internal\settings_enum.h:585
 0x011C3208|kGMST_sMagicEffectItemIn|internal\settings_enum.h:2826
 0x011C3224|kGMST_sMagicEffectItemUpToLevel|internal\settings_enum.h:528
@@ -7443,8 +7111,6 @@
 0x011DDCE0|kINIS_iMaxImpactSoundCount_Audio|internal\settings_enum.h:4181
 0x011DDCEC|kINIS_fChainMediumMassMin_Audio|internal\settings_enum.h:4194
 0x011DDD0C|kINIS_fChainLargeMassMin_Audio|internal\settings_enum.h:4193
-0x011DDF38|0x011DDF38|nvse\GameAPI.h:722
-0x011DDF38|  aka: ThisCall(0x84A690, *(void**)0x11DDF38, thisObj, 1, 0);|functions_ln\ln_fn_misc_ref.h:64
 0x011DE0A4|kINIS_bUseSaveGameHistory_SaveGame|internal\settings_enum.h:4180
 0x011DE134|g_saveGameManager (global/data)|nvse\GameAPI.cpp:178
 0x011DE248|kINIS_bDisplayMissingContentDialogue_SaveGame|internal\settings_enum.h:4172
@@ -7474,7 +7140,6 @@
 0x011DEACC|kINIS_bRunVTuneTest_General|internal\settings_enum.h:4146
 0x011DEADC|kINIS_bUseSunbeams_Display|internal\settings_enum.h:4101
 0x011DEAEC|kINIS_bUseThreadedParticleSystem_General|internal\settings_enum.h:4143
-0x011DEB00|0C	Same as *0x11DEB00|nvse\GameData.h:381
 0x011DEB04|kINIS_SDirectoryName_CameraPath|internal\settings_enum.h:4136
 0x011DEB10|kINIS_fLODFadeOutItemMultComplex_LOD|internal\settings_enum.h:4125
 0x011DEB24|kINIS_iRetainDirectoryStringTable_Archive|internal\settings_enum.h:4111
@@ -7762,10 +7427,7 @@
 0x011F3624|kINIS_iLanguage_Controls|internal\settings_enum.h:3911
 0x011F3638|kINIS_uXenonPresenceUpdateInterval_Online|internal\settings_enum.h:3910
 0x011F3644|kINIS_bXenonLoadDownloadedContent_Online|internal\settings_enum.h:3909
-0x011F426C|Init'd to 0x011F426C[3]|nvse\NiObjects.h:102
-0x011F4280|00	0x1267B70 (bhkNiCollisionObject) / 0x11F4280 (NiAVObject)|internal\havok.h:315
 0x011F4748|in_HandleMainLoopHook|nvse\Hooks_Gameplay.cpp:47
-0x011F4A20|00	0x1267B70 (bhkNiCollisionObject) / 0x11F4280 (NiAVObject)|internal\havok.h:315
 0x011F6238|GAME_HEAP|internal\utility.h:5
 0x011F6D98|in_Cmd_RewardXPExact_Execute|functions_jip\jip_fn_miscellaneous.h:1087
 0x011F6D9C|kINIS_bEnableAudio_Audio|internal\settings_enum.h:3908
@@ -7817,8 +7479,6 @@
 0x011F96A0|g_IniSettingCollection (global/data)|nvse\GameSettings.cpp:5
 0x011F96A0|  aka: in_InitSettingMaps|internal\patches_cmd.h:255
 0x011F9EA0|SCENE_LIGHTS_CS|internal\base_defs.h:368
-0x011F9F40|19C	Index of a callback in 2 arrays @ 0x11F9F40 & 0x11F9F80|internal\netimmerse.h:3074
-0x011F9F80|19C	Index of a callback in 2 arrays @ 0x11F9F40 & 0x11F9F80|internal\netimmerse.h:3074
 0x011FF104|in_if|functions_jip\jip_fn_minimap.h:2143
 0x011FF8B4|in_Cmd_ResetClouds_Execute|functions_jip\jip_fn_weather.h:240
 0x01200070|kINIS_iRenderingThread1HWThread_General|internal\settings_enum.h:3875
@@ -7853,7 +7513,6 @@
 0x01267B28|kINIS_bHavokDebug_HAVOK|internal\settings_enum.h:3847
 0x01267B34|kINIS_fMaxTime_HAVOK|internal\settings_enum.h:3846
 0x01267B40|kINIS_bFindContactPointsOnAdd_HAVOK|internal\settings_enum.h:3845
-0x01267B70|00	0x1267B70 (bhkNiCollisionObject) / 0x11F4280 (NiAVObject)|internal\havok.h:315
 0x01267BA0|kINIS_bWONameSync_Havok|internal\settings_enum.h:3844
 0x01267BD4|kINIS_fCharControllerWarpDistSqr_HAVOK|internal\settings_enum.h:3843
 0x01267C24|kINIS_bRagdollAnim_RagdollAnim|internal\settings_enum.h:3842
