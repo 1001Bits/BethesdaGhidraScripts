@@ -115,14 +115,30 @@ def test_timer_name():
 
 def test_message_name():
     assert sam.message_name(
-        'BGSSaveLoadManager::CopySaveGamesFromHost failed to read header') == \
+        'BGSSaveLoadManager::CopySaveGamesFromHost: failed to read header') == \
         'BGSSaveLoadManager::CopySaveGamesFromHost'
-    assert sam.message_name('GFxDrawText::Display is called without') == \
+    assert sam.message_name('GFxDrawText::Display - text is not ready yet') == \
         'GFxDrawText::Display'
     # hk* excluded, too-short message excluded, deep nesting excluded
-    assert sam.message_name('hkThing::foo bar baz qux') is None
-    assert sam.message_name('A::b two') is None              # <3 words after
+    assert sam.message_name('hkThing::foo: bar baz qux') is None
+    assert sam.message_name('A::b: two') is None             # <3 words after
     assert sam.message_name('short') is None
+
+
+def test_message_name_refuses_what_scored_wrong_on_new_vegas():
+    # no ``:`` / `` - `` opener: a name merely followed by words
+    assert sam.message_name(
+        'BGSSaveLoadManager::CopySaveGamesFromHost failed to read header') is None
+    # data members and settings name data, not the function
+    assert sam.message_name('BSTaskThread::sPauseSleepValue: set to a new value') is None
+    assert sam.message_name('Foo::m_count: is out of range here') is None
+    assert sam.message_name('Foo::kMaxItems: exceeded by the caller list') is None
+    assert sam.message_name('Foo::fScale - must be above zero always') is None
+    # a message about another symbol or a call is about something else
+    assert sam.message_name('CSpeedTreeRT::LoadTree: CSpeedTreeRT::Load failed now') is None
+    assert sam.message_name('Foo::Update: was called while unloading the cell') is None
+    # an ordinary method still qualifies
+    assert sam.message_name('Foo::Update: cell is not loaded yet') == 'Foo::Update'
 
 
 def test_telemetry_name():

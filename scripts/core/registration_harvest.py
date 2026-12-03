@@ -7,6 +7,13 @@ must be one-to-one before they can be applied.  Evidence is always written to
 CSV -- atomically, and only by a healthy run: a decompiler that does not
 start, or fails (almost) every function, raises before the previous CSV is
 touched; mutation is dry-run unless ``BGS_ENRICH_APPLY=go``.
+
+The evidence CSV lists every accepted registration whatever its handler is
+called now.  ``BGS_SCORE_TABLE=<csv>`` (scoring mode, never with
+``BGS_ENRICH_APPLY=go``) also writes them as a ``bgs-name-table v1`` (source
+``registration``) with the names the apply step would give, medium
+confidence included (evidence ``registry_high``/``registry_medium``), for
+``score_name_table.py``.
 """
 
 import collections
@@ -25,6 +32,7 @@ from review_queue import (open_decompiler, program_tag,  # noqa: E402
 
 
 APPLY = os.environ.get("BGS_ENRICH_APPLY", "dry").lower() == "go"
+SCORE_TABLE = os.environ.get("BGS_SCORE_TABLE", "")
 MAX_FUNCS = int(os.environ.get("BGS_REGISTRY_MAX_FUNCS", "0") or 0)
 MIN_SITES = int(os.environ.get("BGS_REGISTRY_MIN_SITES", "4") or 4)
 MARKER = "[BGS:registry]"
@@ -110,6 +118,22 @@ def aggregate_observations(observations, min_sites=4):
         unique[(row["callee"], row["name"], row["handler"])] = row
     return sorted(unique.values(), key=lambda row: (
         row["callee"], row["name"], row["handler"]))
+
+
+def handler_name(name):
+    """The function name a registered handler receives."""
+    return "Registered_" + re.sub(r"[^A-Za-z0-9_]", "_", name)
+
+
+def score_rows(rows, image_start):
+    """Name-table rows ``(rva, name, kind, evidence)`` of every accepted
+    registration (``aggregate_observations``), whatever the handler is
+    called now; offsets are image VAs, ``image_start`` the image base."""
+    return [(row["handler"] - image_start, handler_name(row["name"]), "func",
+             "registry_%s callee=0x%X sites=%d name=%s" % (
+                 row["confidence"], row["callee"] - image_start,
+                 row["registry_sites"], row["name"]))
+            for row in rows]
 
 
 def _resolve_address(vn, address_space, memory, image_start=0,
@@ -216,6 +240,8 @@ def _append_comment(listing, address, text):
 
 
 def run():
+    if SCORE_TABLE and APPLY:
+        raise RuntimeError("BGS_SCORE_TABLE is a dry run: unset BGS_ENRICH_APPLY")
     from ghidra.app.decompiler import DecompInterface
     from ghidra.program.model.pcode import PcodeOp
     from ghidra.program.model.symbol import SourceType
@@ -335,6 +361,13 @@ def run():
           "0x%X" % row["handler"], row["confidence"],
           row["registry_sites"]] for row in rows])
     bind_evidence(out_path, program, "registration_evidence", "VA")
+    if SCORE_TABLE:
+        from apply_name_table import write_table
+        write_table(SCORE_TABLE, target_sha, "registration",
+                    "registration_harvest.py scoring mode (every accepted registration)",
+                    score_rows(rows, image_start))
+        print("registry-harvest (%s): SCORING  %d accepted -> %s" % (
+            program.getName(), len(rows), SCORE_TABLE))
 
     applied = 0
     success = False
@@ -357,8 +390,7 @@ def run():
                     MARKER, row["name"], row["callee"], row["registry_sites"])
                 _append_comment(listing, address, note)
                 if _is_overwritable(function, SourceType.DEFAULT):
-                    safe = re.sub(r"[^A-Za-z0-9_]", "_", row["name"])
-                    function.setName("Registered_" + safe, SourceType.ANALYSIS)
+                    function.setName(handler_name(row["name"]), SourceType.ANALYSIS)
                 applied += 1
         success = True
     finally:

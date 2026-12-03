@@ -13,9 +13,16 @@ maps to a SINGLE consistent identifier that is unique across the program.
 CROSS-VERSION: match is by STRING, so the same debug string names the same
 function in SE/AE/VR (and across F4/SF builds) without address mapping.
 
+SCORING MODE (``BGS_SCORE_TABLE=<csv>``, never with BGS_ENRICH_APPLY=go):
+nothing is renamed; every function is judged as if it were still unnamed
+and the names this pass would give are written as a ``bgs-name-table v1``
+(source ``string_anchor``) for ``score_name_table.py`` to compare with a
+reference -- on a program that is already named, too.
+
 Run via pyghidra against a program (see apply_enrichment_to_user_project.py).
 Knobs (env):
   BGS_ENRICH_APPLY=go        actually rename (default: dry-run report)
+  BGS_SCORE_TABLE            scoring mode: write the would-be names to this CSV
   BGS_RENAME_TELEMETRY_NS    comma list of telemetry namespaces (default: bnet)
   BGS_ENRICH_ENTRY_WINDOW    timer ref must sit within N bytes of entry (default 0x80)
 """
@@ -27,8 +34,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import string_anchor_match as sam  # noqa: E402
 
 APPLY = os.environ.get('BGS_ENRICH_APPLY', 'dry').lower() == 'go'
+SCORE_TABLE = os.environ.get('BGS_SCORE_TABLE', '')
 ENTRY_WINDOW = int(os.environ.get('BGS_ENRICH_ENTRY_WINDOW', '0x80'), 0)
 TELEMETRY_NS = set((os.environ.get('BGS_RENAME_TELEMETRY_NS') or 'bnet').split(','))
+SCORE_SOURCE = 'string_anchor'
+EVIDENCE_TEXT = 96
 
 
 def _is_placeholder(name):
@@ -49,13 +59,23 @@ def _iter_strings(listing):
         yield d, str(v).strip()
 
 
-def _collect(cp):
+def _pattern(s, is_timer):
+    """Which string_anchor_match pattern produced the name of ``s``."""
+    if is_timer:
+        return 'timer'
+    return 'message' if sam.message_name(s) else 'telemetry'
+
+
+def _collect(cp, score=False, evidence=None):
     """func-entry-offset -> (func, set(candidate names)) from all patterns.
 
     Also returns the names that are already OWNED: a self-naming string that a
     non-placeholder function references too belongs to that function, so an
     unnamed helper or outlined block sharing the string must not inherit the
     name.  Counting only placeholder referrers made such a helper look unique.
+
+    ``score``: judge every function as if it were unnamed (nothing is owned).
+    ``evidence`` (a dict) receives ``(entry, name) -> (pattern, string, text)``.
     """
     fm, listing, rm = (cp.getFunctionManager(), cp.getListing(),
                        cp.getReferenceManager())
@@ -69,13 +89,16 @@ def _collect(cp):
             f = fm.getFunctionContaining(ref.getFromAddress())
             if f is None:
                 continue
-            if not _is_placeholder(f.getName()):
+            if not score and not _is_placeholder(f.getName()):
                 owned.add(name)
                 continue
             ep = f.getEntryPoint().getOffset()
             if is_timer and ref.getFromAddress().getOffset() - ep > ENTRY_WINDOW:
                 continue  # timer string must be at entry
             by_func.setdefault(ep, (f, set()))[1].add(name)
+            if evidence is not None:
+                evidence.setdefault((ep, name), (
+                    _pattern(s, is_timer), d.getAddress().getOffset(), s))
     for ep in list(by_func):
         by_func[ep][1].difference_update(owned)
         if not by_func[ep][1]:
@@ -94,9 +117,36 @@ def _namespace(cp, st, parts):
     return ns
 
 
+def score(cp, path):
+    """Scoring mode: write every name this pass would give, each function
+    judged as unnamed, as a name table; the program is not touched."""
+    from apply_name_table import write_table
+    from evidence_identity import program_sha256
+    evidence = {}
+    by_func, _owned = _collect(cp, score=True, evidence=evidence)
+    plan, ambiguous = sam.resolve(by_func)
+    base = cp.getImageBase().getOffset()
+    rows = []
+    for ep, name in plan:
+        pattern, string, text = evidence[(ep, name)]
+        rows.append((ep - base, name, 'func', 'string_anchor {} string 0x{:X} "{}"'.format(
+            pattern, string - base, text[:EVIDENCE_TEXT])))
+    write_table(path, program_sha256(cp), SCORE_SOURCE,
+                'string_anchored_rename.py scoring mode (every function judged unnamed)',
+                rows)
+    print('string-anchored rename (%s): SCORING  would-name=%d  ambiguous-skipped=%d -> %s'
+          % (cp.getName(), len(rows), len(ambiguous), path))
+    return rows
+
+
 def run():
-    from ghidra.program.model.symbol import SourceType
     cp = currentProgram  # noqa: F821
+    if SCORE_TABLE:
+        if APPLY:
+            raise RuntimeError('BGS_SCORE_TABLE is a dry run: unset BGS_ENRICH_APPLY')
+        score(cp, SCORE_TABLE)
+        return
+    from ghidra.program.model.symbol import SourceType
     st = cp.getSymbolTable()
     by_func, owned = _collect(cp)
     plan, ambiguous = sam.resolve(by_func)

@@ -27,8 +27,19 @@ from collections import Counter
 # Timer-zone label: [LT]t macro prefix + qualified name.  The prefix
 # guarantees a method, so no per-namespace restriction.
 _TIMER = re.compile(r'^[LT]t([A-Za-z_]\w*(?:::[A-Za-z_]\w*)+)$')
-# Self-naming message: a qualified C++ name, whitespace, then a message.
-_LEAD = re.compile(r'^([A-Za-z_]\w*(?:::[A-Za-z_]\w*)+)\s+([A-Za-z].*)$')
+# Self-naming message: a qualified C++ name, then ``:`` or `` - `` (the
+# opener self_naming_strings.py requires), then the message.  A name merely
+# followed by words is too often a data member or another method mentioned
+# in passing (``BSTaskThread::sPauseSleepValue %f``, ``CSpeedTreeRT::Load``
+# inside ``LoadTree``).
+_LEAD = re.compile(r'^([A-Za-z_]\w*(?:::[A-Za-z_]\w*)+)(?::| - )\s*([A-Za-z].*)$')
+# A leaf spelled like a data member, a constant or a Bethesda setting
+# (``m_x``, ``s_x``, ``kValue``, ``sPauseSleepValue``, ``fScale``, ``bEnabled``).
+_MEMBER_LEAF = re.compile(r'(?:m|s|ms|g|sm)_|k[A-Z]|[sfbiu][A-Z][a-z]')
+# A message naming another symbol or a call is about something else.
+_OTHER_SYMBOL = re.compile(r'[A-Za-z_]\w*(?:<[^>]*>)?::~?[A-Za-z_]')
+_CALL_WORDS = re.compile(r'\b(?:call|calls|called|calling|from|via|invoke|invokes|'
+                         r'invoked|invoking)\b', re.IGNORECASE)
 # Bare qualified name (telemetry tier; gated by an allowlist).
 _BARE = re.compile(r'^([A-Za-z_]\w*(?:::[A-Za-z_]\w*)+)$')
 
@@ -44,9 +55,10 @@ def timer_name(s):
 def message_name(s):
     """Return the leading qualified name of a self-naming message, or None.
 
-    Rejects havok (``hk*``) leads, messages under 3 words, and names
-    nested deeper than 3 segments (those are usually nested types, not
-    the enclosing method).
+    Rejects havok (``hk*``) leads, messages under 3 words, names nested
+    deeper than 3 segments (those are usually nested types, not the
+    enclosing method), leaves spelled like data members or settings, and
+    messages that name another symbol or a call.
     """
     if len(s) < 14:
         return None
@@ -55,6 +67,10 @@ def message_name(s):
         return None
     ident, msg = m.group(1), m.group(2)
     if ident.startswith('hk') or msg.count(' ') < 2 or len(ident.split('::')) > 3:
+        return None
+    if _MEMBER_LEAF.match(ident.rsplit('::', 1)[1]):
+        return None
+    if _OTHER_SYMBOL.search(msg) or _CALL_WORDS.search(msg):
         return None
     return ident
 

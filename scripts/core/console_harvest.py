@@ -12,19 +12,66 @@ Per-game record geometry:
   x64 (Starfield)   stride 0x58: name@0, short@8,  help@0x18, execute@0x30
   x86 (FNV)         stride 0x28: name@0, short@4,  help@0x0C, execute@0x18
 
+Fallout 76 has no such table in the image: each record is filled in at run
+time by a static initializer (``lea rax,[name]; mov [record],rax`` ...), so
+the harvest finds no run and changes nothing there.
+
 NON-DESTRUCTIVE: only renames FUN_/sub_ handlers; never clobbers an
 existing name.  Dry-run default; BGS_ENRICH_APPLY=go to write.
+
+SCORING MODE (``BGS_SCORE_TABLE=<csv>``, never with BGS_ENRICH_APPLY=go):
+nothing is renamed; every handler the table names unambiguously is written,
+whatever it is called now, as a ``bgs-name-table v1`` (source
+``console_harvest``) for ``score_name_table.py``.  A reference usually spells
+handlers its own way (``Cmd_X_Execute``, ``Script::XFunction``): score with
+``--canon``.
 """
 import os
 import re
 
 APPLY = os.environ.get('BGS_ENRICH_APPLY', 'dry').lower() == 'go'
+SCORE_TABLE = os.environ.get('BGS_SCORE_TABLE', '')
 # A command name is a short bare identifier ("GetActorValue", "AddItem").
 _NAME_RE = re.compile(r'^[A-Za-z_]\w{1,63}$')
 _MIN_RUN = 24          # a real command table has hundreds of entries
 
 
+def score(cp, planned, records, stride, path):
+    """Scoring mode: the handlers this pass would name, current names ignored.
+
+    ``planned`` maps a handler offset to its command names, ``records`` an
+    ``(offset, name)`` pair to the record it was read from.  The decisions
+    are the apply loop's (one name per handler, a function at the address)
+    without its placeholder test.
+    """
+    from apply_name_table import write_table
+    from evidence_identity import program_sha256
+    fm = cp.getFunctionManager()
+    af = cp.getAddressFactory().getDefaultAddressSpace()
+    base = cp.getImageBase().getOffset()
+    rows = []
+    ambiguous = no_func = 0
+    for ev, names in sorted(planned.items()):
+        if len(names) != 1:
+            ambiguous += 1
+            continue
+        nm = next(iter(names))
+        if fm.getFunctionAt(af.getAddress(ev)) is None:
+            no_func += 1
+            continue
+        rows.append((ev - base, 'Cmd_' + nm, 'func',
+                     'console_table record 0x%X stride 0x%X' % (records[(ev, nm)] - base,
+                                                                stride)))
+    write_table(path, program_sha256(cp), 'console_harvest',
+                'console_harvest.py scoring mode (every handler judged unnamed)', rows)
+    print('console-harvest (%s): SCORING  would-name=%d  no-func=%d  ambiguous=%d -> %s'
+          % (cp.getName(), len(rows), no_func, ambiguous, path))
+    return rows
+
+
 def run():
+    if SCORE_TABLE and APPLY:
+        raise RuntimeError('BGS_SCORE_TABLE is a dry run: unset BGS_ENRICH_APPLY')
     from ghidra.program.model.symbol import SourceType
     cp = currentProgram  # noqa: F821
     ps = cp.getDefaultPointerSize()
@@ -110,6 +157,7 @@ def run():
         return
 
     planned = {}
+    records = {}                    # (handler, name) -> its first record
     o = best_start
     for _ in range(best_len):
         ad = af.getAddress(o)
@@ -118,6 +166,10 @@ def run():
         o += stride
         if ev is not None:
             planned.setdefault(ev, set()).add(nm)
+            records.setdefault((ev, nm), ad.getOffset())
+    if SCORE_TABLE:
+        score(cp, planned, records, stride, SCORE_TABLE)
+        return
 
     renamed = already = no_func = ambiguous = 0
     tx = cp.startTransaction('console-harvest') if APPLY else None

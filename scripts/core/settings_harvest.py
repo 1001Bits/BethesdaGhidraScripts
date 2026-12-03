@@ -10,6 +10,9 @@ object ``setting_<key>``, and types the value union from the prefix.
 Per-game geometry (value union @0x8 in all):
   SSE / F4 : key pointer @0x10, struct size 0x18
   Starfield: key pointer @0x18, struct size 0x20  (carries _defaultValue@0x10)
+  Fallout 76: as Starfield (profile build 0.1.1065: 6,416 Setting objects with
+             the key @0x18 and none @0x10; the value @0x8 equals the default
+             @0x10 in 4,110 of 4,175 float settings)
 FNV (x86) uses a different settings layout and is skipped.
 
 NON-DESTRUCTIVE: only names DAT_/undefined slots and types the value
@@ -48,7 +51,9 @@ def run():
         return
 
     name_is_sf = 'starfield' in cp.getName().lower()
-    NAME_OFF = 0x18 if name_is_sf else 0x10
+    name_is_fo76 = any(tag in cp.getName().lower()
+                       for tag in ('fallout76', 'project76'))
+    NAME_OFF = 0x18 if (name_is_sf or name_is_fo76) else 0x10
     VALUE_OFF = 0x8
 
     listing = cp.getListing()
@@ -178,7 +183,8 @@ def run():
 
     print('settings-harvest (%s): %s  (game=%s, key@0x%X)'
           % (cp.getName(), 'APPLIED' if APPLY else 'DRY-RUN',
-             'SF' if name_is_sf else 'SSE/F4', NAME_OFF))
+             'SF' if name_is_sf else 'FO76' if name_is_fo76 else 'SSE/F4',
+             NAME_OFF))
     print('  setting keys scanned=%d  candidates=%d  %s=%d  '
           'values-typed=%d ambiguous/skipped=%d'
           % (scanned, len(candidates), 'named' if APPLY else 'would-name',

@@ -555,7 +555,9 @@ def test_console_sf_renames_only_machine_placeholders(name, source, expected):
 
 
 # ------------------------------------------- 9: settings decides first
-def test_settings_pass_that_fails_every_write_is_rolled_back(monkeypatch):
+def _settings_program(monkeypatch, name="game.exe", key_offset=0x10):
+    """One Setting at ``base`` whose key ``fJumpHeightMin`` is referenced from
+    ``base + key_offset``; every write the harvester attempts fails."""
     import settings_harvest
 
     class _Type:
@@ -582,7 +584,7 @@ def test_settings_pass_that_fails_every_write_is_rolled_back(monkeypatch):
 
     class _Ref:
         def getFromAddress(self):
-            return _Addr(base + 0x10)
+            return _Addr(base + key_offset)
 
         def getReferenceType(self):
             return types.SimpleNamespace(isData=lambda: True)
@@ -590,7 +592,7 @@ def test_settings_pass_that_fails_every_write_is_rolled_back(monkeypatch):
     def _fail(*_args):
         raise RuntimeError("write refused")
 
-    program = _ProgramBase()
+    program = _ProgramBase(name)
     program.getListing = lambda: types.SimpleNamespace(
         getDefinedData=lambda _forward: _Iter([_Data()]),
         getInstructionContaining=lambda _a: None,
@@ -612,11 +614,36 @@ def test_settings_pass_that_fails_every_write_is_rolled_back(monkeypatch):
     monkeypatch.setattr(settings_harvest, "APPLY", True)
     monkeypatch.setattr(settings_harvest, "currentProgram", program,
                         raising=False)
+    return settings_harvest, program
 
+
+def test_settings_pass_that_fails_every_write_is_rolled_back(monkeypatch):
+    settings_harvest, program = _settings_program(monkeypatch)
     with pytest.raises(RuntimeError, match="every write failed"):
         settings_harvest.run()
     # Decided before the transaction ended: rolled back, never committed.
     assert program.transactions == [["settings-harvest", False]]
+
+
+@pytest.mark.parametrize(("name", "key_offset", "found"), [
+    # Fallout 76 keeps a default value at +0x10, so its key sits at +0x18
+    # (the Starfield layout); Skyrim / Fallout 4 have the key at +0x10.
+    ("Project76Profile.exe", 0x18, True),
+    ("Project76Profile.exe", 0x10, False),
+    ("Starfield 1.16.244", 0x18, True),
+    ("Fallout4_1_11_240.exe", 0x10, True),
+    ("Fallout4_1_11_240.exe", 0x18, False),
+])
+def test_settings_key_offset_follows_the_game(monkeypatch, capsys, name,
+                                             key_offset, found):
+    settings_harvest, _program = _settings_program(monkeypatch, name, key_offset)
+    if found:
+        # The Setting was recognised: its (failing) writes were attempted.
+        with pytest.raises(RuntimeError, match="every write failed"):
+            settings_harvest.run()
+    else:
+        settings_harvest.run()
+        assert "candidates=0" in capsys.readouterr().out
 
 
 # ------------------------------------------- 12: miner health + atomic CSV

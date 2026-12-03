@@ -3,9 +3,9 @@
 globals_harvest) against a program in a user's Ghidra project via pyghidra.
 
 These drivers are game-agnostic -- they work on any MSVC-compiled
-Bethesda binary (Skyrim, Fallout 4, Starfield, FNV).  String-anchored
-rename mutates the program (when BGS_ENRICH_APPLY=go); the mining
-drivers are read-only and write a CSV.
+Bethesda binary (Skyrim, Fallout 4, Fallout 76, Starfield, FNV).
+String-anchored rename mutates the program (when BGS_ENRICH_APPLY=go);
+the mining drivers are read-only and write a CSV.
 
 Usage:
   python scripts/apply_enrichment_to_user_project.py \
