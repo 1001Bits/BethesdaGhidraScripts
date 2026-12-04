@@ -82,6 +82,22 @@ def ghidra(monkeypatch):
         def releaseBundleHostReference():
             log.append("release")
 
+    class _Installed:
+        def __init__(self, name):
+            self.name = name
+
+        def getName(self):
+            return self.name
+
+    class Analyzer:
+        class_ = "Analyzer.class"
+
+    class ClassSearcher:
+        @staticmethod
+        def getInstances(cls):
+            assert cls == "Analyzer.class"
+            return [_Installed(name) for name in fa.ANALYZERS_OFF if name != "Function ID"]
+
     program_class = type("Program", (), {"ANALYSIS_PROPERTIES": "analysis",
                                          "PROGRAM_INFO": "info"})
     modules = {
@@ -90,6 +106,8 @@ def ghidra(monkeypatch):
         "ghidra.app": {}, "ghidra.app.plugin": {}, "ghidra.app.plugin.core": {},
         "ghidra.app.plugin.core.analysis": {"AutoAnalysisManager": AutoAnalysisManager},
         "ghidra.app.script": {"GhidraScriptUtil": GhidraScriptUtil},
+        "ghidra.app.services": {"Analyzer": Analyzer},
+        "ghidra.util": {}, "ghidra.util.classfinder": {"ClassSearcher": ClassSearcher},
     }
     for name, attrs in modules.items():
         module = types.ModuleType(name)
@@ -123,6 +141,11 @@ def test_the_policy_is_in_place_when_ghidra_reads_the_options(ghidra):
     fa.run_full_analysis(_Program(), _Monitor(), lambda *args: None)
     read = next(entry[1] for entry in ghidra if entry[0] == "initializeOptions")
     assert all(read.get(name) is False for name in fa.ANALYZERS_OFF)
+
+
+def test_a_policy_name_no_installed_analyzer_has_is_reported(ghidra):
+    # The fake installation has no "Function ID", as after a rename.
+    assert fa.unknown_policy_analyzers() == ["Function ID"]
 
 
 def test_a_cancelled_analysis_rolls_back(ghidra):

@@ -41,6 +41,17 @@ def set_analysis_policy(program) -> None:
             pass
 
 
+def unknown_policy_analyzers() -> list:
+    """Names in ``ANALYZERS_OFF`` that no analyzer of this Ghidra installation has.
+
+    Ghidra stores an option under any name, so after an analyzer is renamed
+    the policy would write a switch nothing reads and the analyzer would run."""
+    from ghidra.app.services import Analyzer
+    from ghidra.util.classfinder import ClassSearcher
+    installed = {str(analyzer.getName()) for analyzer in ClassSearcher.getInstances(Analyzer.class_)}
+    return [name for name in ANALYZERS_OFF if name not in installed]
+
+
 def is_analyzed(program) -> bool:
     from ghidra.program.model.listing import Program
     return bool(program.getOptions(Program.PROGRAM_INFO).getBoolean(ANALYZED_OPTION, False))

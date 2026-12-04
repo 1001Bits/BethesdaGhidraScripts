@@ -47,6 +47,15 @@ def _set_bookmark(bookmarks, address, note):
     return True
 
 
+def creation_order(runtime_functions):
+    """The entries highest start first.
+
+    A new function's body stops at an existing function entry, so creating
+    from the top down keeps a lower function's flow (a tail jump, for
+    example) from swallowing a start that is created later."""
+    return sorted(runtime_functions, key=lambda row: int(row["begin_rva"]), reverse=True)
+
+
 def run():
     from ghidra.app.cmd.disassemble import DisassembleCommand
     from ghidra.app.cmd.function import CreateFunctionCmd
@@ -95,7 +104,7 @@ def run():
         APPLY and cp.getCurrentTransactionInfo() is not None)
     tx = cp.startTransaction("BGS PE unwind improvement") if APPLY else None
     try:
-        for row in runtime_functions:
+        for row in creation_order(runtime_functions):
             begin_rva = int(row["begin_rva"])
             end_rva = int(row["end_rva"])
             unwind_rva = int(row["unwind_rva"])

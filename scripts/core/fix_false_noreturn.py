@@ -138,8 +138,8 @@ def has_return(function, listing):
 
 
 def call_sites(function, references, listing):
-    """Call instructions reaching ``function`` directly or through one of its thunks."""
-    entries = [function.getEntryPoint()] + list(function.getFunctionThunkAddresses() or ())
+    """Call instructions reaching ``function`` directly or through its thunks, thunks of thunks included."""
+    entries = [function.getEntryPoint()] + list(function.getFunctionThunkAddresses(True) or ())
     sites = []
     for entry in entries:
         for reference in references.getReferencesTo(entry):

@@ -84,10 +84,11 @@ class Instruction:
 
 class Function:
     def __init__(self, entry, end, no_return=False, signature=DEFAULT, thunk=False,
-                 external=False, thunks=None, name=None, thunked=None):
+                 external=False, thunks=None, name=None, thunked=None, chained_thunks=None):
         self.entry, self.end = Address(entry), end
         self.no_return, self.signature = no_return, signature
         self.thunk, self.external, self.thunks = thunk, external, thunks
+        self.chained_thunks = chained_thunks or []     # thunks of the thunks
         self.name = name or "FUN_{:08x}".format(entry)
         self.thunked = thunked
         self.reflowed = 0
@@ -116,8 +117,11 @@ class Function:
     def getSignatureSource(self):
         return self.signature
 
-    def getFunctionThunkAddresses(self):
-        return self.thunks
+    def getFunctionThunkAddresses(self, recursive=False):
+        # Like Ghidra: without recursive=True only the direct thunks.
+        if not recursive or self.thunks is None:
+            return self.thunks
+        return list(self.thunks) + list(self.chained_thunks)
 
     def getName(self, _qualified=False):
         return self.name
@@ -291,6 +295,16 @@ def test_calls_through_a_thunk_and_fallthrough_overrides_are_cleared_too():
     fixed, rows, _counts = run(program, make_api({BASE + 0x1000: (BASE + 0x1000, BASE + 0x103F)}))
     assert fixed == {allocator.entry}
     assert not program.instructions[BASE + 0x1020].fallthrough_override
+    assert rows[0].sites == 2 and rows[0].cleared == 2
+
+
+def test_calls_through_a_thunk_of_a_thunk_are_cleared_too():
+    program, _caller, allocator = allocator_program(thunks=[Address(BASE + 0x6000)])
+    allocator.chained_thunks = [Address(BASE + 0x6100)]
+    program.call(BASE + 0x1020, BASE + 0x6100, override=CALL_RETURN)
+    fixed, rows, _counts = run(program, make_api({BASE + 0x1000: (BASE + 0x1000, BASE + 0x103F)}))
+    assert fixed == {allocator.entry}
+    assert program.instructions[BASE + 0x1020].override == NO_OVERRIDE
     assert rows[0].sites == 2 and rows[0].cleared == 2
 
 

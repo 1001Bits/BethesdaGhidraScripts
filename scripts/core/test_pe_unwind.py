@@ -90,3 +90,10 @@ def test_parse_unwind_rejects_reserved_opcode():
 def test_unwind_mutator_treats_command_failure_as_fatal():
     with pytest.raises(RuntimeError, match="rolling back"):
         pe_unwind_enrich._require_command_success(False, "function creation")
+
+
+def test_functions_are_created_highest_start_first():
+    # A lower function created first could flow over a later start.
+    rows = [{"begin_rva": rva} for rva in (0x1000, 0x3000, 0x2000)]
+    order = [row["begin_rva"] for row in pe_unwind_enrich.creation_order(rows)]
+    assert order == [0x3000, 0x2000, 0x1000]

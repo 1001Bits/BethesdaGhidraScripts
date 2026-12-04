@@ -164,7 +164,8 @@ from pyghidra_result import (  # noqa: E402
     end_outer_transaction,
     require_script_success,
 )
-from full_analysis import ANALYZERS_OFF, is_analyzed, run_full_analysis  # noqa: E402
+from full_analysis import (ANALYZERS_OFF, is_analyzed, run_full_analysis,  # noqa: E402
+                           unknown_policy_analyzers)
 from runtime_guard import require_tested_jpype  # noqa: E402
 
 NO_ANALYSIS_ENV = "BGS_NO_FULL_ANALYSIS"
@@ -626,6 +627,10 @@ def _run_one(project, game, version, binary, script_path, monitor,
         # the next run finds the clean, unanalyzed baseline again.
         decision = _full_analysis_decision(analyze, stage, is_analyzed(program))
         if decision == "run":
+            unknown = unknown_policy_analyzers()
+            if unknown:
+                print("WARNING: this Ghidra has no analyzer named " + ", ".join(unknown) +
+                      "; the analysis policy may not switch it off.")
             print("Running Ghidra's full auto-analysis (tens of minutes to a few "
                   "hours on a game executable; --no-analysis skips it) ...")
             ran = run_full_analysis(program, monitor, end_outer_transaction)
