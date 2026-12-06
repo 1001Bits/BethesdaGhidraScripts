@@ -355,12 +355,17 @@ def test_plan_orders_every_step_and_is_a_dry_run_by_default(tmp_path):
     tables = [by["name-tables"].argv[i + 1] for i, a in enumerate(by["name-tables"].argv)
               if a == "--table"]
     assert tables == [str(tmp_path / SHA[:12] / "self_naming.csv"),
-                      str(tmp_path / SHA[:12] / "binary_roles.csv")]
+                      str(tmp_path / SHA[:12] / "binary_roles.csv"),
+                      str(tmp_path / SHA[:12] / "err_func.csv"),
+                      str(tmp_path / SHA[:12] / "lua_reg.csv"),
+                      str(tmp_path / SHA[:12] / "xor_names.csv")]
     assert _args(by["name-tables"], "--target-pe") == "game.exe"
     assert _args(by["fid-names"], "--fidb") == "vs2017_x64.fidbf"
     assert _args(by["discover"], "--programs") == FO76_COMBINED
     assert "--no-audit" in by["self-naming"].argv
-    assert not by["self-naming"].ghidra and not by["binary-roles"].ghidra
+    assert not any(by[name].ghidra
+                   for name in ("self-naming", "binary-roles", "err-func", "lua-reg", "xor-names"))
+    assert "--suffix" not in by["xor-names"].argv                # no suffix given
     assert all(s.ghidra for s in steps if s.name not in generic_pipeline.TABLE_STEPS)
 
 
@@ -395,11 +400,27 @@ def test_selection_and_table_dependency(tmp_path):
     steps = generic_pipeline.select(_plan(tmp_path), only={"name-tables"})
     assert [s.name for s in steps if s.argv] == ["name-tables"]
     assert generic_pipeline.check_tables(steps, tmp_path, SHA) == [
-        "self-naming", "binary-roles"]
+        "self-naming", "binary-roles", "err-func", "lua-reg", "xor-names"]
     steps = generic_pipeline.select(_plan(tmp_path), skip={"discover", "rtti"})
     assert {s.name for s in steps if s.argv} == {
-        "reset-fid", "self-naming", "binary-roles", "name-tables", "fid-names"}
+        "reset-fid", "self-naming", "binary-roles", "err-func", "lua-reg", "xor-names",
+        "name-tables", "fid-names"}
     assert generic_pipeline.check_tables(steps, tmp_path, SHA) == []
+
+
+def test_library_match_tables_are_applied_with_the_others(tmp_path):
+    folder = tmp_path / SHA[:12]
+    folder.mkdir()
+    for name in ("lib_openssl.csv", "lib_havok.csv", "notes.csv"):
+        (folder / name).write_text("# bgs-name-table v1\n", encoding="ascii")
+    by = {s.name: s for s in _plan(tmp_path)}
+    tables = [by["name-tables"].argv[i + 1] for i, part in enumerate(by["name-tables"].argv)
+              if part == "--table"]
+    assert [Path(t).name for t in tables] == [
+        "self_naming.csv", "binary_roles.csv", "err_func.csv", "lua_reg.csv", "xor_names.csv",
+        "lib_havok.csv", "lib_openssl.csv"]
+    assert by["err-func"].argv[1].endswith("err_func_names.py")
+    assert by["lua-reg"].argv[1].endswith("lua_reg_names.py")
 
 
 def _runner(codes):
@@ -447,6 +468,7 @@ def test_main_lists_the_plan_for_an_exact_x64_exe(tmp_path, monkeypatch, capsys)
                                   "--import", "--list"]) == 0
     out = capsys.readouterr().out
     assert "import_combined_runtime.py ensure" in out
+    assert "xor_string_names.py" in out and "--suffix" not in out
     assert str(tmp_path / "tables") in out
     assert FO76_COMBINED in out and "dry run" in out
 
@@ -516,6 +538,23 @@ def test_ensure_analyzes_only_a_fresh_import(monkeypatch):
                                       "--program-path", "/A/b.exe", "--force-reanalyze"])
     with pytest.raises(SystemExit):
         import_combined_runtime.main()
+
+
+def test_an_analyzed_packed_copy_is_past_the_analysis_step():
+    assert import_combined_runtime.packed_stage(True) == "generic-v2"
+    assert not import_combined_runtime.needs_analysis(import_combined_runtime.packed_stage(True))
+    assert import_combined_runtime.needs_analysis(import_combined_runtime.packed_stage(False))
+
+
+@pytest.mark.parametrize("action", ["analyze", "all"])
+def test_a_packed_copy_goes_only_with_import_or_ensure(action, tmp_path, monkeypatch, capsys):
+    packed = tmp_path / "copy.gzf"
+    packed.write_bytes(b"x")
+    monkeypatch.setattr(sys, "argv", ["import_combined_runtime.py", action, "--source", "x",
+                                      "--program-path", "/A/b.exe", "--packed", str(packed)])
+    with pytest.raises(SystemExit):
+        import_combined_runtime.main()
+    assert "--packed goes with import or ensure" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------
@@ -635,10 +674,26 @@ def test_generic_pipeline_plans_eso_and_refuses_the_32_bit_client(tmp_path, monk
                                   "--import", "--list"]) == 0
     out = capsys.readouterr().out
     assert ESO_COMBINED in out and "--max-heap 10g" in out and "dry run" in out
+    assert "xor_string_names.py" in out and "--suffix _lua" in out
     with pytest.raises(SystemExit):
         generic_pipeline.main(["--runtime", "eso", "--exe", str(old), "--fidb", "x.fidbf",
                                "--list"])
     assert "x64" in capsys.readouterr().err
+    # A smaller heap for a run beside other work.
+    assert generic_pipeline.main(["--runtime", "eso", "--exe", str(live), "--fidb", "x.fidbf",
+                                  "--max-heap", "6g", "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "--max-heap 6g" in out and "--max-heap 10g" not in out
+
+
+def test_enrich_and_discovery_cover_the_eso_program():
+    _name, _label, script, extra = next(s for s in enrich_combined.APPLY_STEPS if s[0] == "eso")
+    assert script == "generic_pipeline.py"
+    assert extra[extra.index("--runtime") + 1] == "eso"
+    assert extra[extra.index("--program-path") + 1] == ESO_COMBINED
+    assert "--apply" in extra and "--import" not in extra
+    assert ESO_COMBINED not in enrich_combined.RTTI_TARGETS
+    assert ESO_COMBINED in discover_combined.DEFAULT_PROGRAMS
 
 
 def test_pe_only_tables_cover_eso_with_its_own_classes_only(tmp_path):

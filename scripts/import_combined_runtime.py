@@ -158,6 +158,69 @@ def _import(project, source, program_path, expected, monitor):
     print("Imported {}".format(program_path))
 
 
+def packed_stage(analyzed):
+    """The pipeline stage of a program imported from a packed (.gzf) copy:
+    an analyzed copy is past the analysis step, so ``ensure`` leaves it."""
+    return GENERIC_STAGE if analyzed else "imported-v1"
+
+
+def _import_packed(project, packed, program_path, expected, monitor):
+    """Import a Ghidra packed program (.gzf) of the exact executable.
+
+    The stored analysis is kept as it is; the copy is verified against the
+    executable and bound like a fresh import."""
+    from ghidra.app.util.importer import MessageLog, ProgramLoader
+    from ghidra.app.util.opinion import GzfLoader
+    from ghidra.program.model.listing import Program
+    import java.io
+    import java.lang
+
+    root = project.getProjectData().getRootFolder()
+    if _find(root, program_path) is not None:
+        print("Program already exists, packed copy not imported: {}".format(program_path))
+        return
+    folder, folder_path, program_name = _folder(root, program_path)
+    log = MessageLog()
+    results = (ProgramLoader.builder()
+               .source(java.io.File(str(packed)))
+               .project(project)
+               .projectFolderPath(folder_path)
+               .name(program_name)
+               .loaders(GzfLoader.class_)
+               .log(log)
+               .monitor(monitor)
+               .load())
+    if not results or results.size() != 1:
+        if results:
+            results.close()
+        raise RuntimeError("expected exactly one packed program: {}".format(log))
+    try:
+        results.save(monitor)
+    finally:
+        results.close()
+
+    domain_file = _find(root, program_path)
+    if domain_file is None:
+        raise RuntimeError("import did not create {}".format(program_path))
+    consumer = java.lang.Object()
+    program = open_program(domain_file, consumer, monitor, write=True)
+    try:
+        analyzed = bool(program.getOptions(Program.PROGRAM_INFO).getBoolean("Analyzed", False))
+        tx = program.startTransaction("Bind packed Combined runtime import")
+        commit = False
+        try:
+            _bind(program, expected, packed_stage(analyzed))
+            _set_analysis_policy(program)
+            commit = True
+        finally:
+            end_outer_transaction(program, tx, commit, "packed runtime import binding")
+        program.save("exact identity-bound packed runtime import", monitor)
+        print("Imported {} from a packed copy: analyzed={}, functions={:,}".format(
+            program_path, analyzed, program.getFunctionManager().getFunctionCount()))
+    finally:
+        program.release(consumer)
+
+
 def _require_unanalyzed(program, program_path, force):
     """Full analysis is for a fresh import only.
 
@@ -278,13 +341,20 @@ def main():
     parser.add_argument("--max-heap", help="JVM heap for the run, e.g. 12g "
                                            "(the default is too small for a full "
                                            "analysis of a 100+ MB executable)")
+    parser.add_argument("--packed", type=Path,
+                        help="import this Ghidra packed program (.gzf) of the "
+                             "--source executable instead, keeping its analysis")
     args = parser.parse_args()
     if args.action == "ensure" and args.force_reanalyze:
         parser.error("ensure never re-analyzes; use 'analyze --force-reanalyze'")
+    if args.packed and args.action not in ("import", "ensure"):
+        parser.error("--packed goes with import or ensure")
 
     source = args.source.resolve()
     if not source.is_file():
         parser.error("source does not exist: {}".format(source))
+    if args.packed and not args.packed.is_file():
+        parser.error("packed program does not exist: {}".format(args.packed))
     expected = inspect_pe(str(source))
     os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
     from pyghidra.launcher import HeadlessPyGhidraLauncher
@@ -300,7 +370,9 @@ def main():
         project_dir.mkdir(parents=True, exist_ok=True)
     with open_user_project(project_dir, args.project_name,
                            create=args.create_project) as project:
-        if args.action in ("import", "all", "ensure"):
+        if args.packed:
+            _import_packed(project, args.packed.resolve(), args.program_path, expected, monitor)
+        elif args.action in ("import", "all", "ensure"):
             _import(project, source, args.program_path, expected, monitor)
         if args.action == "ensure":
             stage = _program_stage(project, args.program_path, expected, monitor)

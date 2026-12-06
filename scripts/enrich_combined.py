@@ -109,10 +109,17 @@ APPLY_STEPS = [
      "generic_pipeline.py",
      ["--runtime", "fo76",
       "--program-path", "/Fallout76/Project76Profile.exe", "--apply"]),
+    # F: The Elder Scrolls Online, the same header-less pipeline.  An analyzed
+    # packed copy can stand in for the analysis:
+    # `import_combined_runtime.py ensure --packed <file>.gzf`.
+    ("eso", "ESO 12.1.7 eso64 generic pipeline",
+     "generic_pipeline.py",
+     ["--runtime", "eso",
+      "--program-path", "/ESO/eso64_12_1_7.exe", "--apply"]),
 ]
 
 # D: RTTI vtable pipeline -- slow, run only when --rtti is given.  Fallout 76
-# is absent: its generic pipeline step runs the RTTI walk itself.
+# and ESO are absent: their generic pipeline steps run the RTTI walk themselves.
 RTTI_TARGETS = [
     "/Fallout4/Fallout4_AE_1_11_191.exe",
     "/Fallout4/Fallout4_1_11_221.exe",

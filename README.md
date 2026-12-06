@@ -29,6 +29,7 @@ exes/starfield/244/Starfield.exe  Starfield    (1.16.244, default) — labels + 
 exes/starfield/sf/Starfield.exe   Starfield    (1.16.236, older build) — labels + vtables
 exes/fnv/og/FalloutNV.exe         Fallout NV   (1.4.0.525, x86) — xNVSE-sourced
 exes/fo76/profile/Project76Profile.exe  Fallout 76   (0.1.1065 Project76Profile dev build) — no headers, generic pipeline
+exes/eso/live/eso64.exe           Elder Scrolls Online (12.1.7, build 3318083) — no headers, generic pipeline
 ```
 
 Fallout New Vegas now flows through the same pipeline as the other versions
@@ -201,6 +202,7 @@ Windows when the source contains a SteamStub `.bind` section.
 | Starfield      | `exes/starfield/244` (1.16.244), `exes/starfield/sf` (1.16.236) | `1-16-244-0` / `1-16-236-0` (V5, auto) | `Starfield-Reverse-Engineering/CommonLibSF`       |
 | Fallout NV     | `exes/fnv/og`       | n/a — xNVSE hardcoded VAs | `xNVSE/NVSE` (x86) + optional `refs/fnv_names.csv` |
 | Fallout 76     | `exes/fo76/profile` | n/a — none exists  | none: RTTI, PE-only name tables, Function ID and discovery drivers (`scripts/generic_pipeline.py`) |
+| Elder Scrolls Online | `exes/eso/live` | n/a — none exists | none: the same generic pipeline |
 
 You don't need all of them. The script detects which executables are present
 and only generates and runs what's needed.
@@ -488,6 +490,20 @@ again to get the analysis. Started directly, `run_headless.py` refuses a JPype
 build other than the one `requirements.lock.txt` pins for your Python (JPype
 1.8.x makes PyGhidra print "Java slot is null" errors); `BGS_ALLOW_UNTESTED_JPYPE=1`
 runs it anyway.
+
+An analyzed Ghidra packed program (`.gzf`) of the exact executable can replace
+that analysis for a header-less runtime. `import_combined_runtime.py ensure
+--source <exe> --program-path <path> --packed <file>.gzf` imports it with its
+analysis, checks it against the executable, and the pipeline then skips its
+analysis step.
+
+For ESO, put the `ESOUIDocumentation.txt` of the matching API version (from
+the esoui/esoui repository, the commit tagged with the game version) next to
+`eso64.exe`. The pipeline's `lua-reg` step then names the UI classes' Lua
+methods as `Lua::<class>::<method>`; without it, only the Lua standard library
+gets named. The `xor-names` step needs no document: it names the Game API
+functions after the XOR-obfuscated names their argument errors report
+(`GetUnitName_lua`).
 
 The generators resolve the locked LLVM under `tools/llvm/bin` themselves, so a
 direct `parse_commonlib_types.py` run no longer picks up whatever `clang` is on

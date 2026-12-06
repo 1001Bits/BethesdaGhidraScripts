@@ -177,6 +177,7 @@ DEFAULT_PROGRAMS = [
     '/FalloutNV/FalloutNV_1_4_0_525.exe',
     '/Starfield/Starfield 1.16.236',
     '/Fallout76/Project76Profile.exe',
+    '/ESO/eso64_12_1_7.exe',
 ]
 
 

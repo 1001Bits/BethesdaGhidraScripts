@@ -51,9 +51,11 @@ VERSION_CATALOG = [
 # Header-less runtimes, keyed by catalog key.  ``program_hints`` recognise the
 # runtime's program in a Ghidra project by name (lower case);
 # ``combined_program`` is its path in the shared Combined project; ``max_heap``
-# is the JVM heap its one full analysis needs.
+# is the JVM heap its one full analysis needs; ``name_suffix`` ends the names
+# its functions pass in XOR-obfuscated reports (``xor_string_names.py --suffix``).
 GenericRuntime = namedtuple(
-    "GenericRuntime", "key program_hints combined_program max_heap")
+    "GenericRuntime", "key program_hints combined_program max_heap name_suffix",
+    defaults=(None,))
 
 GENERIC_RUNTIMES = {
     # Project76Profile.exe, the developer build Bethesda pushed to Steam in
@@ -64,7 +66,9 @@ GENERIC_RUNTIMES = {
     # eso64.exe, The Elder Scrolls Online live client 12.1.7 (build 3318083):
     # x64, not SteamStub-packed, sha256 1fbfb3a3e736....  Its 32-bit 2014
     # client is not catalogued: the generic tools read x64 executables only.
-    "eso": GenericRuntime("eso", ("eso64",), "/ESO/eso64_12_1_7.exe", "10g"),
+    # Its Lua API functions report argument errors with their own name
+    # ("GetUnitName_lua"), XOR-obfuscated.
+    "eso": GenericRuntime("eso", ("eso64",), "/ESO/eso64_12_1_7.exe", "10g", "_lua"),
 }
 
 

@@ -9,7 +9,7 @@ The steps, in order (each a subprocess; the first failure stops the run):
 
 ``analyze`` runs only with ``--import``; it imports when the program is absent
 and analyzes only a fresh import, so an analyzed program is never analyzed
-again.  The two table steps read the executable only (no Ghidra) and are
+again.  The table steps read the executable only (no Ghidra) and are
 skipped when ``build/name_tables/<sha256[:12]>/`` already holds that table
 (``--refresh-tables`` rewrites them).
 
@@ -68,13 +68,24 @@ STEPS = (
     ("reset-fid", "reset false import-time Function ID names (reset_fid_false_names)"),
     ("self-naming", "PE-only table: functions that print their own name (self_naming_strings)"),
     ("binary-roles", "PE-only table: RTTI dtors, ctors, CreateClone (binary_roles)"),
-    ("name-tables", "apply both tables to placeholders (apply_name_table)"),
+    ("err-func", "PE-only table: functions named by their error reports (err_func_names)"),
+    ("lua-reg", "PE-only table: Lua C functions in luaL_Reg tables, classes from an API "
+                "document beside the exe (lua_reg_names)"),
+    ("xor-names", "PE-only table: functions named by the XOR-obfuscated name strings they "
+                  "report (xor_string_names)"),
+    ("name-tables", "apply the tables, and any lib_*.csv library matches, to placeholders "
+                    "(apply_name_table)"),
     ("fid-names", "MSVC runtime/STL names from Ghidra's x64 FID databases (apply_fid_names)"),
     ("discover", "discovery drivers: string renames, miners, harvests (discover_combined)"),
 )
 STEP_NAMES = tuple(name for name, _label in STEPS)
 LABELS = dict(STEPS)
-TABLE_STEPS = {"self-naming": "self_naming.csv", "binary-roles": "binary_roles.csv"}
+TABLE_STEPS = {"self-naming": "self_naming.csv", "binary-roles": "binary_roles.csv",
+               "err-func": "err_func.csv", "lua-reg": "lua_reg.csv",
+               "xor-names": "xor_names.csv"}
+# Library-match tables (scripts/core/lib_match.py) need the libraries, so they
+# are made by hand; name-tables applies every one it finds for the executable.
+LIBRARY_TABLES = "lib_*.csv"
 
 # Discovery groups --apply enables: each is gated by its own evidence (unique
 # string names, a verified record table, one-to-one registrations, linker
@@ -115,7 +126,7 @@ def fid_databases(ghidra_dir=GHIDRA_DIR):
 
 def plan(exe, sha256, program_path, project_dir, project_name, *, apply,
          analyze=False, create_project=False, max_heap=None, databases=(),
-         refresh_tables=False, table_dir=TABLE_DIR, python=None):
+         refresh_tables=False, table_dir=TABLE_DIR, name_suffix=None, python=None):
     """The ordered steps for one exact executable; nothing is run here."""
     python = python or sys.executable
     exe = str(exe)
@@ -156,6 +167,13 @@ def plan(exe, sha256, program_path, project_dir, project_name, *, apply,
                         "--no-audit"],
         "binary-roles": [python, str(CORE_DIR / "binary_roles.py"), exe,
                          "--out-dir", str(table_dir)],
+        "err-func": [python, str(CORE_DIR / "err_func_names.py"), exe,
+                     "--out-dir", str(table_dir)],
+        "lua-reg": [python, str(CORE_DIR / "lua_reg_names.py"), exe,
+                    "--out-dir", str(table_dir)],
+        "xor-names": [python, str(CORE_DIR / "xor_string_names.py"), exe,
+                      "--out-dir", str(table_dir)]
+                     + (["--suffix", name_suffix] if name_suffix else []),
     }
     for name in TABLE_STEPS:
         if tables[name].is_file() and not refresh_tables:
@@ -167,6 +185,8 @@ def plan(exe, sha256, program_path, project_dir, project_name, *, apply,
             *project]
     for name in TABLE_STEPS:
         argv += ["--table", str(tables[name])]
+    for table in sorted((Path(table_dir) / sha256[:12]).glob(LIBRARY_TABLES)):
+        argv += ["--table", str(table)]
     steps.append(Step("name-tables", LABELS["name-tables"],
                       argv + ["--target-pe", exe, *heap, *write], True))
 
@@ -196,7 +216,7 @@ def select(steps, only=None, skip=()):
 
 
 def check_tables(steps, table_dir, sha256):
-    """A name-tables run needs both tables on disk or generated in this run."""
+    """A name-tables run needs every table on disk or generated in this run."""
     selected = {step.name for step in steps if step.argv is not None}
     if "name-tables" not in selected:
         return []
@@ -282,6 +302,9 @@ def main(argv=None):
                          "Ghidra's own *_x64.fidbf)")
     ap.add_argument("--list", action="store_true",
                     help="print the planned commands and exit")
+    ap.add_argument("--max-heap", metavar="SIZE",
+                    help="JVM heap for every Ghidra step, e.g. 6g (default: the "
+                         "runtime's own, sized for a full analysis)")
     args = ap.parse_args(argv)
     only = _names(args.only, "--only", ap.error) if args.only else None
     skip = _names(args.skip, "--skip", ap.error)
@@ -306,9 +329,10 @@ def main(argv=None):
     program_path = args.program_path or spec.combined_program
     steps = select(plan(exe, manifest["sha256"], program_path, args.project_dir,
                         args.project_name, apply=args.apply, analyze=args.analyze,
-                        create_project=args.create_project, max_heap=spec.max_heap,
+                        create_project=args.create_project,
+                        max_heap=args.max_heap or spec.max_heap,
                         databases=databases, refresh_tables=args.refresh_tables,
-                        table_dir=TABLE_DIR),
+                        table_dir=TABLE_DIR, name_suffix=spec.name_suffix),
                    only, skip)
     missing = check_tables(steps, TABLE_DIR, manifest["sha256"])
     if missing:
