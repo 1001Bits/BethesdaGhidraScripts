@@ -10,10 +10,10 @@
     "version": "0.3"
   },
   "ghidra": {
-    "asset": "ghidra_12.1.2_PUBLIC_20260605.zip",
-    "release_tag": "Ghidra_12.1.2_build",
-    "sha256": "b62e81a0390618466c019c60d8c2f796ced2509c4c1aea4a37644a77272cf99d",
-    "version": "12.1.2"
+    "asset": "ghidra_12.2_PUBLIC_20261016.zip",
+    "release_tag": "Ghidra_12.2_build",
+    "sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+    "version": "12.2"
   },
   "llvm": {
     "release_tag": "llvmorg-20.1.8",

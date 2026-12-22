@@ -601,6 +601,17 @@ def test_toolchain_lock_matches_launcher_and_requirements():
     assert requirements == set(run.PYTHON_LOCK_REQUIREMENTS)
 
 
+def test_every_locked_package_is_checked_before_pyghidra_starts():
+    # PyGhidra 3.2.0 imports typing_extensions, and --no-deps means pip will
+    # not add it: a locked package the launcher does not check stays missing.
+    locked = {requirement.split("==", 1)[0].lower()
+              for requirement in run.PYTHON_LOCK_REQUIREMENTS}
+    checked = {requirement.split("==", 1)[0].lower()
+               for requirement in run.REQUIRED_PACKAGES.values()}
+    assert "typing_extensions" in locked
+    assert locked == checked
+
+
 def test_python_runtime_matrix_and_jpype_bridge_are_explicit():
     assert run._python_compatibility_error((3, 11), 2 ** 63) is None
     assert run._python_compatibility_error((3, 14), 2 ** 63) is None

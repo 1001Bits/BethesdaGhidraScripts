@@ -223,6 +223,7 @@ class FunctionDefinitionDataType(DataType):
 
 
 class DataTypeConflictHandler(object):
+    DEFAULT_HANDLER = 'DEFAULT'
     REPLACE_HANDLER = 'REPLACE'
 
 
@@ -585,8 +586,26 @@ class Program(object):
         return not self._open
 
 
+class FunctionRenameOption(object):
+    NO_CHANGE = 'NO_CHANGE'
+    RENAME_IF_DEFAULT = 'RENAME_IF_DEFAULT'
+    RENAME = 'RENAME'
+
+
 class ApplyFunctionSignatureCmd(object):
-    def __init__(self, address, fdef, source, *_rest):
+    """Takes only the argument lists Ghidra 12.2 has and has not deprecated.
+
+    12.2 removed (address, fdef, source, bool, bool).  Every call that still
+    used it failed, and the import only counted the failures.
+    """
+
+    def __init__(self, address, fdef, source, *rest):
+        if rest and not (len(rest) == 4 and rest[3] in (
+                FunctionRenameOption.NO_CHANGE,
+                FunctionRenameOption.RENAME_IF_DEFAULT,
+                FunctionRenameOption.RENAME)):
+            raise TypeError('No matching overloads found for constructor '
+                            'ApplyFunctionSignatureCmd')
         self.address, self.fdef, self.source = address, fdef, source
 
     def applyTo(self, program):
@@ -656,7 +675,8 @@ def install():
             'ghidra.app.cmd.disassemble', DisassembleCommand=DisassembleCommand),
         'ghidra.app.cmd.function': _module(
             'ghidra.app.cmd.function',
-            ApplyFunctionSignatureCmd=ApplyFunctionSignatureCmd),
+            ApplyFunctionSignatureCmd=ApplyFunctionSignatureCmd,
+            FunctionRenameOption=FunctionRenameOption),
         'ghidra.app.util': _module('ghidra.app.util'),
         'ghidra.app.util.cparser': _module('ghidra.app.util.cparser'),
         'ghidra.app.util.cparser.C': _module(

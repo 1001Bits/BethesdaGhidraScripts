@@ -820,7 +820,7 @@ GHIDRA_SCRIPT_HEADER = '''\
 
 from ghidra.program.model.symbol import SourceType, SymbolType
 from ghidra.app.cmd.disassemble import DisassembleCommand
-from ghidra.app.cmd.function import ApplyFunctionSignatureCmd
+from ghidra.app.cmd.function import ApplyFunctionSignatureCmd, FunctionRenameOption
 from ghidra.app.util.cparser.C import CParserUtils
 from ghidra.program.model.data import (
     StructureDataType, UnionDataType, EnumDataType, ArrayDataType, PointerDataType,
@@ -843,6 +843,14 @@ import sys
 
 dtm = currentProgram.getDataTypeManager()
 CONFLICT = DataTypeConflictHandler.REPLACE_HANDLER
+
+def _signature_cmd(addr, fdef, source_type):
+    """Keep the calling convention, and rename only a default-named function."""
+    return ApplyFunctionSignatureCmd(
+        addr, fdef, source_type, True, False,
+        DataTypeConflictHandler.DEFAULT_HANDLER,
+        FunctionRenameOption.RENAME_IF_DEFAULT)
+
 
 created = {}  # full_name -> DataType
 _created_by_leaf = {}  # leaf -> [DataType]; ambiguous leaves never auto-resolve
@@ -1306,7 +1314,7 @@ def apply_structured_sig(sd, func_name, addr, fm, source_type=SOURCE_VERIFIED):
         param_defs.append(ParameterDefinitionImpl(pname, pdt, ''))
     if param_defs:
         fdef.setArguments(param_defs)
-    cmd = ApplyFunctionSignatureCmd(addr, fdef, source_type, True, False)
+    cmd = _signature_cmd(addr, fdef, source_type)
     if not cmd.applyTo(currentProgram):
         # A rejected command used to be counted as an applied signature.
         raise RuntimeError('ApplyFunctionSignatureCmd failed for ' + func_name +
@@ -2248,7 +2256,7 @@ def _import_symbols():
                             try:
                                 func_def = CParserUtils.parseSignature(None, currentProgram, proto, True)
                                 if func_def:
-                                    cmd = ApplyFunctionSignatureCmd(addr, func_def, source_type, True, False)
+                                    cmd = _signature_cmd(addr, func_def, source_type)
                                     applied = bool(cmd.applyTo(currentProgram))
                             except (KeyboardInterrupt, SystemExit):
                                 raise
@@ -2259,7 +2267,7 @@ def _import_symbols():
                                     try:
                                         func_def = CParserUtils.parseSignature(None, currentProgram, proto_safe, True)
                                         if func_def:
-                                            cmd = ApplyFunctionSignatureCmd(addr, func_def, source_type, True, False)
+                                            cmd = _signature_cmd(addr, func_def, source_type)
                                             applied = bool(cmd.applyTo(currentProgram))
                                     except (KeyboardInterrupt, SystemExit):
                                         raise
@@ -2458,8 +2466,8 @@ def _import_vtable_names():
                                 pdt = resolve_type(ptype) or _PTR
                                 pdefs.append(ParameterDefinitionImpl(pname, pdt, ''))
                             fdef.setArguments(pdefs)
-                            if not ApplyFunctionSignatureCmd(func_addr, fdef,
-                                    SOURCE_VERIFIED, True, False).applyTo(currentProgram):
+                            if not _signature_cmd(func_addr, fdef,
+                                    SOURCE_VERIFIED).applyTo(currentProgram):
                                 vfunc_sig_fail += 1
                             else:
                                 vfunc_sig_applied += 1

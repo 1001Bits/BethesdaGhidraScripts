@@ -742,9 +742,12 @@ def _snapshot_sig(f):
 
 
 def _restore_sig(addr, snap, cp):
-    from ghidra.app.cmd.function import ApplyFunctionSignatureCmd
+    from ghidra.app.cmd.function import (
+        ApplyFunctionSignatureCmd, FunctionRenameOption)
     fdef, src = snap
-    ApplyFunctionSignatureCmd(addr, fdef, src, True, False).applyTo(cp)
+    ApplyFunctionSignatureCmd(
+        addr, fdef, src, True, False, DataTypeConflictHandler.DEFAULT_HANDLER,
+        FunctionRenameOption.RENAME_IF_DEFAULT).applyTo(cp)
 
 
 def run_sigconflict():

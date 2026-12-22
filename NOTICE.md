@@ -269,7 +269,7 @@ data, please open an issue on
   generate public-symbol PDBs from exported symbols. Pinned by
   `toolchain.lock.json` (v0.3, commit `2d84f49`). Not redistributed in the
   source bundle; only its generated PDB output feeds downstream tooling.
-- **JDK 21** (GPL v2 with Classpath Exception, when using OpenJDK
+- **JDK 25** (GPL v2 with Classpath Exception, when using OpenJDK
   distributions) — installed by the user manually if not present.
 
 These are fetched into local working directories (`tools/`,
