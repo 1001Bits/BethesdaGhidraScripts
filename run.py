@@ -17,6 +17,7 @@ import importlib.metadata
 import hashlib
 import os
 import platform
+import re
 import shutil
 import stat
 import subprocess
@@ -51,14 +52,14 @@ GHIDRA_PROJECT_NAME = "BethesdaGhidraScripts"
 STATE_FILE          = REPO_DIR / ".last_run_state"
 TOOLCHAIN_LOCK_FILE = REPO_DIR / "toolchain.lock.json"
 
-PINNED_GHIDRA_VERSION = "12.0.4"
+PINNED_GHIDRA_VERSION = "12.2"
 PINNED_STEAMLESS_VERSION = "3.1.0.5"
 PINNED_LLVM_VERSION = "20.1.8"
 PINNED_FAKEPDB_VERSION = "0.3"
 
 GHIDRA_RELEASES_URL = (
     "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/tags/"
-    "Ghidra_12.0.4_build")
+    "Ghidra_12.2_build")
 STEAMLESS_RELEASES_URL = (
     "https://api.github.com/repos/atom0s/Steamless/releases/tags/v3.1.0.5")
 LLVM_RELEASES_URL = (
@@ -67,8 +68,8 @@ FAKEPDB_RELEASES_URL = (
     "https://api.github.com/repos/Mixaill/FakePDB/releases/tags/v0.3")
 
 LOCKED_ASSET_DIGESTS = {
-    "ghidra_12.0.4_PUBLIC_20260303.zip":
-        "sha256:c3b458661d69e26e203d739c0c82d143cc8a4a29d9e571f099c2cf4bda62a120",
+    "ghidra_12.2_PUBLIC_20261016.zip":
+        "sha256:2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
     "Steamless.v3.1.0.5.-.by.atom0s.zip":
         "sha256:e3e2d22e098ff3fb359b2876aa2bed9596f0501e6ff588cbffae90a76d2dc4f5",
     "clang+llvm-20.1.8-x86_64-pc-windows-msvc.tar.xz":
@@ -115,27 +116,29 @@ def _require_supported_python():
 
 
 def _jpype_requirement(version_info=None):
-    # PyGhidra 3.0.2 pins JPype 1.5.2, whose published wheels stop at
-    # CPython 3.13.  JPype 1.7.1 fixes the 1.6.0 Windows import race and is
-    # the tested compatibility bridge for CPython 3.14.
+    # PyGhidra 3.2.0 accepts JPype 1.5.2 and later, except 1.6.0 and 1.7.0.
+    # The published 1.5.2 wheels stop at CPython 3.13.  JPype 1.7.1 fixes the
+    # 1.6.0 Windows import race and is the bridge for CPython 3.14.
     if _python_minor(version_info) >= (3, 14):
         return "JPype1==1.7.1"
     return "JPype1==1.5.2"
 
 
 PYTHON_LOCK_REQUIREMENTS = frozenset({
-    "pyghidra==3.0.2",
+    "pyghidra==3.2.0",
     "JPype1==1.5.2; python_version < '3.14'",
     "JPype1==1.7.1; python_version >= '3.14' and python_version < '3.15'",
     "packaging==25.0",
+    "typing_extensions==4.16.0",
     "capstone==5.0.6",
     "numpy==2.4.4",
 })
 
 REQUIRED_PACKAGES = {
-    "pyghidra": "pyghidra==3.0.2",
+    "pyghidra": "pyghidra==3.2.0",
     "jpype": _jpype_requirement(),
     "packaging": "packaging==25.0",
+    "typing_extensions": "typing_extensions==4.16.0",
     # capstone + numpy are only consumed by scripts/commonlibf4/run_bytesig_port.py
     # for the masked-retry pass that wildcards rel32 / rip-rel operands on
     # cross-build matches (AE -> OG / VR).  Without them the byte-sig port still
@@ -163,6 +166,7 @@ from fakepdb_tool import (  # noqa: E402
 from importer_binding import (  # noqa: E402
     ImporterBindingError,
     extract_target_manifests,
+    require_current_importer,
 )
 from ghidra_project import (  # noqa: E402
     PROJECT_LOCKED_EXIT,
@@ -195,6 +199,16 @@ def _header(msg):
     print(f"\n{'=' * 60}\n  {msg}\n{'=' * 60}")
 
 
+def _java_major(home):
+    """The JDK's major version from its ``release`` file, or None if unknown."""
+    try:
+        text = (home / "release").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    match = re.search(r'^JAVA_VERSION="(\d+)', text, re.MULTILINE)
+    return int(match.group(1)) if match else None
+
+
 def _configure_java_home_override():
     """Give PyGhidra a JDK without writing Ghidra's per-user settings.
 
@@ -202,7 +216,8 @@ def _configure_java_home_override():
     with ``-save``.  That writes ``java_home.save`` below the user's roaming
     profile, which is unnecessary global state and fails in restricted or
     portable environments.  Prefer an explicit override, then JAVA_HOME,
-    then the JDK that owns the ``java`` executable on PATH.
+    then the JDK that owns the ``java`` executable on PATH.  A JDK too old for
+    Ghidra is passed over.
     """
     java_name = "java.exe" if sys.platform == "win32" else "java"
     javac_name = "javac.exe" if sys.platform == "win32" else "javac"
@@ -212,15 +227,26 @@ def _configure_java_home_override():
     if path_java:
         candidates.append(str(Path(path_java).resolve().parent.parent))
 
+    minimum = int(_ghidra_property(GHIDRA_DIR, "application.java.min") or 0)
+    too_old = []
     for raw_home in candidates:
         if not raw_home:
             continue
         home = Path(raw_home).expanduser().resolve()
         if ((home / "bin" / java_name).is_file() and
                 (home / "bin" / javac_name).is_file()):
+            major = _java_major(home)
+            if major is not None and major < minimum:
+                too_old.append(f"JDK {major} in {home}")
+                continue
             os.environ["JAVA_HOME_OVERRIDE"] = str(home)
             return home
 
+    if too_old:
+        raise RuntimeError(
+            f"Ghidra {_ghidra_version(GHIDRA_DIR)} needs JDK {minimum} or "
+            f"later, but only found {', '.join(dict.fromkeys(too_old))}. "
+            f"Install JDK {minimum} and point JAVA_HOME at it.")
     if explicit:
         raise RuntimeError(
             f"JAVA_HOME_OVERRIDE does not name a usable JDK: {explicit}")
@@ -316,13 +342,17 @@ def _can_import(name):
 #  Status detection
 # =====================================================================
 
-def _ghidra_version(path):
+def _ghidra_property(path, name):
     props = path / "Ghidra" / "application.properties"
     if props.is_file():
         for line in props.read_text().splitlines():
-            if line.startswith("application.version="):
+            if line.startswith(name + "="):
                 return line.split("=", 1)[1]
     return None
+
+
+def _ghidra_version(path):
+    return _ghidra_property(path, "application.version")
 
 
 def _clang_version(executable=None):
@@ -555,9 +585,9 @@ def _ensure_python_packages(*, announce=False):
     if missing:
         print(f"  Installing: {', '.join(missing)} ...")
         # Every direct and transitive runtime dependency is listed explicitly
-        # in requirements.lock.txt.  --no-deps is intentional: PyGhidra 3.0.2
-        # hard-pins JPype 1.5.2, but CPython 3.14 requires our tested JPype
-        # 1.7.1 bridge because 1.5.2 has no cp314 wheel.
+        # in requirements.lock.txt.  --no-deps is intentional: PyGhidra 3.2.0
+        # accepts a range of JPype versions, and pip must not replace the
+        # locked one.
         command = [
             sys.executable, "-m", "pip", "install", "--quiet", "--no-deps",
             "--only-binary=:all:", *missing]
@@ -619,9 +649,12 @@ def setup_ghidra():
         if (ver != PINNED_GHIDRA_VERSION and
                 not os.environ.get("BGS_ALLOW_TOOLCHAIN_DRIFT")):
             raise RuntimeError(
-                f"Ghidra {ver} is installed, but this repository is pinned "
-                f"to {PINNED_GHIDRA_VERSION}. Set "
-                "BGS_ALLOW_TOOLCHAIN_DRIFT=1 only after running the tests.")
+                f"Ghidra {ver} is installed in {GHIDRA_DIR}, but this "
+                f"repository is pinned to {PINNED_GHIDRA_VERSION}. To upgrade, "
+                "rename or delete that folder (and unset GHIDRA_INSTALL_DIR if "
+                "you set it), then run this step again. To keep "
+                f"{ver} instead, set BGS_ALLOW_TOOLCHAIN_DRIFT=1, but only after "
+                "running the tests.")
         print(f"  Ghidra {ver} (installed)")
         return
 
@@ -631,7 +664,7 @@ def setup_ghidra():
         release = json.loads(resp.read())
 
     asset = next((a for a in release.get("assets", [])
-                  if a["name"] == "ghidra_12.0.4_PUBLIC_20260303.zip"), None)
+                  if a["name"] == "ghidra_12.2_PUBLIC_20261016.zip"), None)
     if not asset:
         print("  ERROR: no Ghidra zip found in pinned release")
         sys.exit(1)
@@ -1935,8 +1968,11 @@ def _ensure_importer_bound(suggested, import_script, pdir, pname, program_path):
     stores the imported bytes in the program database, so offer to recover it
     from the project rather than send the user hunting for a deleted file.
     """
+    bound = False
     try:
         extract_target_manifests(import_script)
+        bound = True
+        require_current_importer(import_script)
         return True
     except ImporterBindingError:
         pass
@@ -1944,12 +1980,19 @@ def _ensure_importer_bound(suggested, import_script, pdir, pname, program_path):
     entry = entry_for_importer(suggested)
     print()
     print("-" * 60)
-    print(f"  {suggested} is not bound to a game build")
-    print("-" * 60)
-    print("  It records no TARGET_MANIFESTS, so there is no way to check it was")
-    print("  generated for this program.  Applying it unchecked could stamp")
-    print("  thousands of confidently wrong names, so it has to be regenerated")
-    print("  against the exact executable this program was imported from.")
+    if bound:
+        print(f"  {suggested} was generated for an older Ghidra")
+        print("-" * 60)
+        print("  Every function signature in it would fail on Ghidra 12.2, so it")
+        print("  has to be regenerated against the exact executable this program")
+        print("  was imported from.")
+    else:
+        print(f"  {suggested} is not bound to a game build")
+        print("-" * 60)
+        print("  It records no TARGET_MANIFESTS, so there is no way to check it was")
+        print("  generated for this program.  Applying it unchecked could stamp")
+        print("  thousands of confidently wrong names, so it has to be regenerated")
+        print("  against the exact executable this program was imported from.")
     print()
 
     exe_present = bool(entry) and _version_status(entry)[0]

@@ -180,6 +180,20 @@ def test_normalised_copies_never_reach_the_importer_globals(enrich):
     assert importer_globals["_ACTIVE_TARGET"]["sha256"] == "a" * 64
 
 
+def test_symbols_phase_refuses_an_importer_made_for_an_older_ghidra(
+        enrich, tmp_path, monkeypatch):
+    module, fg, bind = enrich
+    program = bind(fg.Program(_manifest()))
+    old = tmp_path / "CommonLibImport_CLVR_VR.py"
+    old.write_text(
+        "cmd = ApplyFunctionSignatureCmd(addr, fdef, source_type, True, False)\n"
+        "run()\n", encoding="utf-8")
+    monkeypatch.setattr(module, "IMPORT_PATH", str(old))
+    with pytest.raises(ValueError, match="before 12.2"):
+        module.run_symbols()
+    assert program.transactions == []
+
+
 def test_symbols_phase_refuses_a_different_executable(enrich):
     module, fg, bind = enrich
     program = bind(fg.Program(_manifest(sha="b" * 64)))

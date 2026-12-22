@@ -64,6 +64,7 @@ from binary_identity import (  # noqa: E402
     verify_ghidra_program,
 )
 from pyghidra_result import (end_outer_transaction,  # noqa: E402
+                             ghidra_script,
                              require_driver_completion)
 
 
@@ -336,7 +337,6 @@ def _run_analysis(project, manifest: dict, monitor, label: str) -> None:
 
 def _run_unwind(project, manifest: dict, monitor) -> None:
     import java.lang
-    import pyghidra
 
     consumer = java.lang.Object()
     program = _open_target(project, manifest, consumer, monitor, update=True)
@@ -344,7 +344,7 @@ def _run_unwind(project, manifest: dict, monitor) -> None:
     try:
         _analysis_idle(program)
         os.environ["BGS_ENRICH_APPLY"] = "go"
-        stdout, stderr = pyghidra.ghidra_script(
+        stdout, stderr = ghidra_script(
             CORE_DIR / "pe_unwind_enrich.py", project, program,
             echo_stdout=False, echo_stderr=False)
         if stdout:
@@ -377,7 +377,6 @@ def _run_ckpe(project, manifest: dict, monitor, *, apply: bool,
               ckpe_root: Path) -> None:
     """Run the exact FO4 CKPE Python-3 driver and save only on apply."""
     import java.lang
-    import pyghidra
     from pyghidra_result import require_script_success
 
     if not ckpe_root.is_dir():
@@ -391,7 +390,7 @@ def _run_ckpe(project, manifest: dict, monitor, *, apply: bool,
         _analysis_idle(program)
         os.environ["BGS_CKPE_ROOT"] = str(ckpe_root.resolve())
         os.environ["BGS_CKPE_APPLY"] = "go" if apply else "dry"
-        stdout, stderr = pyghidra.ghidra_script(
+        stdout, stderr = ghidra_script(
             SCRIPT_DIR / "apply_fallout4_ckpe_evidence.py",
             project, program, echo_stdout=False, echo_stderr=False)
         if stdout:

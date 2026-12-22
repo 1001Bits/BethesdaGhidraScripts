@@ -20,7 +20,8 @@ SCRIPT_PATH = REPO_DIR / "ghidrascripts" / "CommonLibImport_SF.py"
 CORE_DIR    = REPO_DIR / "scripts" / "core"
 sys.path.insert(0, str(CORE_DIR))
 from importer_binding import ImporterBindingError, verify_importer_for_program
-from pyghidra_result import end_outer_transaction, require_script_success
+from pyghidra_result import (end_outer_transaction, ghidra_script,
+                             require_script_success)
 from ghidra_project import (find_program_by_name, open_program,
                             open_user_project)
 
@@ -87,7 +88,7 @@ def main():
             tx = program.startTransaction("Atomic " + script_path.name)
             commit = False
             try:
-                stdout, stderr = pyghidra.ghidra_script(
+                stdout, stderr = ghidra_script(
                     script_path, project, program,
                     echo_stdout=True, echo_stderr=True)
                 require_script_success(stderr, script_path.name)

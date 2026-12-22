@@ -35,6 +35,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from layout_diff import plan_cascade_fix  # noqa: E402
 from gen_tuples import normalize_namespace  # noqa: E402
 from clvr_config import IMPORT_PATH, SCRIPT_DIR, TYPES_CAT  # noqa: E402
+sys.path.append(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, 'core'))
+from importer_binding import require_current_importer  # noqa: E402
 
 CONFLICT_REPORT = os.path.join(SCRIPT_DIR, 'conflict_report.py')
 PLAN_CSV = os.environ.get('CLVR_PLAN', IMPORT_PATH + '.apply_plan.csv')
@@ -92,6 +95,7 @@ def _load_generated_ns():
     address gates (_checked_rva / _ensure_function / _import_vtable_names),
     which are inert while no target is bound.
     """
+    require_current_importer(IMPORT_PATH)
     with open(IMPORT_PATH, 'r') as f:
         text = f.read()
     cut = text.rfind('\nrun()')
@@ -742,9 +746,12 @@ def _snapshot_sig(f):
 
 
 def _restore_sig(addr, snap, cp):
-    from ghidra.app.cmd.function import ApplyFunctionSignatureCmd
+    from ghidra.app.cmd.function import (
+        ApplyFunctionSignatureCmd, FunctionRenameOption)
     fdef, src = snap
-    ApplyFunctionSignatureCmd(addr, fdef, src, True, False).applyTo(cp)
+    ApplyFunctionSignatureCmd(
+        addr, fdef, src, True, False, DataTypeConflictHandler.DEFAULT_HANDLER,
+        FunctionRenameOption.RENAME_IF_DEFAULT).applyTo(cp)
 
 
 def run_sigconflict():

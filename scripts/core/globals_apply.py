@@ -130,7 +130,7 @@ def run():
     except ReviewQueueError as exc:
         if APPLY:
             # A refusal while applying is a FAILURE: raising reaches the
-            # launcher as stderr, so it rolls back and reports FAIL.
+            # launcher as an error, so it rolls back and reports FAIL.
             raise
         print('globals-apply: REFUSED: %s' % exc)
         return
