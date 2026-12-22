@@ -1277,6 +1277,31 @@ def _finish_pass(pass_name, total):
             (messages[0] if messages else '?'))
 
 
+_FIRST_SIG_ERROR = {}
+
+
+def _note_signature_error(pass_name, what):
+    """Keep a pass's first signature error for _check_signatures.  PyGhidra
+    drops the script's printed lines when the script raises."""
+    error = sys.exc_info()[1]
+    reason = (type(error).__name__ + ': ' + str(error)[:200] if error is not None
+              else 'Ghidra rejected it')
+    _FIRST_SIG_ERROR.setdefault(pass_name, str(what)[:120] + ': ' + reason)
+
+
+def _check_signatures(pass_name, applied, kept, failed):
+    """Raise when a pass lost its signatures, as after a Ghidra API change.
+
+    A repeat import applies none either: the good ones are already there
+    (*kept*) and only prototypes that always fail are tried again.
+    """
+    if not applied and failed > kept and failed > _failure_budget(failed):
+        raise RuntimeError(
+            pass_name + ': no function signature applied and ' + str(failed) +
+            ' failed; rolling back the whole import. First: ' +
+            _FIRST_SIG_ERROR.get(pass_name, '?'))
+
+
 def _failure_summary():
     if not _PASS_FAILURES:
         return 'no per-symbol failures'
@@ -2246,6 +2271,7 @@ def _import_symbols():
                             raise
                         except:
                             count_sig_fail += 1
+                            _note_signature_error('Primary symbols', final_name)
                             if count_sig_fail <= 20:
                                 print('SIG FAIL: ' + final_name + ': ' +
                                       str(sys.exc_info()[1])[:120])
@@ -2260,7 +2286,8 @@ def _import_symbols():
                                     applied = bool(cmd.applyTo(currentProgram))
                             except (KeyboardInterrupt, SystemExit):
                                 raise
-                            except: pass
+                            except:
+                                _note_signature_error('Primary symbols', proto)
                             if not applied:
                                 proto_safe = sanitize_unknown_types(proto)
                                 if proto_safe != proto:
@@ -2276,6 +2303,7 @@ def _import_symbols():
                                 count_sig += 1
                             else:
                                 count_sig_fail += 1
+                                _note_signature_error('Primary symbols', proto)
                                 if count_sig_fail <= 20:
                                     print('SIG FAIL: ' + proto[:120])
                     count_func += 1
@@ -2294,6 +2322,7 @@ def _import_symbols():
     if count_sanitized:
         print('Decorated names sanitised (full text kept in plate comment): ' +
               str(count_sanitized))
+    _check_signatures('Primary symbols', count_sig, count_sig_user_kept, count_sig_fail)
     _finish_pass('Primary symbols', count_attempted)
 
 
@@ -2352,6 +2381,7 @@ def _import_vtable_names():
     shared_conflicts = 0
     vfunc_sig_applied = 0
     vfunc_sig_fail = 0
+    vfunc_sig_kept_at = set(); vfunc_sig_fail_at = set()
 
     def _read_vfunc(vtbl_addr, slot_off):
         ptr_addr = vtbl_addr.add((slot_off // 8) * ptr_size)
@@ -2447,7 +2477,9 @@ def _import_vtable_names():
                 claims = vfunc_claims.get(func_addr.getOffset(), [])
                 claim_sigs = set(repr((c[2], c[3])) for c in claims if c[2] is not None and c[3] is not None)
                 if slot_ret is not None and slot_params is not None and len(claim_sigs) <= 1:
-                    if not _signature_is_authoritative(func):
+                    if _signature_is_authoritative(func):
+                        vfunc_sig_kept_at.add(func_addr.getOffset())
+                    else:
                         try:
                             fdef = FunctionDefinitionDataType(CategoryPath('/'), slot_name, dtm)
                             if ptr_size == 4:
@@ -2469,10 +2501,16 @@ def _import_vtable_names():
                             if not _signature_cmd(func_addr, fdef,
                                     SOURCE_VERIFIED).applyTo(currentProgram):
                                 vfunc_sig_fail += 1
+                                vfunc_sig_fail_at.add(func_addr.getOffset())
+                                _note_signature_error('Virtual functions',
+                                                      class_full_name + '::' + slot_name)
                             else:
                                 vfunc_sig_applied += 1
                         except Exception:
                             vfunc_sig_fail += 1
+                            vfunc_sig_fail_at.add(func_addr.getOffset())
+                            _note_signature_error('Virtual functions',
+                                                  class_full_name + '::' + slot_name)
             except Exception:
                 read_fail += 1
     print('Named {} virtual functions from vtable addresses'.format(named_vfuncs))
@@ -2480,6 +2518,8 @@ def _import_vtable_names():
         vtbl_found, vtbl_not_found, read_fail, no_func, already_named, id_comments_added, shared_conflicts))
     print('  vfunc signatures applied={} failed={}'.format(
         vfunc_sig_applied, vfunc_sig_fail))
+    _check_signatures('Virtual functions', vfunc_sig_applied,
+                      len(vfunc_sig_kept_at), len(vfunc_sig_fail_at))
 
     # Second pass: walk VTABLE_ labels without struct definitions
     handled_labels = set()
@@ -2602,7 +2642,7 @@ def _import_fallback_symbols():
 
     print('Applying ' + str(len(FALLBACK_SYMBOLS)) + ' fallback symbols...')
     count_applied = count_skipped = count_invalid = 0
-    count_fb_sig = count_fb_sig_fail = 0
+    count_fb_sig = count_fb_sig_fail = count_fb_sig_kept = 0
     count_attempted = count_sanitized = count_sig_user_kept = 0
 
     for s in FALLBACK_SYMBOLS:
@@ -2675,7 +2715,9 @@ def _import_fallback_symbols():
             if sd and sig_target is not None:
                 if _signature_is_user_defined(sig_target):
                     count_sig_user_kept += 1
-                elif not _signature_is_authoritative(sig_target):
+                elif _signature_is_authoritative(sig_target):
+                    count_fb_sig_kept += 1
+                else:
                     try:
                         apply_structured_sig(sd, sname, addr, fm, source_type)
                         count_fb_sig += 1
@@ -2683,6 +2725,7 @@ def _import_fallback_symbols():
                         raise
                     except:
                         count_fb_sig_fail += 1
+                        _note_signature_error('Fallback symbols', sname)
                         if count_fb_sig_fail <= 20:
                             print('FALLBACK SIG FAIL: ' + sname + ': ' +
                                   str(sys.exc_info()[1])[:120])
@@ -2724,6 +2767,8 @@ def _import_fallback_symbols():
         print('Fallback signatures applied: ' + str(count_fb_sig) + ', failed: ' +
               str(count_fb_sig_fail) + ', USER_DEFINED prototypes kept: ' +
               str(count_sig_user_kept))
+    _check_signatures('Fallback symbols', count_fb_sig,
+                      count_fb_sig_kept + count_sig_user_kept, count_fb_sig_fail)
     _finish_pass('Fallback symbols', count_attempted)
 
 '''
