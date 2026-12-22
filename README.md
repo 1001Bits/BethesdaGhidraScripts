@@ -173,9 +173,10 @@ at it. To upgrade a checkout that used an older Ghidra:
 1. Copy your `ghidraprojects/` folder. Ghidra 12.2 converts a project the first
    time a step saves it, and older versions cannot open it afterwards.
 2. Rename or delete `tools/ghidra`, then run option **1** to install Ghidra 12.2.
-3. Run option **4** to regenerate the import scripts before you import a program
-   again. Scripts generated for an older Ghidra are refused. A program that is
-   already imported does not need this.
+3. Run option **4** to regenerate the import scripts before you next apply one.
+   The menu and the command-line launchers refuse a script generated for an older
+   Ghidra. Run directly in Ghidra's Script Manager, it would lose every function
+   signature.
 
 For a manual dependency install, preserve the lock's no-resolution rule:
 

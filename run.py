@@ -53,7 +53,6 @@ STATE_FILE          = REPO_DIR / ".last_run_state"
 TOOLCHAIN_LOCK_FILE = REPO_DIR / "toolchain.lock.json"
 
 PINNED_GHIDRA_VERSION = "12.2"
-MIN_JAVA_VERSION = 25  # application.java.min in Ghidra 12.2
 PINNED_STEAMLESS_VERSION = "3.1.0.5"
 PINNED_LLVM_VERSION = "20.1.8"
 PINNED_FAKEPDB_VERSION = "0.3"
@@ -167,6 +166,7 @@ from fakepdb_tool import (  # noqa: E402
 from importer_binding import (  # noqa: E402
     ImporterBindingError,
     extract_target_manifests,
+    require_current_importer,
 )
 from ghidra_project import (  # noqa: E402
     PROJECT_LOCKED_EXIT,
@@ -227,6 +227,7 @@ def _configure_java_home_override():
     if path_java:
         candidates.append(str(Path(path_java).resolve().parent.parent))
 
+    minimum = int(_ghidra_property(GHIDRA_DIR, "application.java.min") or 0)
     too_old = []
     for raw_home in candidates:
         if not raw_home:
@@ -235,7 +236,7 @@ def _configure_java_home_override():
         if ((home / "bin" / java_name).is_file() and
                 (home / "bin" / javac_name).is_file()):
             major = _java_major(home)
-            if major is not None and major < MIN_JAVA_VERSION:
+            if major is not None and major < minimum:
                 too_old.append(f"JDK {major} in {home}")
                 continue
             os.environ["JAVA_HOME_OVERRIDE"] = str(home)
@@ -243,9 +244,9 @@ def _configure_java_home_override():
 
     if too_old:
         raise RuntimeError(
-            f"Ghidra {PINNED_GHIDRA_VERSION} needs JDK {MIN_JAVA_VERSION} or "
+            f"Ghidra {_ghidra_version(GHIDRA_DIR)} needs JDK {minimum} or "
             f"later, but only found {', '.join(dict.fromkeys(too_old))}. "
-            f"Install JDK {MIN_JAVA_VERSION} and point JAVA_HOME at it.")
+            f"Install JDK {minimum} and point JAVA_HOME at it.")
     if explicit:
         raise RuntimeError(
             f"JAVA_HOME_OVERRIDE does not name a usable JDK: {explicit}")
@@ -341,13 +342,17 @@ def _can_import(name):
 #  Status detection
 # =====================================================================
 
-def _ghidra_version(path):
+def _ghidra_property(path, name):
     props = path / "Ghidra" / "application.properties"
     if props.is_file():
         for line in props.read_text().splitlines():
-            if line.startswith("application.version="):
+            if line.startswith(name + "="):
                 return line.split("=", 1)[1]
     return None
+
+
+def _ghidra_version(path):
+    return _ghidra_property(path, "application.version")
 
 
 def _clang_version(executable=None):
@@ -1963,8 +1968,11 @@ def _ensure_importer_bound(suggested, import_script, pdir, pname, program_path):
     stores the imported bytes in the program database, so offer to recover it
     from the project rather than send the user hunting for a deleted file.
     """
+    bound = False
     try:
         extract_target_manifests(import_script)
+        bound = True
+        require_current_importer(import_script)
         return True
     except ImporterBindingError:
         pass
@@ -1972,12 +1980,19 @@ def _ensure_importer_bound(suggested, import_script, pdir, pname, program_path):
     entry = entry_for_importer(suggested)
     print()
     print("-" * 60)
-    print(f"  {suggested} is not bound to a game build")
-    print("-" * 60)
-    print("  It records no TARGET_MANIFESTS, so there is no way to check it was")
-    print("  generated for this program.  Applying it unchecked could stamp")
-    print("  thousands of confidently wrong names, so it has to be regenerated")
-    print("  against the exact executable this program was imported from.")
+    if bound:
+        print(f"  {suggested} was generated for an older Ghidra")
+        print("-" * 60)
+        print("  Every function signature in it would fail on Ghidra 12.2, so it")
+        print("  has to be regenerated against the exact executable this program")
+        print("  was imported from.")
+    else:
+        print(f"  {suggested} is not bound to a game build")
+        print("-" * 60)
+        print("  It records no TARGET_MANIFESTS, so there is no way to check it was")
+        print("  generated for this program.  Applying it unchecked could stamp")
+        print("  thousands of confidently wrong names, so it has to be regenerated")
+        print("  against the exact executable this program was imported from.")
     print()
 
     exe_present = bool(entry) and _version_status(entry)[0]
