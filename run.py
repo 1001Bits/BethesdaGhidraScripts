@@ -17,6 +17,7 @@ import importlib.metadata
 import hashlib
 import os
 import platform
+import re
 import shutil
 import stat
 import subprocess
@@ -52,6 +53,7 @@ STATE_FILE          = REPO_DIR / ".last_run_state"
 TOOLCHAIN_LOCK_FILE = REPO_DIR / "toolchain.lock.json"
 
 PINNED_GHIDRA_VERSION = "12.2"
+MIN_JAVA_VERSION = 25  # application.java.min in Ghidra 12.2
 PINNED_STEAMLESS_VERSION = "3.1.0.5"
 PINNED_LLVM_VERSION = "20.1.8"
 PINNED_FAKEPDB_VERSION = "0.3"
@@ -197,6 +199,16 @@ def _header(msg):
     print(f"\n{'=' * 60}\n  {msg}\n{'=' * 60}")
 
 
+def _java_major(home):
+    """The JDK's major version from its ``release`` file, or None if unknown."""
+    try:
+        text = (home / "release").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    match = re.search(r'^JAVA_VERSION="(\d+)', text, re.MULTILINE)
+    return int(match.group(1)) if match else None
+
+
 def _configure_java_home_override():
     """Give PyGhidra a JDK without writing Ghidra's per-user settings.
 
@@ -204,7 +216,8 @@ def _configure_java_home_override():
     with ``-save``.  That writes ``java_home.save`` below the user's roaming
     profile, which is unnecessary global state and fails in restricted or
     portable environments.  Prefer an explicit override, then JAVA_HOME,
-    then the JDK that owns the ``java`` executable on PATH.
+    then the JDK that owns the ``java`` executable on PATH.  A JDK too old for
+    Ghidra is passed over.
     """
     java_name = "java.exe" if sys.platform == "win32" else "java"
     javac_name = "javac.exe" if sys.platform == "win32" else "javac"
@@ -214,15 +227,25 @@ def _configure_java_home_override():
     if path_java:
         candidates.append(str(Path(path_java).resolve().parent.parent))
 
+    too_old = []
     for raw_home in candidates:
         if not raw_home:
             continue
         home = Path(raw_home).expanduser().resolve()
         if ((home / "bin" / java_name).is_file() and
                 (home / "bin" / javac_name).is_file()):
+            major = _java_major(home)
+            if major is not None and major < MIN_JAVA_VERSION:
+                too_old.append(f"JDK {major} in {home}")
+                continue
             os.environ["JAVA_HOME_OVERRIDE"] = str(home)
             return home
 
+    if too_old:
+        raise RuntimeError(
+            f"Ghidra {PINNED_GHIDRA_VERSION} needs JDK {MIN_JAVA_VERSION} or "
+            f"later, but only found {', '.join(dict.fromkeys(too_old))}. "
+            f"Install JDK {MIN_JAVA_VERSION} and point JAVA_HOME at it.")
     if explicit:
         raise RuntimeError(
             f"JAVA_HOME_OVERRIDE does not name a usable JDK: {explicit}")
@@ -621,9 +644,12 @@ def setup_ghidra():
         if (ver != PINNED_GHIDRA_VERSION and
                 not os.environ.get("BGS_ALLOW_TOOLCHAIN_DRIFT")):
             raise RuntimeError(
-                f"Ghidra {ver} is installed, but this repository is pinned "
-                f"to {PINNED_GHIDRA_VERSION}. Set "
-                "BGS_ALLOW_TOOLCHAIN_DRIFT=1 only after running the tests.")
+                f"Ghidra {ver} is installed in {GHIDRA_DIR}, but this "
+                f"repository is pinned to {PINNED_GHIDRA_VERSION}. To upgrade, "
+                "rename or delete that folder (and unset GHIDRA_INSTALL_DIR if "
+                "you set it), then run this step again. To keep "
+                f"{ver} instead, set BGS_ALLOW_TOOLCHAIN_DRIFT=1, but only after "
+                "running the tests.")
         print(f"  Ghidra {ver} (installed)")
         return
 

@@ -46,6 +46,7 @@ from review_queue import (GLOBALS, MINER_SPECS, merge_review_queue,
                           program_tag, queue_paths)
 from target_pe import ENV_TARGET_PE, select_target_pe
 from pyghidra_result import (PyGhidraScriptNoOp, end_outer_transaction,
+                             ghidra_script,
                              require_driver_completion,
                              require_script_success)
 
@@ -424,7 +425,7 @@ def main():
                         t0 = time.time()
                         report = {}
                         rc = _run_driver(
-                            pyghidra.ghidra_script, project, program, driver,
+                            ghidra_script, project, program, driver,
                             apply=apply, pass_no=pass_no, monitor=monitor,
                             queues=queues, report=report)
                         dt = time.time() - t0

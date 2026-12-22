@@ -39,6 +39,7 @@ GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / 
 CORE_DIR   = REPO_DIR / "scripts" / "core"
 sys.path.insert(0, str(CORE_DIR))
 from pyghidra_result import (end_outer_transaction,
+                             ghidra_script,
                              require_driver_completion,
                              require_script_success)
 from binary_identity import verify_ghidra_program
@@ -184,7 +185,7 @@ def main():
             os.environ[ENV_TARGET_PE] = str(executable)
             print(f"Running {args.driver} via pyghidra "
                   f"({'APPLY' if applying else 'dry-run / read-only'})...")
-            ok = run_driver(pyghidra.ghidra_script, project, program,
+            ok = run_driver(ghidra_script, project, program,
                             args.driver, applying=applying, monitor=monitor)
             print("Done." if ok else "FAILED.")
         finally:

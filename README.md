@@ -168,9 +168,14 @@ Here, “3.11 through 3.14” refers to the **CPython** version; the automatical
 installed Ghidra version is separately locked to 12.2.
 
 Ghidra 12.2 needs **JDK 25** or later. Install it yourself and point `JAVA_HOME`
-at it. Ghidra 12.2 also converts a project made by an older version the first
-time a step saves it, and older versions cannot open that project afterwards, so
-copy an existing `ghidraprojects/` folder first.
+at it. To upgrade a checkout that used an older Ghidra:
+
+1. Copy your `ghidraprojects/` folder. Ghidra 12.2 converts a project the first
+   time a step saves it, and older versions cannot open it afterwards.
+2. Rename or delete `tools/ghidra`, then run option **1** to install Ghidra 12.2.
+3. Run option **4** to regenerate the import scripts before you import a program
+   again. Scripts generated for an older Ghidra are refused. A program that is
+   already imported does not need this.
 
 For a manual dependency install, preserve the lock's no-resolution rule:
 

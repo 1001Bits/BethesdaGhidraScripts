@@ -76,3 +76,26 @@ def test_accepts_only_matching_identity(tmp_path):
     assert importer_binding.accepts_manifest(path, _manifest())
     with pytest.raises(importer_binding.ImporterBindingError, match="mismatch"):
         importer_binding.accepts_manifest(path, _manifest("b" * 64))
+
+
+@pytest.mark.parametrize("call", [
+    "cmd = ApplyFunctionSignatureCmd(addr, fdef, source_type, True, False)",
+    "if not ApplyFunctionSignatureCmd(func_addr, fdef,\n        SOURCE_VERIFIED, True, False).applyTo(p): pass",
+])
+def test_refuses_to_run_an_importer_made_for_an_older_ghidra(tmp_path, call):
+    path = tmp_path / "CommonLibImport_SF.py"
+    path.write_text(call + "\n", encoding="utf-8")
+    with pytest.raises(importer_binding.ImporterBindingError,
+                       match="before 12.2") as exc:
+        importer_binding.require_current_importer(path)
+    assert "option 4" in str(exc.value)
+    with pytest.raises(importer_binding.ImporterBindingError, match="before 12.2"):
+        importer_binding.verify_importer_for_program(path, None)
+
+
+def test_runs_an_importer_from_the_current_generator(tmp_path):
+    from ghidra_import_gen import GHIDRA_SCRIPT_HEADER
+    path = tmp_path / "CommonLibImport_SF.py"
+    path.write_text(GHIDRA_SCRIPT_HEADER, encoding="utf-8")
+    assert "ApplyFunctionSignatureCmd(" in GHIDRA_SCRIPT_HEADER
+    importer_binding.require_current_importer(path)

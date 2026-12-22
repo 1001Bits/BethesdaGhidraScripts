@@ -484,6 +484,45 @@ def test_java_override_rejects_invalid_explicit_home(tmp_path, monkeypatch):
         run._configure_java_home_override()
 
 
+def _fake_jdk(home, version):
+    suffix = ".exe" if run.sys.platform == "win32" else ""
+    (home / "bin").mkdir(parents=True)
+    for tool in ("java", "javac"):
+        (home / "bin" / (tool + suffix)).write_text("", encoding="ascii")
+    (home / "release").write_text(
+        'IMPLEMENTOR="Test"\nJAVA_VERSION="{}"\n'.format(version), encoding="ascii")
+    return home
+
+
+def test_java_override_passes_over_a_jdk_too_old_for_ghidra(tmp_path, monkeypatch):
+    old = _fake_jdk(tmp_path / "jdk-21", "21.0.12")
+    new = _fake_jdk(tmp_path / "jdk-25", "25.0.5")
+    suffix = ".exe" if run.sys.platform == "win32" else ""
+    monkeypatch.delenv("JAVA_HOME_OVERRIDE", raising=False)
+    monkeypatch.setenv("JAVA_HOME", str(old))
+    monkeypatch.setattr(
+        run.shutil, "which", lambda _name: str(new / "bin" / ("java" + suffix)))
+    assert run._configure_java_home_override() == new.resolve()
+
+    monkeypatch.delenv("JAVA_HOME_OVERRIDE")
+    monkeypatch.setattr(run.shutil, "which", lambda _name: None)
+    with pytest.raises(RuntimeError, match="needs JDK 25 or later.*JDK 21 in"):
+        run._configure_java_home_override()
+
+
+def test_setup_says_how_to_replace_an_older_ghidra(tmp_path, monkeypatch):
+    ghidra = tmp_path / "tools" / "ghidra"
+    (ghidra / "Ghidra").mkdir(parents=True)
+    (ghidra / "Ghidra" / "application.properties").write_text(
+        "application.version=12.1.2\n", encoding="ascii")
+    monkeypatch.setattr(run, "GHIDRA_DIR", ghidra)
+    monkeypatch.delenv("BGS_ALLOW_TOOLCHAIN_DRIFT", raising=False)
+    with pytest.raises(RuntimeError) as exc:
+        run.setup_ghidra()
+    assert str(ghidra) in str(exc.value)
+    assert "rename or delete that folder" in str(exc.value)
+
+
 def test_interactive_cli_propagates_workflow_failure(monkeypatch):
     monkeypatch.setattr(run, "_require_supported_python", lambda: None)
     monkeypatch.setattr(run, "_configure_utf8_console", lambda: None)

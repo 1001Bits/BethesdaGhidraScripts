@@ -153,9 +153,11 @@ from steamless import ensure_unpacked as _ensure_unpacked_impl  # noqa: E402
 from importer_binding import (  # noqa: E402
     ImporterBindingError,
     accepts_manifest as _importer_accepts_manifest,
+    require_current_importer,
 )
 from pyghidra_result import (  # noqa: E402
     end_outer_transaction,
+    ghidra_script,
     require_script_success,
 )
 
@@ -480,7 +482,6 @@ def _run_one(project, game, version, binary, script_path, monitor,
     import ghidra
     import java.io
     import java.lang
-    import pyghidra
 
     root_folder = project.getProjectData().getRootFolder()
     folder = _get_folder(root_folder, game, version)
@@ -589,13 +590,14 @@ def _run_one(project, game, version, binary, script_path, monitor,
         if action == "skip":
             print("Exact importer already applied; verifying without re-applying.")
             return _verify(program, game, version)
+        require_current_importer(script_path)
 
         print(f"Running {script_path.name} ...")
         outer_tx = program.startTransaction(
             "Atomic CommonLib importer " + script_path.name)
         commit = False
         try:
-            stdout, stderr = pyghidra.ghidra_script(
+            stdout, stderr = ghidra_script(
                 script_path, project, program,
                 echo_stdout=False, echo_stderr=False)
             stdout = _filter_noise(stdout)

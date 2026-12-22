@@ -34,6 +34,11 @@ _WHY_BOUND = (
 )
 
 
+# The constructor Ghidra 12.2 removed, as importers generated before that call it.
+_REMOVED_SIGNATURE_CALL = re.compile(
+    r"ApplyFunctionSignatureCmd\([^()]*,\s*True,\s*False\)")
+
+
 def _regenerate_hint(path: Path) -> str:
     """How to produce a properly bound importer, naming the exact staging dir."""
     target = target_for_importer(path.name)
@@ -153,6 +158,22 @@ def accepts_manifest(script_path: str | Path,
         "importer target mismatch: " + "; ".join(reasons[:8]))
 
 
+def require_current_importer(script_path: str | Path) -> None:
+    """Refuse to run an importer whose signatures would all fail on Ghidra 12.2.
+
+    Such an importer only counts the failures, so its import would be saved as a
+    success.  Call this just before running one: a program that already has the
+    importer's names and types does not need a new script.
+    """
+    path = Path(script_path)
+    if _REMOVED_SIGNATURE_CALL.search(path.read_text(encoding="utf-8-sig")):
+        raise ImporterBindingError(
+            "{}\nwas generated for a Ghidra version before 12.2. On 12.2 every\n"
+            "function signature in it would fail.\n\n{}".format(
+                path, _regenerate_hint(path)))
+
+
 def verify_importer_for_program(script_path: str | Path, program):
+    require_current_importer(script_path)
     manifests = extract_target_manifests(script_path)
     return verify_ghidra_program(program, manifests)
