@@ -347,6 +347,91 @@ def test_rejected_signature_command_is_counted_as_failure(tmp_path, capsys):
     assert program.function_at(0x1000).fdef is None
 
 
+def _many_functions(count):
+    """*count* functions with signatures, whose every signature is rejected."""
+    rvas = [0x1000 + 0x10 * i for i in range(count)]
+    manifest = _manifest(rvas)
+    program = fg.Program(manifest)
+    for rva in rvas:
+        program.add_function(rva)
+        program.fail_signature_at.add(BASE + rva)
+    symbols = [{'n': 'Actor::Call{}'.format(i), 't': 'func', 'a': rva,
+                'sd': ['bool', [['spell', 'ptr']], 0]} for i, rva in enumerate(rvas)]
+    return manifest, program, symbols
+
+
+@pytest.mark.parametrize('kind, label', [
+    ('symbols', 'Primary symbols'), ('fallback', 'Fallback symbols')])
+def test_import_fails_when_every_signature_fails(tmp_path, kind, label):
+    manifest, program, symbols = _many_functions(30)
+    with pytest.raises(RuntimeError, match=label + ': no function signature applied and 30 failed.*First: Actor::Call0'):
+        _run(tmp_path, program=program, manifest=manifest, **{kind: symbols})
+    assert ('end', 'Symbol import', False) in program.transactions
+
+
+def test_import_goes_on_when_one_signature_of_many_applies(tmp_path, capsys):
+    manifest, program, symbols = _many_functions(30)
+    program.fail_signature_at.discard(BASE + 0x1000)
+    _run(tmp_path, program=program, manifest=manifest, symbols=symbols)
+    assert 'Signatures applied: 1, failed: 29' in capsys.readouterr().out
+
+
+def _many_virtuals(count):
+    """A class whose vtable holds the functions of _many_functions."""
+    vtable_rva = 0x8010
+    manifest, program, _symbols = _many_functions(count)
+    names = ['Virtual{}'.format(i) for i in range(count)]
+    for slot in range(count):
+        program.memory.qwords[BASE + vtable_rva + 8 * slot] = BASE + 0x1000 + 0x10 * slot
+    actor = _struct('RE::Actor', PREFIX + '/RE', has_vtable=True,
+                    vfuncs=[(name, 8 * i) for i, name in enumerate(names)],
+                    vmethods={name: ('bool', []) for name in names})
+    return program, dict(
+        program=program, manifest=manifest, structs=[actor],
+        vtables=gen.build_vtable_structs({'RE::Actor': actor}),
+        symbols=[{'n': 'VTABLE_Actor', 't': 'label', 'a': vtable_rva}])
+
+
+def test_import_fails_when_every_virtual_signature_fails(tmp_path):
+    _program, inputs = _many_virtuals(30)
+    with pytest.raises(RuntimeError, match='Virtual functions: no function signature applied '
+                                           'and 30 failed.*First: RE::Actor::Virtual0'):
+        _run(tmp_path, **inputs)
+
+
+def test_import_fails_although_a_few_signatures_were_already_there(tmp_path):
+    program, inputs = _many_virtuals(35)
+    for i in range(5):
+        function = program.function_at(0x1000 + 0x10 * i)
+        function.fdef = fg.FunctionDefinitionDataType('/', 'from_pdb')
+        function.signature_source = fg.SourceType.IMPORTED
+    with pytest.raises(RuntimeError, match='no function signature applied and 30 failed'):
+        _run(tmp_path, **inputs)
+
+
+def test_repeat_import_passes_when_only_the_bad_virtuals_are_retried(tmp_path, capsys):
+    program, inputs = _many_virtuals(60)
+    for i in range(31):                     # 31 good functions, 29 that always fail
+        program.fail_signature_at.discard(BASE + 0x1000 + 0x10 * i)
+    _run(tmp_path, **inputs)
+    assert 'vfunc signatures applied=31 failed=29' in capsys.readouterr().out
+    _run(tmp_path, **inputs)
+    assert 'vfunc signatures applied=0 failed=29' in capsys.readouterr().out
+
+
+def test_repeat_import_passes_when_only_the_bad_fallbacks_are_retried(tmp_path, capsys):
+    manifest, program, symbols = _many_functions(60)
+    for i in range(31):
+        program.fail_signature_at.discard(BASE + 0x1000 + 0x10 * i)
+    for symbol in symbols:                  # trusted, so not applied again
+        symbol.update(src='pdb', confidence='high')
+    for _ in range(2):
+        _run(tmp_path, program=program, manifest=manifest, fallback=symbols)
+    out = capsys.readouterr().out
+    assert 'Fallback signatures applied: 31, failed: 29' in out
+    assert 'Fallback signatures applied: 0, failed: 29' in out
+
+
 def _run_with_flat_create(source, program):
     """``fake_ghidra.run_importer`` with createFunction as Ghidra 12's
     FlatProgramAPI implements it: a passed name is recorded as USER_DEFINED."""

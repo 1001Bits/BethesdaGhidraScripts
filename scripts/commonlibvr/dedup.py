@@ -206,7 +206,7 @@ def purge_conflicts(cp, dtm, apply, mon):
                 skipped += 1
                 continue
             try:
-                dtm.remove(d, mon)
+                dtm.remove(d)
                 removed += 1
             except Exception:
                 skipped += 1

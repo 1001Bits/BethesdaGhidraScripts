@@ -1,3 +1,7 @@
+import sys
+import types
+from pathlib import Path
+
 import pytest
 
 from pyghidra_result import (PyGhidraScriptError, end_outer_transaction,
@@ -107,3 +111,42 @@ def test_every_sequenced_driver_prints_its_own_completion_sentinel():
         assert ast.unparse(guard.test) == "script_program(globals()) is not None", name
         assert [ast.unparse(stmt) for stmt in guard.body] == [
             "run()", "print(completion_line({!r}))".format(name)], name
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("raise ValueError('bad value')", "ValueError: bad value"),
+    ("raise SystemExit(0)", "SystemExit: 0"),
+])
+def test_a_failing_script_reports_its_own_traceback(tmp_path, monkeypatch, body, expected):
+    # PyGhidra 3.2 raises script errors; a bare SystemExit(0) would end the
+    # launcher with a success code.
+    import pyghidra_result as pr
+    script = tmp_path / "driver.py"
+    script.write_text("x = 1\n" + body + "\n", encoding="utf-8")
+
+    def run(path, *_args, **_kwargs):
+        exec(compile(script.read_text(encoding="utf-8"), str(path), "exec"), {})
+
+    monkeypatch.setitem(sys.modules, "pyghidra", types.SimpleNamespace(ghidra_script=run))
+    with pytest.raises(PyGhidraScriptError) as exc:
+        pr.ghidra_script(script, None, None)
+    assert "driver.py failed:" in str(exc.value)
+    assert "line 2" in str(exc.value)
+    assert expected in str(exc.value)
+
+
+def test_a_finished_script_returns_its_streams(monkeypatch):
+    import pyghidra_result as pr
+    seen = []
+    monkeypatch.setitem(sys.modules, "pyghidra", types.SimpleNamespace(
+        ghidra_script=lambda *a, **k: seen.append((a, k)) or ("out", "err")))
+    assert pr.ghidra_script("s.py", 1, 2, echo_stdout=False) == ("out", "err")
+    assert seen == [(("s.py", 1, 2), {"echo_stdout": False})]
+
+
+def test_every_launcher_runs_scripts_through_the_wrapper():
+    scripts = Path(__file__).resolve().parent.parent
+    direct = [str(path.relative_to(scripts)) for path in scripts.rglob("*.py")
+              if "pyghidra.ghidra_script" in path.read_text(encoding="utf-8")]
+    assert sorted(direct) == [str(Path("core/pyghidra_result.py")),
+                              str(Path("core/test_pyghidra_result.py"))]

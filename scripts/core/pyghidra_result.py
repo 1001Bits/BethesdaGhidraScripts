@@ -1,12 +1,15 @@
 """Fail-closed handling for :func:`pyghidra.ghidra_script` results.
 
-PyGhidra returns the script's captured stdout/stderr.  A Python exception in
-the executed script can therefore arrive as stderr instead of being raised in
-the launcher process.  Launchers must check stderr before they save a mutated
-program or report success.
+PyGhidra 3.2 raises a Python exception from the executed script in the launcher
+process; other script errors arrive as captured stderr.  Launchers must run
+scripts through :func:`ghidra_script` here and check stderr before they save a
+mutated program or report success.
 """
 
 from __future__ import annotations
+
+import traceback
+from pathlib import Path
 
 
 class PyGhidraScriptError(RuntimeError):
@@ -22,6 +25,22 @@ def require_script_success(stderr, label: str = "Ghidra script") -> None:
         if len(detail) > 12000:
             detail = "..." + detail[-12000:]
         raise PyGhidraScriptError("{} failed:\n{}".format(label, detail))
+
+
+def ghidra_script(path, *args, **kwargs):
+    """``pyghidra.ghidra_script``, with every script failure as one error type.
+
+    The error carries the script's traceback, which launchers print.  A script
+    that calls ``sys.exit`` fails too: its ``SystemExit`` would otherwise end
+    the launcher, with a success code for ``sys.exit(0)``.
+    """
+    import pyghidra
+
+    try:
+        return pyghidra.ghidra_script(path, *args, **kwargs)
+    except (Exception, SystemExit) as exc:  # noqa: BLE001
+        detail = "".join(traceback.format_exception(exc))
+    require_script_success(detail, Path(path).name)
 
 
 class PyGhidraScriptNoOp(PyGhidraScriptError):
