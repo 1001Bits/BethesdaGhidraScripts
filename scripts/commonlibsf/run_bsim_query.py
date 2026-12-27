@@ -25,7 +25,8 @@ SCRIPT_PATH  = REPO_DIR / "scripts" / "commonlibsf" / "bsim_query_apply.py"
 DB_URL       = "file:/" + str(REPO_DIR / "bsim" / "SF_BSim").replace("\\", "/")
 sys.path.insert(0, str(REPO_DIR / "scripts" / "core"))
 from ghidra_project import open_program, open_user_project  # noqa: E402
-from pyghidra_result import end_outer_transaction, require_script_success
+from pyghidra_result import (end_outer_transaction, ghidra_script,
+                             require_script_success)
 from binary_identity import verify_ghidra_program
 from target_pe import select_target_pe
 
@@ -87,7 +88,7 @@ def main():
             tx = program.startTransaction("Atomic BSim name port")
             commit = False
             try:
-                stdout, stderr = pyghidra.ghidra_script(
+                stdout, stderr = ghidra_script(
                     SCRIPT_PATH, project, program,
                     script_args=script_args,
                     echo_stdout=True, echo_stderr=True)

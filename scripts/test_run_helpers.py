@@ -79,6 +79,7 @@ def test_importer_inference_never_guesses_unsupported_variants():
 
 
 def test_commonlib_offer_reports_subprocess_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "_configure_java_home_override", lambda: None)
     generated = tmp_path / "generated"
     scripts = tmp_path / "scripts"
     generated.mkdir()
@@ -257,6 +258,26 @@ def test_ensure_importer_bound_recovers_exe_when_none_is_staged(
     assert calls == ["recover", ("generate", ("skyrim",), "vr")]
 
 
+def test_ensure_importer_bound_offers_to_regenerate_an_older_importer(
+        tmp_path, monkeypatch, capsys):
+    """Option 9 offers to regenerate it instead of failing in the applier."""
+    importer = tmp_path / "CommonLibImport_VR.py"
+    importer.write_text(
+        "cmd = ApplyFunctionSignatureCmd(addr, fdef, source_type, True, False)\n",
+        encoding="ascii")
+    generated = []
+    monkeypatch.setattr(run, "extract_target_manifests", lambda _path: [{"sha256": "a" * 64}])
+    monkeypatch.setattr(run, "_version_status", lambda _entry: (True, True, None))
+    monkeypatch.setattr(run, "generate_scripts", lambda **kwargs: generated.append(kwargs))
+    monkeypatch.setattr("builtins.input", lambda _prompt: "y")
+
+    assert run._ensure_importer_bound(
+        "CommonLibImport_VR.py", importer,
+        "project-dir", "Combined", "/Skyrim/SkyrimVR_1_4_15.exe") is True
+    assert generated == [{"games": {"skyrim"}, "only_version": "vr"}]
+    assert "was generated for an older Ghidra" in capsys.readouterr().out
+
+
 def test_ensure_importer_bound_passes_through_a_bound_importer(tmp_path, monkeypatch):
     importer = tmp_path / "CommonLibImport_VR.py"
     importer.write_text("# unused\n", encoding="ascii")
@@ -295,6 +316,7 @@ def test_option9_runs_rtti_first_and_stops_when_commonlib_apply_fails(monkeypatc
 
 
 def test_option9_stops_before_reconciler_when_rtti_fails(monkeypatch):
+    monkeypatch.setattr(run, "_configure_java_home_override", lambda: None)
     calls = []
     monkeypatch.setattr(
         run, "_offer_commonlib_apply", lambda *_args, **_kwargs: True)
@@ -315,6 +337,7 @@ def test_option9_stops_before_reconciler_when_rtti_fails(monkeypatch):
 
 def test_option9_passes_all_local_identity_candidates_to_rtti(
         tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "_configure_java_home_override", lambda: None)
     calls = []
     first = tmp_path / "Fallout4.exe"
     unpacked = tmp_path / "Fallout4.exe.unpacked.exe"
@@ -353,6 +376,7 @@ def _write_reconciler_importer(path, *, with_vtables=True, with_manifest=True):
 
 def test_reconciler_uses_inferred_importer_without_prompts_or_dry_run(
         tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "_configure_java_home_override", lambda: None)
     generated = tmp_path / "generated"
     scripts = tmp_path / "scripts" / "core"
     generated.mkdir()
@@ -484,6 +508,55 @@ def test_java_override_rejects_invalid_explicit_home(tmp_path, monkeypatch):
         run._configure_java_home_override()
 
 
+def _fake_jdk(home, version):
+    suffix = ".exe" if run.sys.platform == "win32" else ""
+    (home / "bin").mkdir(parents=True)
+    for tool in ("java", "javac"):
+        (home / "bin" / (tool + suffix)).write_text("", encoding="ascii")
+    (home / "release").write_text(
+        'IMPLEMENTOR="Test"\nJAVA_VERSION="{}"\n'.format(version), encoding="ascii")
+    return home
+
+
+def _fake_ghidra(home, version, java_min):
+    (home / "Ghidra").mkdir(parents=True)
+    (home / "Ghidra" / "application.properties").write_text(
+        "application.version={}\napplication.java.min={}\n".format(version, java_min),
+        encoding="ascii")
+    return home
+
+
+def test_java_override_passes_over_a_jdk_too_old_for_ghidra(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "GHIDRA_DIR", _fake_ghidra(tmp_path / "g", "12.2", 25))
+    old = _fake_jdk(tmp_path / "jdk-21", "21.0.12")
+    new = _fake_jdk(tmp_path / "jdk-25", "25.0.5")
+    suffix = ".exe" if run.sys.platform == "win32" else ""
+    monkeypatch.delenv("JAVA_HOME_OVERRIDE", raising=False)
+    monkeypatch.setenv("JAVA_HOME", str(old))
+    monkeypatch.setattr(
+        run.shutil, "which", lambda _name: str(new / "bin" / ("java" + suffix)))
+    assert run._configure_java_home_override() == new.resolve()
+
+    monkeypatch.delenv("JAVA_HOME_OVERRIDE")
+    monkeypatch.setattr(run.shutil, "which", lambda _name: None)
+    with pytest.raises(RuntimeError, match="needs JDK 25 or later.*JDK 21 in"):
+        run._configure_java_home_override()
+
+    # An older Ghidra kept with BGS_ALLOW_TOOLCHAIN_DRIFT still takes JDK 21.
+    monkeypatch.setattr(run, "GHIDRA_DIR", _fake_ghidra(tmp_path / "g21", "12.1.2", 21))
+    assert run._configure_java_home_override() == old.resolve()
+
+
+def test_setup_says_how_to_replace_an_older_ghidra(tmp_path, monkeypatch):
+    ghidra = _fake_ghidra(tmp_path / "tools" / "ghidra", "12.1.2", 21)
+    monkeypatch.setattr(run, "GHIDRA_DIR", ghidra)
+    monkeypatch.delenv("BGS_ALLOW_TOOLCHAIN_DRIFT", raising=False)
+    with pytest.raises(RuntimeError) as exc:
+        run.setup_ghidra()
+    assert str(ghidra) in str(exc.value)
+    assert "rename or delete that folder" in str(exc.value)
+
+
 def test_interactive_cli_propagates_workflow_failure(monkeypatch):
     monkeypatch.setattr(run, "_require_supported_python", lambda: None)
     monkeypatch.setattr(run, "_configure_utf8_console", lambda: None)
@@ -599,6 +672,17 @@ def test_toolchain_lock_matches_launcher_and_requirements():
         if line.strip() and not line.lstrip().startswith("#")
     }
     assert requirements == set(run.PYTHON_LOCK_REQUIREMENTS)
+
+
+def test_every_locked_package_is_checked_before_pyghidra_starts():
+    # PyGhidra 3.2.0 imports typing_extensions, and --no-deps means pip will
+    # not add it: a locked package the launcher does not check stays missing.
+    locked = {requirement.split("==", 1)[0].lower()
+              for requirement in run.PYTHON_LOCK_REQUIREMENTS}
+    checked = {requirement.split("==", 1)[0].lower()
+               for requirement in run.REQUIRED_PACKAGES.values()}
+    assert "typing_extensions" in locked
+    assert locked == checked
 
 
 def test_python_runtime_matrix_and_jpype_bridge_are_explicit():
