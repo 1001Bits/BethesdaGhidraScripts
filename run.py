@@ -30,12 +30,26 @@ import zipfile
 from pathlib import Path
 
 def _resolve_ghidra_dir(repo_dir, environ=None):
-    """Use an explicitly configured Ghidra before the local tool cache."""
+    """Use an explicitly configured Ghidra (GHIDRA_INSTALL_DIR / BGS_GHIDRA_DIR)
+    before the local tool cache."""
     environ = os.environ if environ is None else environ
-    configured = str(environ.get("GHIDRA_INSTALL_DIR") or "").strip()
+    configured = str(
+        environ.get("GHIDRA_INSTALL_DIR")
+        or environ.get("BGS_GHIDRA_DIR")
+        or ""
+    ).strip()
     if configured:
         return Path(configured).expanduser().resolve()
     return Path(repo_dir) / "tools" / "ghidra"
+
+
+def _resolve_llvm_dir(repo_dir, environ=None):
+    """Use BGS_LLVM_DIR when explicitly set, else the local tool cache."""
+    environ = os.environ if environ is None else environ
+    configured = str(environ.get("BGS_LLVM_DIR") or "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return Path(repo_dir) / "tools" / "llvm"
 
 
 REPO_DIR      = Path(__file__).resolve().parent
@@ -43,8 +57,10 @@ EXES_ROOT     = REPO_DIR / "exes"
 SCRIPTS_DIR   = REPO_DIR / "scripts"
 TOOLS_DIR     = REPO_DIR / "tools"
 GHIDRA_DIR    = _resolve_ghidra_dir(REPO_DIR)
+JDK_DIR       = TOOLS_DIR / "jdk"
+VENV_DIR      = REPO_DIR / ".venv"
 STEAMLESS_DIR = TOOLS_DIR / "Steamless"
-LLVM_DIR      = TOOLS_DIR / "llvm"
+LLVM_DIR      = _resolve_llvm_dir(REPO_DIR)
 FAKEPDB_DIR   = TOOLS_DIR / "fakepdb"
 
 GHIDRA_SCRIPTS_DIR  = REPO_DIR / "ghidrascripts"
@@ -53,30 +69,30 @@ GHIDRA_PROJECT_NAME = "BethesdaGhidraScripts"
 STATE_FILE          = REPO_DIR / ".last_run_state"
 TOOLCHAIN_LOCK_FILE = REPO_DIR / "toolchain.lock.json"
 
-PINNED_GHIDRA_VERSION = "12.2"
+PINNED_GHIDRA_VERSION = "12.1.4"
 PINNED_STEAMLESS_VERSION = "3.1.0.5"
-PINNED_LLVM_VERSION = "20.1.8"
+PINNED_LLVM_VERSION = "23.1.7"
 PINNED_FAKEPDB_VERSION = "0.3"
 
 GHIDRA_RELEASES_URL = (
     "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/tags/"
-    "Ghidra_12.2_build")
+    "Ghidra_12.1.4_build")
 STEAMLESS_RELEASES_URL = (
     "https://api.github.com/repos/atom0s/Steamless/releases/tags/v3.1.0.5")
 LLVM_RELEASES_URL = (
-    "https://api.github.com/repos/llvm/llvm-project/releases/tags/llvmorg-20.1.8")
+    "https://api.github.com/repos/llvm/llvm-project/releases/tags/llvmorg-23.1.7")
 FAKEPDB_RELEASES_URL = (
     "https://api.github.com/repos/Mixaill/FakePDB/releases/tags/v0.3")
 
 LOCKED_ASSET_DIGESTS = {
-    "ghidra_12.2_PUBLIC_20261016.zip":
-        "sha256:2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+    "ghidra_12.1.4_PUBLIC_20260921.zip":
+        "sha256:ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db",
     "Steamless.v3.1.0.5.-.by.atom0s.zip":
         "sha256:e3e2d22e098ff3fb359b2876aa2bed9596f0501e6ff588cbffae90a76d2dc4f5",
-    "clang+llvm-20.1.8-x86_64-pc-windows-msvc.tar.xz":
-        "sha256:f229769f11d6a6edc8ada599c0cda964b7dee6ab1a08c6cf9dd7f513e85b107f",
-    "clang+llvm-20.1.8-aarch64-pc-windows-msvc.tar.xz":
-        "sha256:0df3e81e8fe26370dd2b60b9e009d81cd130d3fdc41b257434aa663c5d9f0c13",
+    "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz":
+        "sha256:3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0",
+    "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar.xz":
+        "sha256:68c706884a3f12f1946affcb70f1b35563324a35c0a1c4b8daf1d50f2cb8fd9c",
     "fakepdb_v0.3.zip":
         "sha256:198708824d69648d5822f7867b09a1f760f15debb0a340925f3a57523a249043",
 }
@@ -117,35 +133,44 @@ def _require_supported_python():
 
 
 def _jpype_requirement(version_info=None):
-    # PyGhidra 3.2.0 accepts JPype 1.5.2 and later, except 1.6.0 and 1.7.0.
-    # The published 1.5.2 wheels stop at CPython 3.13.  JPype 1.7.1 fixes the
-    # 1.6.0 Windows import race and is the bridge for CPython 3.14.
+    # PyGhidra 3.1.0 pins JPype 1.5.2, whose published wheels stop at
+    # CPython 3.13.  JPype 1.7.1 fixes the 1.6.0 Windows import race and is
+    # the tested compatibility bridge for CPython 3.14 (1.8.x hits
+    # jpype-project/jpype#1637 under PyGhidra).
     if _python_minor(version_info) >= (3, 14):
         return "JPype1==1.7.1"
     return "JPype1==1.5.2"
 
 
+def _numpy_requirement(version_info=None):
+    # NumPy 2.5.x requires Python 3.12+; keep 2.4.6 on CPython 3.11.
+    if _python_minor(version_info) >= (3, 12):
+        return "numpy==2.5.5"
+    return "numpy==2.4.6"
+
+
 PYTHON_LOCK_REQUIREMENTS = frozenset({
-    "pyghidra==3.2.0",
+    "pyghidra==3.1.0",
     "JPype1==1.5.2; python_version < '3.14'",
     "JPype1==1.7.1; python_version >= '3.14' and python_version < '3.15'",
-    "packaging==25.0",
+    "packaging==26.4",
     "typing_extensions==4.16.0",
-    "capstone==5.0.6",
-    "numpy==2.4.4",
+    "capstone==5.0.9",
+    "numpy==2.4.6; python_version < '3.12'",
+    "numpy==2.5.5; python_version >= '3.12' and python_version < '3.15'",
 })
 
 REQUIRED_PACKAGES = {
-    "pyghidra": "pyghidra==3.2.0",
+    "pyghidra": "pyghidra==3.1.0",
     "jpype": _jpype_requirement(),
-    "packaging": "packaging==25.0",
+    "packaging": "packaging==26.4",
     "typing_extensions": "typing_extensions==4.16.0",
     # capstone + numpy are only consumed by scripts/commonlibf4/run_bytesig_port.py
     # for the masked-retry pass that wildcards rel32 / rip-rel operands on
     # cross-build matches (AE -> OG / VR).  Without them the byte-sig port still
     # works for exact 32-byte matches; masked Pass 2 is skipped with a notice.
-    "capstone": "capstone==5.0.6",
-    "numpy":    "numpy==2.4.4",
+    "capstone": "capstone==5.0.9",
+    "numpy":    _numpy_requirement(),
 }
 
 # Loose core modules are shared by the launcher, generators and PyGhidra
@@ -228,8 +253,9 @@ def _configure_java_home_override():
     """
     java_name = "java.exe" if sys.platform == "win32" else "java"
     javac_name = "javac.exe" if sys.platform == "win32" else "javac"
-    explicit = os.environ.get("JAVA_HOME_OVERRIDE")
-    candidates = [explicit, os.environ.get("JAVA_HOME")]
+    explicit = os.environ.get("JAVA_HOME_OVERRIDE") or os.environ.get("BGS_JDK_DIR")
+    local_jdk = str(JDK_DIR) if JDK_DIR.is_dir() else None
+    candidates = [explicit, local_jdk, os.environ.get("JAVA_HOME")]
     path_java = shutil.which(java_name)
     if path_java:
         candidates.append(str(Path(path_java).resolve().parent.parent))
@@ -253,13 +279,15 @@ def _configure_java_home_override():
         raise RuntimeError(
             f"Ghidra {_ghidra_version(GHIDRA_DIR)} needs JDK {minimum} or "
             f"later, but only found {', '.join(dict.fromkeys(too_old))}. "
-            f"Install JDK {minimum} and point JAVA_HOME at it.")
+            f"Install JDK {minimum} (or run `python run.py setup-jdk`) and "
+            f"point JAVA_HOME or BGS_JDK_DIR at it.")
     if explicit:
         raise RuntimeError(
-            f"JAVA_HOME_OVERRIDE does not name a usable JDK: {explicit}")
+            f"JAVA_HOME_OVERRIDE / BGS_JDK_DIR does not name a usable JDK: {explicit}")
     raise RuntimeError(
         "A JDK is required for Ghidra, but no usable JAVA_HOME_OVERRIDE, "
-        "JAVA_HOME, or java/javac pair was found on PATH.")
+        "BGS_JDK_DIR, JAVA_HOME, tools/jdk, or java/javac pair was found on PATH. "
+        "Run `python run.py setup-jdk` to install Temurin JDK 21 into tools/jdk.")
 
 
 def _download(url, dest, label="Downloading", expected_digest=None):
@@ -320,21 +348,45 @@ def _safe_extract_zip(archive, destination):
     archive.extractall(destination)
 
 
-def _safe_extract_tar(archive, destination):
+def _safe_extract_tar(archive, destination, predicate=None):
     destination = Path(destination)
-    try:
-        archive.extractall(destination, filter="data")
-        return
-    except TypeError:  # Python 3.11 compatibility
-        pass
-    safe = []
-    for member in archive.getmembers():
+    destination.mkdir(parents=True, exist_ok=True)
+    # Single forward streaming pass avoids re-decompressing .tar.xz archives
+    # while supporting selective extraction (e.g. LLVM tools + clang headers).
+    use_filter = True
+    for member in archive:
+        if predicate is not None and not predicate(member.name):
+            continue
+        if use_filter:
+            try:
+                archive.extract(member, destination, filter="data")
+                continue
+            except TypeError:  # Python 3.11 compatibility
+                use_filter = False
         target = destination / member.name
         if (not _inside(destination, target) or member.issym() or
                 member.islnk() or member.isdev()):
             raise RuntimeError(f"unsafe tar member: {member.name}")
-        safe.append(member)
-    archive.extractall(destination, members=safe)
+        archive.extract(member, destination)
+
+
+def _llvm_wanted(member_name):
+    """Extract only the LLVM tools and Clang builtin headers this repo uses."""
+    parts = [p for p in Path(member_name.replace("\\", "/")).parts
+             if p not in ("", ".")]
+    if len(parts) < 2:
+        return False
+    rel = "/".join(parts[1:])
+    if rel == "lib/clang" or rel.startswith("lib/clang/"):
+        return True
+    if rel in (
+        "bin/clang", "bin/clang.exe",
+        "bin/clang-cl", "bin/clang-cl.exe",
+        "bin/llvm-pdbutil", "bin/llvm-pdbutil.exe",
+        "bin/llvm-undname", "bin/llvm-undname.exe",
+    ):
+        return True
+    return bool(re.fullmatch(r"bin/clang-\d+(?:\.exe)?", rel))
 
 
 def _can_import(name):
@@ -598,9 +650,9 @@ def _ensure_python_packages(*, announce=False):
     if missing:
         print(f"  Installing: {', '.join(missing)} ...")
         # Every direct and transitive runtime dependency is listed explicitly
-        # in requirements.lock.txt.  --no-deps is intentional: PyGhidra 3.2.0
-        # accepts a range of JPype versions, and pip must not replace the
-        # locked one.
+        # in requirements.lock.txt.  --no-deps is intentional: PyGhidra 3.1.0
+        # hard-pins JPype 1.5.2 (no cp314 wheel), and pip must not replace the
+        # locked JPype/NumPy builds with untested ones.
         command = [
             sys.executable, "-m", "pip", "install", "--quiet", "--no-deps",
             "--only-binary=:all:", *missing]
@@ -632,6 +684,114 @@ def _ensure_python_packages(*, announce=False):
 def check_prerequisites():
     _require_supported_python()
     _ensure_python_packages(announce=True)
+    # Warn early on Windows if MSVC C++ / Windows SDK headers are missing.
+    from clang_types import check_msvc_build_tools
+    missing_vc = check_msvc_build_tools()
+    if missing_vc:
+        print(
+            "  WARNING: missing {} -- CommonLib header parsing needs Visual "
+            "Studio Build Tools ('Desktop development with C++') + Windows SDK."
+            .format(", ".join(missing_vc)))
+
+
+def setup_venv(python_executable=None):
+    """Create or verify an isolated repo-local ``.venv`` (cross-platform, opt-in)."""
+    _header("Virtual environment (.venv)")
+    base_py = (
+        python_executable
+        or os.environ.get("BGS_PYTHON")
+        or sys.executable
+    )
+    venv_py = (
+        VENV_DIR / "Scripts" / "python.exe"
+        if sys.platform == "win32" else VENV_DIR / "bin" / "python"
+    )
+    if not venv_py.is_file():
+        print(f"  Creating {VENV_DIR} using {base_py} ...")
+        subprocess.check_call([str(base_py), "-m", "venv", str(VENV_DIR)])
+    print(f"  Installing locked packages into {VENV_DIR} ...")
+    subprocess.check_call([
+        str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps",
+        "--only-binary=:all:", *REQUIRED_PACKAGES.values(),
+    ])
+    print(f"  Ready: {venv_py}")
+    return venv_py
+
+
+def setup_jdk(feature_version=21):
+    """Install Adoptium Temurin JDK (cross-platform, SHA-256 verified) into tools/jdk."""
+    _header(f"Temurin JDK {feature_version}")
+    if os.environ.get("BGS_JDK_DIR"):
+        home = _configure_java_home_override()
+        print(f"  Using BGS_JDK_DIR: {home}")
+        return home
+    java_name = "java.exe" if sys.platform == "win32" else "java"
+    if (JDK_DIR / "bin" / java_name).is_file():
+        major = _java_major(JDK_DIR)
+        if major is not None and major >= feature_version:
+            print(f"  JDK {major} already installed in {JDK_DIR}")
+            return JDK_DIR
+
+    os_name = {"win32": "windows", "darwin": "mac"}.get(sys.platform, "linux")
+    machine = platform.machine().lower()
+    arch = "aarch64" if machine in ("arm64", "aarch64") else "x64"
+    meta_url = (
+        f"https://api.adoptium.net/v3/assets/latest/{feature_version}/hotspot"
+        f"?architecture={arch}&image_type=jdk&os={os_name}&vendor=eclipse"
+    )
+    req = urllib.request.Request(meta_url, headers=API_HEADERS)
+    with urllib.request.urlopen(req) as resp:
+        assets = json.loads(resp.read())
+    if not assets:
+        raise RuntimeError(f"No Temurin JDK {feature_version} asset found for {os_name}/{arch}")
+    pkg = assets[0]["binary"]["package"]
+    url = pkg["link"]
+    expected = "sha256:" + pkg["checksum"]
+    ext = ".zip" if url.endswith(".zip") else ".tar.gz"
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+        archive = Path(tmp.name)
+    try:
+        _download(url, archive, label=f"Temurin JDK {feature_version}", expected_digest=expected)
+        TOOLS_DIR.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".jdk-stage-",
+                                         dir=str(TOOLS_DIR)) as extract_dir:
+            if ext == ".zip":
+                with zipfile.ZipFile(archive) as zf:
+                    _safe_extract_zip(zf, extract_dir)
+            else:
+                with tarfile.open(archive, "r:gz") as tf:
+                    _safe_extract_tar(tf, extract_dir)
+            hits = [p.parent.parent for p in Path(extract_dir).rglob(java_name)
+                    if p.parent.name == "bin" and p.is_file()]
+            if not hits:
+                raise RuntimeError("Downloaded JDK archive does not contain bin/" + java_name)
+            root = hits[0]
+            if JDK_DIR.exists():
+                _safe_rmtree(TOOLS_DIR, JDK_DIR, "JDK installation")
+            shutil.move(str(root), str(JDK_DIR))
+    finally:
+        archive.unlink(missing_ok=True)
+    print(f"  Installed Temurin JDK {feature_version} into {JDK_DIR}")
+    return JDK_DIR
+
+
+def discover_installed_games(copy=False):
+    """Opt-in Windows registry scan for installed Bethesda games (never creates shortcuts)."""
+    _header("Discover Installed Games")
+    from games import detect_installed, import_installed
+    found = detect_installed(EXES_ROOT)
+    if not found:
+        print("  No installed supported Bethesda games found via registry.")
+        return []
+    for title, exe, version, subdir in found:
+        ver_text = ".".join(str(x) for x in version) if version else "unknown"
+        dest = f"exes/{title.game}/{subdir}/" if subdir else "(unsupported version)"
+        print(f"  - {title.label:<26} {ver_text:<14} -> {dest}  [{exe}]")
+        if copy and subdir:
+            import_installed(title, exe, EXES_ROOT)
+    if not copy:
+        print("\n  Re-run with `python run.py discover-games --copy` to stage detected exes.")
+    return found
 
 
 def update_submodules():
@@ -641,10 +801,47 @@ def update_submodules():
         print("  Expanded source bundle: {} locked source trees are present; "
               "no Git update is required.".format(len(revisions)))
         return
-    subprocess.run(
-        ["git", "submodule", "update", "--init", "--recursive"],
-        cwd=str(REPO_DIR), check=True)
-    _assert_submodules_clean()
+    # If an uninitialized submodule directory is already populated without
+    # .git metadata (e.g. from an expanded source archive dropped into a git
+    # checkout), git refuses to clone into a non-empty directory.  Temporarily
+    # set those trees aside, run the git update, and restore them on failure.
+    moved = []
+    backup_root = None
+    try:
+        entries = _get_submodule_entries()
+        non_git = [
+            rel for rel, (_commit, prefix) in sorted(entries.items())
+            if prefix == "-"
+            and (REPO_DIR / rel).is_dir()
+            and not (REPO_DIR / rel / ".git").exists()
+            and any((REPO_DIR / rel).iterdir())
+        ]
+        if non_git:
+            backup_root = Path(tempfile.mkdtemp(
+                prefix=".submod-backup-", dir=str(REPO_DIR)))
+            for rel in non_git:
+                src = REPO_DIR / rel
+                dst = backup_root / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dst))
+                src.mkdir(parents=True, exist_ok=True)
+                moved.append((src, dst))
+            print(f"  Replacing {len(moved)} uninitialized non-git submodule "
+                  f"tree(s) with committed Git checkouts ...")
+        subprocess.run(
+            ["git", "submodule", "update", "--init", "--recursive"],
+            cwd=str(REPO_DIR), check=True)
+        _assert_submodules_clean()
+    except Exception:
+        for src, dst in reversed(moved):
+            if src.exists():
+                shutil.rmtree(src, ignore_errors=True)
+            if dst.exists():
+                shutil.move(str(dst), str(src))
+        raise
+    finally:
+        if backup_root is not None and backup_root.exists():
+            shutil.rmtree(backup_root, ignore_errors=True)
     print("  Checked out committed submodule revisions.")
 
 
@@ -677,7 +874,7 @@ def setup_ghidra():
         release = json.loads(resp.read())
 
     asset = next((a for a in release.get("assets", [])
-                  if a["name"] == "ghidra_12.2_PUBLIC_20261016.zip"), None)
+                  if a["name"] == "ghidra_12.1.4_PUBLIC_20260921.zip"), None)
     if not asset:
         print("  ERROR: no Ghidra zip found in pinned release")
         sys.exit(1)
@@ -691,15 +888,16 @@ def setup_ghidra():
         _download(asset["browser_download_url"], tmp_path,
                   expected_digest=LOCKED_ASSET_DIGESTS[asset["name"]])
         print("  Extracting ...")
-        with tempfile.TemporaryDirectory() as tmpdir:
+        TOOLS_DIR.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".ghidra-stage-",
+                                         dir=str(TOOLS_DIR)) as tmpdir:
             with zipfile.ZipFile(tmp_path) as zf:
                 _safe_extract_zip(zf, tmpdir)
             roots = [p for p in Path(tmpdir).iterdir() if p.is_dir()]
             src = roots[0] if len(roots) == 1 else Path(tmpdir)
-            TOOLS_DIR.mkdir(parents=True, exist_ok=True)
             if GHIDRA_DIR.exists():
                 _safe_rmtree(TOOLS_DIR, GHIDRA_DIR, "Ghidra installation")
-            shutil.copytree(str(src), str(GHIDRA_DIR))
+            shutil.move(str(src), str(GHIDRA_DIR))
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -827,6 +1025,15 @@ def setup_fakepdb():
 
 def _ensure_clang():
     clang_name = "clang.exe" if sys.platform == "win32" else "clang"
+    if os.environ.get("BGS_LLVM_DIR"):
+        override_clang = LLVM_DIR / "bin" / clang_name
+        if not override_clang.is_file():
+            raise RuntimeError(
+                f"BGS_LLVM_DIR does not contain bin/{clang_name}: {LLVM_DIR}")
+        os.environ["PATH"] = (str(LLVM_DIR / "bin") + os.pathsep +
+                              os.environ.get("PATH", ""))
+        print(f"  {_clang_version(override_clang)} (BGS_LLVM_DIR)")
+        return
     local_clang = LLVM_DIR / "bin" / clang_name
 
     if local_clang.is_file():
@@ -899,11 +1106,12 @@ def _download_llvm():
     try:
         _download(asset["browser_download_url"], tmp_path,
                   expected_digest=LOCKED_ASSET_DIGESTS[asset["name"]])
-        print("  Extracting (this may take several minutes) ...")
+        print("  Extracting required Clang/LLVM binaries and headers ...")
         TOOLS_DIR.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory() as extract_dir:
+        with tempfile.TemporaryDirectory(prefix=".llvm-stage-",
+                                         dir=str(TOOLS_DIR)) as extract_dir:
             with tarfile.open(tmp_path, "r:xz") as tar:
-                _safe_extract_tar(tar, extract_dir)
+                _safe_extract_tar(tar, extract_dir, predicate=_llvm_wanted)
             clang_name = "clang.exe" if sys.platform == "win32" else "clang"
             candidates = [p.parent.parent for p in Path(extract_dir).rglob(clang_name)
                           if p.parent.name == "bin" and p.is_file()]
@@ -914,7 +1122,7 @@ def _download_llvm():
                     "toolchain roots; expected exactly one")
             if LLVM_DIR.exists():
                 _safe_rmtree(TOOLS_DIR, LLVM_DIR, "LLVM installation")
-            shutil.copytree(str(roots[0]), str(LLVM_DIR))
+            shutil.move(str(roots[0]), str(LLVM_DIR))
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -1089,14 +1297,14 @@ def generate_scripts(games=None, only_version=None):
             # CommonLibF4VR: the only source of true F4VR struct + vtable layouts.
             _generate_true_f4vr_scripts(only_version)
     if "starfield" in games:
-        runtime = _sf_runtime(only_version)
-        print("  Starfield 1.16.{} ...".format(runtime.key))
-        with _layout_check("starfield", runtime.key):
-            subprocess.run(
-                [sys.executable,
-                 str(SCRIPTS_DIR / "commonlibsf" / "parse_commonlib_types.py"),
-                 "--only", runtime.key],
-                cwd=str(REPO_DIR), check=True)
+        for runtime in _sf_runtimes_for(only_version):
+            print("  Starfield 1.16.{} ...".format(runtime.key))
+            with _layout_check("starfield", runtime.key):
+                subprocess.run(
+                    [sys.executable,
+                     str(SCRIPTS_DIR / "commonlibsf" / "parse_commonlib_types.py"),
+                     "--only", runtime.key],
+                    cwd=str(REPO_DIR), check=True)
     if "fnv" in games:
         debug_symbols = _fnv_debug_symbols()
         print("  Fallout New Vegas 1.4.0.525 (x86), Xbox debug symbols {} ...".format(
@@ -1217,10 +1425,32 @@ def _prepare_binary_artifacts(games):
 
 def _sf_runtime(only_version=None):
     """The Starfield runtime a generation step targets (1.16.244 by default);
-    a selector of another game means the default."""
+    accepts either a runtime key ('244'/'236') or an exe subdir ('244'/'sf')."""
     sys.path.insert(0, str(SCRIPTS_DIR / "commonlibsf"))
     import sf_runtimes
-    return sf_runtimes.get(only_version if only_version in sf_runtimes.KEYS else None)
+    if only_version in sf_runtimes.KEYS:
+        return sf_runtimes.get(only_version)
+    if only_version:
+        by_dir = sf_runtimes.for_exe_dir(("starfield", str(only_version)))
+        if by_dir is not None:
+            return by_dir
+    return sf_runtimes.default()
+
+
+def _sf_runtimes_for(only_version=None):
+    """Starfield runtime(s) to prepare/generate: one when *only_version* is
+    given, otherwise every runtime whose executable is staged under exes/."""
+    if only_version:
+        return [_sf_runtime(only_version)]
+    sys.path.insert(0, str(SCRIPTS_DIR / "commonlibsf"))
+    import sf_runtimes
+    staged = [
+        rt for rt in sf_runtimes.RUNTIMES
+        if (EXES_ROOT.joinpath(*rt.exe_dir)).is_dir()
+        and any(f for f in EXES_ROOT.joinpath(*rt.exe_dir).glob("*.exe")
+                if "unpacked" not in f.name.lower())
+    ]
+    return staged or [sf_runtimes.default()]
 
 
 def sf_shift_check(preflight=False, only_version=None):
@@ -1252,16 +1482,19 @@ def _prepare_generation(games, only_version=None):
         return 0
     # Fast path: a version/hash/layout-bound map (or the anchor reference) is
     # already ready.  Exit 2 asks us to create a clean generic program first.
-    rc = sf_shift_check(preflight=True, only_version=only_version)
-    if rc == 0:
-        return 0
-    if rc != 2:
-        return rc
-    rc = run_headless("starfield", _sf_runtime(only_version).exe_dir[1],
-                      import_only=True)
-    if rc != 0:
-        return rc
-    return sf_shift_check(preflight=True, only_version=only_version)
+    for runtime in _sf_runtimes_for(only_version):
+        rc = sf_shift_check(preflight=True, only_version=runtime.key)
+        if rc == 0:
+            continue
+        if rc != 2:
+            return rc
+        rc = run_headless("starfield", runtime.exe_dir[1], import_only=True)
+        if rc != 0:
+            return rc
+        rc = sf_shift_check(preflight=True, only_version=runtime.key)
+        if rc != 0:
+            return rc
+    return 0
 
 
 def _finalize_build(rc, games):
@@ -1624,6 +1857,13 @@ def _list_programs_in_project(project_dir, project_name):
     return programs
 
 
+def _pause(prompt="  Press Enter to return to main menu ... "):
+    try:
+        input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        print()
+
+
 def _enrich_menu():
     """Submenu: pick a Ghidra project + program, run RTTI vtable pipeline.
 
@@ -1671,7 +1911,7 @@ def _enrich_menu():
             print(f"  {line}" if line else "")
         print("=" * 60)
         print()
-        input("  Press Enter to return to main menu ... ")
+        _pause()
         return False
     if result is None:
         print()
@@ -1679,12 +1919,12 @@ def _enrich_menu():
         print(f"  Could not open project {label!r}.  See error above.")
         print("=" * 60)
         print()
-        input("  Press Enter to return to main menu ... ")
+        _pause()
         return False
     programs = result
     if not programs:
         print("  No programs in project.")
-        input("  Press Enter to return to main menu ... ")
+        _pause()
         return
 
     print()
@@ -1798,16 +2038,16 @@ def _export_menu():
         print()
         for line in result["locked"].splitlines():
             print(f"  {line}" if line else "")
-        input("\n  Press Enter to return to main menu ... ")
-        return
+        _pause("\n  Press Enter to return to main menu ... ")
+        return False
     if result is None:
         print(f"\n  Could not open project {label!r}.  See error above.")
-        input("  Press Enter to return to main menu ... ")
-        return
+        _pause()
+        return False
     programs = result
     if not programs:
         print("  No programs in project.")
-        input("  Press Enter to return to main menu ... ")
+        _pause()
         return
 
     print()
@@ -1863,8 +2103,9 @@ def _export_menu():
         if analysis_ans == "y":
             args.append("--include-analysis")
     _header(f"Symbol export: {label} {program_path}")
-    _run_project_step(args, pdir, pname, "the symbol export")
-    input("\n  Press Enter to return to main menu ... ")
+    rc = _run_project_step(args, pdir, pname, "the symbol export")
+    _pause("\n  Press Enter to return to main menu ... ")
+    return rc == 0
 
 
 # Exact-build Skyrim AE runtimes with their own importer.  Every one of these
@@ -2257,11 +2498,11 @@ def _offer_commonlib_apply(
 
     print()
     print("-" * 60)
-    print(f"  Apply {suggested} first? (recommended)")
+    print(f"  Apply {suggested}? (recommended)")
     print("-" * 60)
     print(f"  Adds CommonLib enums + struct layouts + function/label names")
-    print(f"  to this program before the RTTI vtable walk runs.  Skip if")
-    print(f"  you've already applied it to this project.")
+    print(f"  to this program.  Skip if you've already applied it to this")
+    print(f"  project.")
     print()
     try:
         ans = input("  Apply now? (Y/n) > ").strip().lower()
@@ -2513,7 +2754,8 @@ def _run_menu():
                 if rc:
                     raise RuntimeError(f"headless import failed (exit {rc})")
             elif choice == "6":
-                launch_ghidra()
+                if launch_ghidra() is False:
+                    raise RuntimeError("Ghidra could not be launched safely")
                 break
             elif choice == "7":
                 games = _discover_games()
@@ -2531,7 +2773,8 @@ def _run_menu():
                 if _enrich_menu() is False:
                     raise RuntimeError("improvement sequence did not complete")
             elif choice == "10":
-                _export_menu()
+                if _export_menu() is False:
+                    raise RuntimeError("symbol export did not complete")
             else:
                 print("  Invalid choice.")
                 continue
@@ -2602,25 +2845,43 @@ def _enable_log_tee():
     output (clang, pyghidra, headless import) is captured too.  Original
     streams stay on the terminal; the log is truncated each invocation.
     """
+    import atexit
     import threading
+    os.environ.setdefault("PYTHONUNBUFFERED", "1")
     log_path = REPO_DIR / ".last_run.log"
     try:
         log_file = open(log_path, "wb")
     except OSError:
         return  # No-op if the repo is read-only / log path inaccessible.
 
+    fds = []
     try:
-        orig_stdout = os.dup(1)
-        orig_stderr = os.dup(2)
-        out_r, out_w = os.pipe()
-        err_r, err_w = os.pipe()
-        os.dup2(out_w, 1); os.close(out_w)
-        os.dup2(err_w, 2); os.close(err_w)
+        orig_stdout = os.dup(1); fds.append(orig_stdout)
+        orig_stderr = os.dup(2); fds.append(orig_stderr)
+        out_r, out_w = os.pipe(); fds.extend((out_r, out_w))
+        err_r, err_w = os.pipe(); fds.extend((err_r, err_w))
+        os.dup2(out_w, 1); os.close(out_w); fds.remove(out_w)
+        os.dup2(err_w, 2); os.close(err_w); fds.remove(err_w)
         sys.stdout = os.fdopen(1, "w", buffering=1, encoding="utf-8", errors="replace")
         sys.stderr = os.fdopen(2, "w", buffering=1, encoding="utf-8", errors="replace")
     except OSError:
+        for fd in fds:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         log_file.close()
         return
+
+    log_lock = threading.Lock()
+
+    def _write_all(fd, data):
+        view = memoryview(data)
+        while view:
+            written = os.write(fd, view)
+            if written <= 0:
+                break
+            view = view[written:]
 
     def _pump(read_fd, term_fd):
         try:
@@ -2628,12 +2889,26 @@ def _enable_log_tee():
                 chunk = os.read(read_fd, 4096)
                 if not chunk:
                     break
-                os.write(term_fd, chunk)
-                log_file.write(chunk)
-                log_file.flush()
+                _write_all(term_fd, chunk)
+                with log_lock:
+                    log_file.write(chunk)
+                    log_file.flush()
         except Exception:
             pass
 
+    def _flush_log():
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:
+            pass
+        with log_lock:
+            try:
+                log_file.flush()
+            except Exception:
+                pass
+
+    atexit.register(_flush_log)
     threading.Thread(target=_pump, args=(out_r, orig_stdout), daemon=True).start()
     threading.Thread(target=_pump, args=(err_r, orig_stderr), daemon=True).start()
 
@@ -2673,16 +2948,23 @@ def main():
         rc = _run_menu()
         if rc:
             raise SystemExit(rc)
-    elif args[0] in ("setup", "build", "all", "clean"):
+    elif args[0] in ("setup", "build", "all", "clean", "setup-jdk", "venv", "discover-games"):
         try:
-            {"setup": _cmd_setup, "build": _cmd_build,
-             "all": _cmd_all, "clean": clean_project}[args[0]]()
+            if args[0] == "discover-games":
+                discover_installed_games(copy="--copy" in args[1:])
+            elif args[0] == "setup-jdk":
+                setup_jdk()
+            elif args[0] == "venv":
+                setup_venv()
+            else:
+                {"setup": _cmd_setup, "build": _cmd_build,
+                 "all": _cmd_all, "clean": clean_project}[args[0]]()
         except RuntimeError as exc:
             print(f"\n  ERROR: {exc}")
             raise SystemExit(1)
     else:
         print(f"Unknown command: {args[0]}")
-        print("Usage: python run.py [setup|build|all|clean] [--no-fnv-debug-symbols]")
+        print("Usage: python run.py [setup|build|all|clean|setup-jdk|venv|discover-games [--copy]] [--no-fnv-debug-symbols]")
         sys.exit(1)
 
 

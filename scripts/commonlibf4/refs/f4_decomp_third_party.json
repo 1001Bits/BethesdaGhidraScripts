@@ -1,0 +1,74 @@
+{
+  "commit": "3a69ff05057d20471ef0bd81cc7dba98ae47e6a1",
+  "image_base": "0x140000000",
+  "libraries": {
+    "vs2005": {
+      "function_count": 53,
+      "label": "DirectXAudio (MSVC 2005 SP1)",
+      "max_rva": "0x1b09b7a",
+      "min_rva": "0x1b00d90",
+      "ranges": [
+        {
+          "end_rva": "0x1b0319d",
+          "functions": 37,
+          "start_rva": "0x1b00d90"
+        },
+        {
+          "end_rva": "0x1b09b7a",
+          "functions": 16,
+          "start_rva": "0x1b05910"
+        }
+      ]
+    },
+    "vs2008": {
+      "function_count": 623,
+      "label": "NVIDIA nvapi (MSVC 2008 SP1)",
+      "max_rva": "0x296e646",
+      "min_rva": "0x29380c0",
+      "ranges": [
+        {
+          "end_rva": "0x296e646",
+          "functions": 623,
+          "start_rva": "0x29380c0"
+        }
+      ]
+    },
+    "vs2010": {
+      "function_count": 397,
+      "label": "zlib/libpng/PCRE/expat (MSVC 2010)",
+      "max_rva": "0x259b486",
+      "min_rva": "0x2343cf0",
+      "ranges": [
+        {
+          "end_rva": "0x235e74d",
+          "functions": 78,
+          "start_rva": "0x2343cf0"
+        },
+        {
+          "end_rva": "0x244de4a",
+          "functions": 143,
+          "start_rva": "0x243f4f0"
+        },
+        {
+          "end_rva": "0x2468482",
+          "functions": 106,
+          "start_rva": "0x2458a60"
+        },
+        {
+          "end_rva": "0x248359b",
+          "functions": 69,
+          "start_rva": "0x2479660"
+        },
+        {
+          "end_rva": "0x259b486",
+          "functions": 1,
+          "start_rva": "0x259b470"
+        }
+      ]
+    }
+  },
+  "license": "CC0-1.0",
+  "schema": 1,
+  "source": "momusdigital/f4_decomp",
+  "target": "Fallout 4 PC 1.10.163"
+}

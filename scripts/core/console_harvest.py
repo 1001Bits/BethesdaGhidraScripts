@@ -85,8 +85,6 @@ def run():
 
     mem = cp.getMemory()
     fm = cp.getFunctionManager()
-    listing = cp.getListing()
-    st = cp.getSymbolTable()
     af = cp.getAddressFactory().getDefaultAddressSpace()
     text = mem.getBlock('.text')
     if text is None:
@@ -171,7 +169,9 @@ def run():
         score(cp, planned, records, stride, SCORE_TABLE)
         return
 
-    renamed = already = no_func = ambiguous = 0
+    renamed = already = no_func = ambiguous = errors = 0
+    had_parent_transaction = (
+        APPLY and cp.getCurrentTransactionInfo() is not None)
     tx = cp.startTransaction('console-harvest') if APPLY else None
     success = False
     try:
@@ -185,28 +185,36 @@ def run():
                 no_func += 1
                 continue
             cur = f.getName()
-            if not (cur.startswith('FUN_') or cur.startswith('sub_')):
+            if (f.getSymbol().getSource() == SourceType.USER_DEFINED or
+                    not (cur.startswith('FUN_') or cur.startswith('sub_'))):
                 already += 1
                 continue
             if APPLY:
                 try:
                     f.setName('Cmd_' + nm, SourceType.ANALYSIS)
                     renamed += 1
-                except Exception:
-                    pass
+                except Exception as exc:
+                    errors += 1
+                    if errors <= 10:
+                        print('  WARN Cmd_%s @ 0x%X failed: %s' % (nm, ev, exc))
             else:
                 renamed += 1
+        if APPLY and errors and not renamed:
+            raise RuntimeError(
+                'console-harvest failed on all %d attempted rename(s)' % errors)
         success = True
     finally:
         if tx is not None:
-            cp.endTransaction(tx, success)
+            committed = bool(cp.endTransaction(tx, success))
+            if success and not had_parent_transaction and not committed:
+                raise RuntimeError('console-harvest transaction did not commit')
 
     print('console-harvest (%s): %s  table@0x%X x%d (stride 0x%X)'
           % (cp.getName(), 'APPLIED' if APPLY else 'DRY-RUN',
              best_start, best_len, stride))
-    print('  %s=%d  already-named=%d  no-func=%d  ambiguous=%d'
+    print('  %s=%d  already-named=%d  no-func=%d  ambiguous=%d  errors=%d'
           % ('renamed' if APPLY else 'would-rename', renamed, already,
-             no_func, ambiguous))
+             no_func, ambiguous, errors))
 
 
 from pyghidra_result import completion_line, script_program  # noqa: E402

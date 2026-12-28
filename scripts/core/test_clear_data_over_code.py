@@ -427,3 +427,10 @@ def test_evidence_logs_each_start(tmp_path):
                         b"kept:mid-instruction,,\"instruction 0x1FFE (4 bytes), outside listed "
                         b"ranges\"")
     assert b"\r" not in path.read_bytes()
+
+
+def test_interior_user_defined_label_protects_spanning_data_item():
+    program = data_program(lo=0x1000, hi=0x1027)
+    program.symbols[BASE + 0x1020].append(Symbol("analyst_label", "USER_DEFINED"))
+    row = classify(program, rva=0x1000)
+    assert row.decision == "kept:user-defined-label"

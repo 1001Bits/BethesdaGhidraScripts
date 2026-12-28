@@ -867,16 +867,23 @@ def write_table(path: str, sha256: str, rows: Sequence[NameRow]) -> None:
     """Write one ``bgs-name-table v1`` CSV (UTF-8, LF), atomically."""
     if not _SHA256.match(sha256 or ''):
         raise ValueError('exe_sha256 must be 64 lowercase hex digits')
-    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-    temp = path + '.tmp'
-    with open(temp, 'w', encoding='utf-8', newline='') as handle:
-        handle.write('{}\n# exe_sha256={}\n# source={}\n# generator={}\n'.format(
-            MAGIC, sha256, SOURCE, GENERATOR))
-        writer = csv.writer(handle, lineterminator='\n')
-        writer.writerow(('rva', 'name', 'kind', 'evidence'))
-        for row in sorted(rows):
-            writer.writerow(('0x{:08X}'.format(row.rva), row.name, row.kind, row.evidence))
-    os.replace(temp, path)
+    import tempfile
+    parent = os.path.dirname(os.path.abspath(path)) or '.'
+    os.makedirs(parent, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=os.path.basename(path) + '.',
+                                suffix='.tmp', dir=parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='') as handle:
+            handle.write('{}\n# exe_sha256={}\n# source={}\n# generator={}\n'.format(
+                MAGIC, sha256, SOURCE, GENERATOR))
+            writer = csv.writer(handle, lineterminator='\n')
+            writer.writerow(('rva', 'name', 'kind', 'evidence'))
+            for row in sorted(rows):
+                writer.writerow(('0x{:08X}'.format(row.rva), row.name, row.kind, row.evidence))
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
 
 
 def table_path(sha256: str, out_dir: str = OUT_DIR) -> str:

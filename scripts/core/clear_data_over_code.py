@@ -72,7 +72,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from apply_name_table import NameTableError, evidence_path, read_table  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from merge_split_functions import is_padding, iterate, read_bytes, read_ranges  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 from type_member_this import NO_DEADLINE, Deadline, StopRun  # noqa: E402
@@ -146,6 +146,32 @@ def labels_at(program, address, api):
     return [(str(symbol.getName(True)), str(symbol.getSource()))
             for symbol in program.getSymbolTable().getSymbols(address)
             if symbol.getSymbolType() != api.function_type]
+
+
+def labels_in_range(program, lo, hi, api):
+    """Every non-function label inside ``[lo, hi]`` (inclusive).
+
+    Clearing a multi-byte data item removes every interior label too, so a
+    USER_DEFINED label anywhere inside ``[lo, hi]`` must protect the item.
+    """
+    st = program.getSymbolTable()
+    lo_off, hi_off = lo.getOffset(), hi.getOffset()
+    if hasattr(st, "getSymbolIterator") and hi_off > lo_off:
+        from ghidra.program.model.address import AddressSet
+        out = []
+        it = st.getSymbolIterator(AddressSet(lo, hi), True)
+        while it.hasNext():
+            symbol = it.next()
+            if symbol.getSymbolType() != api.function_type:
+                out.append((str(symbol.getName(True)), str(symbol.getSource())))
+        return out
+    span = hi_off - lo_off + 1
+    if span <= 4096:
+        out = []
+        for delta in range(span):
+            out.extend(labels_at(program, lo.add(delta), api))
+        return out
+    return labels_at(program, lo, api)
 
 
 def importer_label(labels):
@@ -282,7 +308,7 @@ def classify(program, rva, name, listed, api, decode, read):
     offset = rva - data_start
     kind = api.data_kind(data)
     type_name, type_source = api.type_info(data)
-    labels = labels_at(program, lo, api) + (labels_at(program, address, api) if offset else [])
+    labels = labels_in_range(program, lo, hi, api)
     refs = reference_counts(program, lo, hi, rva, listed, api)
     decoded = decode_from(program, address, decode, read, own=data, end=end)
     filler = bool(offset) and is_padding(read(program, lo, offset))
@@ -497,7 +523,7 @@ def main():
     ap.add_argument("--table", action="append",
                     help="name table whose func rows are the starts to check (repeatable; "
                          "default: every start of the ranges table)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/data_over_code")
     ap.add_argument("--time-limit", type=float, default=30,
@@ -515,11 +541,8 @@ def main():
         else "every listed start"))
     deadline = Deadline(args.time_limit)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

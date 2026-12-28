@@ -38,5 +38,6 @@ def test_all_declared_ghidra_dirs_honor_environment_override():
                 if path == repo / "run.py":
                     assert "_resolve_ghidra_dir" in line
                 else:
-                    assert "GHIDRA_INSTALL_DIR" in line, str(path)
+                    assert ("GHIDRA_INSTALL_DIR" in line
+                            or "resolve_ghidra_dir" in line), str(path)
     assert declarations > 0

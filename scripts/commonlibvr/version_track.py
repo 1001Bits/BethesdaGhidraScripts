@@ -143,7 +143,7 @@ def run():
         label = 'SE->' + ('VR' if dst_key == 'v' else 'AE')
         process_session(sess, symbols, 's', dst_key, label, audit_rows)
 
-    with open(AUDIT_CSV, 'w') as fh:
+    with open(AUDIT_CSV, 'w', encoding='utf-8', newline='') as fh:
         w = csv.writer(fh)
         w.writerow(['session', 'kind', 'src_addr', 'commonlib_dst', 'vt_accepted_dst'])
         for r in audit_rows:

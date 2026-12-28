@@ -35,7 +35,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "core"))
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO / "tools" / "ghidra"))
@@ -90,7 +90,9 @@ def stage_under_prefix(types, staging, prefix, monitor, handler, kinds=None):
                 prefix_category.moveDataType(dt, handler)
         staged = True
     finally:
-        staging.endTransaction(tx, staged)
+        committed = staging.endTransaction(tx, staged)
+        if committed is False and staged:
+            raise RuntimeError("staging transaction did not commit")
     return [dt for dt in staging.getAllDataTypes()
             if is_transferable(dt, kinds)
             and prefix.isAncestorOrSelf(dt.getCategoryPath())]
@@ -111,7 +113,7 @@ def transfer(staged, dtm, handler):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--source", default=SOURCE_PATH)
     ap.add_argument("--archive", help="write a .gdt archive of the source's types")
@@ -123,11 +125,8 @@ def main():
     if not args.archive and not args.target:
         ap.error("give --archive and/or --target")
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx8g")
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap='8g')
     from ghidra.program.model.data import (CategoryPath, DataTypeConflictHandler,
                                            FileDataTypeManager,
                                            StandAloneDataTypeManager)
@@ -139,7 +138,10 @@ def main():
     with open_user_project(args.project_dir, args.project_name) as project:
         root = project.getProjectData().getRootFolder()
         consumer = java.lang.Object()
-        source = open_program(find_program(root, args.source), consumer, monitor, write=False)
+        source_file = find_program(root, args.source)
+        if source_file is None:
+            raise SystemExit("source program not found: " + args.source)
+        source = open_program(source_file, consumer, monitor, write=False)
         try:
             types = _pdb_types(source)
             kinds = collections.Counter(type(dt).__name__ for dt in types)
@@ -151,20 +153,24 @@ def main():
                     raise SystemExit("refusing to overwrite " + str(archive_path))
                 archive_path.parent.mkdir(parents=True, exist_ok=True)
                 archive = FileDataTypeManager.createFileArchive(java.io.File(str(archive_path)))
-                tx = archive.startTransaction("import PDB types")
-                filled = False
                 try:
-                    for dt in types:
-                        archive.addDataType(dt, DataTypeConflictHandler.KEEP_HANDLER)
-                    filled = True
+                    tx = archive.startTransaction("import PDB types")
+                    filled = False
+                    try:
+                        for dt in types:
+                            archive.addDataType(dt, DataTypeConflictHandler.KEEP_HANDLER)
+                        filled = True
+                    finally:
+                        if not archive.endTransaction(tx, filled) and filled:
+                            raise RuntimeError("transaction did not commit; nothing was saved")
+                    archive.save()
                 finally:
-                    if not archive.endTransaction(tx, filled) and filled:
-                        raise RuntimeError("transaction did not commit; nothing was saved")
-                archive.save()
-                archive.close()
+                    archive.close()
                 print("archive -> {} ({} types)".format(archive_path, len(types)))
             if args.target:
                 target_file = find_program(root, args.target)
+                if target_file is None:
+                    raise SystemExit("target program not found: " + args.target)
                 target = open_program(target_file, consumer, monitor, write=args.apply)
                 try:
                     dtm = target.getDataTypeManager()

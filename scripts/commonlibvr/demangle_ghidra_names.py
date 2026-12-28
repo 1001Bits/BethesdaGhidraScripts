@@ -28,6 +28,10 @@ import re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clvr_config import IMPORT_PATH, RE_DIR  # noqa: E402
 from clvr_config import TYPED_MEMBERS_CSV as MEMBERS_CSV  # noqa: E402
+import apply_plan  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core'))
+from gzf_backup import guarded_transaction  # noqa: E402
+from pyghidra_result import completion_line, script_program  # noqa: E402
 
 # Generated CommonLib import (parse_commonlib_types output): its type references carry the
 # proper qualified names (struct:RE::A::B, enum:RE::A::B) for NESTED class/enum types --
@@ -49,12 +53,8 @@ _WRAP_RE = re.compile(r'\b(' + '|'.join(_WRAPS) + r')<')
 
 
 def mangle(proper):
-    """The import's mangling: drop RE::, then `<>,:* &` -> `_` (so a CommonLib proper
-    spelling maps to the Ghidra type name the import created for it)."""
-    out = proper.replace('RE::', '')
-    for ch in '<>,:* &':
-        out = out.replace(ch, '_')
-    return out
+    """The import's mangling: drop RE::, then ``<>,:* &`` -> ``_``."""
+    return apply_plan.mangle_type_name(proper)
 
 
 def _scan_headers(re_dir):
@@ -109,12 +109,13 @@ def _proper_names():
     covers every mangled type, not just templates."""
     propers = set()
     if os.path.exists(MEMBERS_CSV):
-        for r in csv.DictReader(open(MEMBERS_CSV)):
-            t = r['cpp_type'].strip()
-            while t.endswith('*'):
-                t = t[:-1].strip()
-            if '<' in t:
-                propers.add(t.replace('RE::', ''))
+        with open(MEMBERS_CSV, encoding='utf-8') as fh:
+            for r in csv.DictReader(fh):
+                t = r['cpp_type'].strip()
+                while t.endswith('*'):
+                    t = t[:-1].strip()
+                if '<' in t:
+                    propers.add(t.replace('RE::', ''))
     propers |= _scan_headers(RE_DIR)
     propers |= _scan_import_qualified(IMPORT_PY)
     return propers
@@ -124,33 +125,18 @@ def run():
     cp = currentProgram  # noqa: F821
     dtm = cp.getDataTypeManager()
 
-    # mangled Ghidra name -> proper CommonLib spelling
-    mmap = {}
-    for proper in _proper_names():
-        m = mangle(proper)
-        if m != proper:
-            mmap_key = m
-            mmap_val = proper
-            mmap_prev = mmap_key in mmap and mmap_val != mmap[mmap_key]
-            if not mmap_prev:                          # ignore ambiguous mangle collisions
-                mmap[mmap_key] = mmap_val
-
     types_by_name = {}
     for dt in dtm.getAllDataTypes():
         if 'types.h' in str(dt.getCategoryPath()):
             types_by_name.setdefault(dt.getName(), dt)
 
-    renames = []        # (dt, proper)
-    merges = []         # (dt, keeper)
-    for name, dt in list(types_by_name.items()):
-        proper = mmap.get(name)
-        if not proper or proper == name:
-            continue
-        keeper = types_by_name.get(proper)
-        if keeper is not None and keeper is not dt:
-            merges.append((dt, keeper))                # proper already exists -> merge
-        else:
-            renames.append((dt, proper))
+    propers = _proper_names() | {n for n in types_by_name if '<' in n}
+    mmap = apply_plan.build_mangle_map(propers)
+    name_renames, name_merges = apply_plan.plan_demangle(mmap, types_by_name.keys())
+    lengths = {n: types_by_name[n].getLength() for pair in name_merges for n in pair}
+    name_merges, size_mismatch = apply_plan.split_merges_by_length(name_merges, lengths)
+    renames = [(types_by_name[n], proper) for n, proper in name_renames]
+    merges = [(types_by_name[n], types_by_name[proper]) for n, proper in name_merges]
 
     print('demangle names (%s): %d mangled types matched -> %d rename, %d merge'
           % (cp.getName(), len(renames) + len(merges), len(renames), len(merges)))
@@ -158,39 +144,91 @@ def run():
         print('   rename %s -> %s' % (dt.getName(), proper))
     for dt, keeper in merges[:6]:
         print('   merge  %s -> %s' % (dt.getName(), keeper.getName()))
+    print('  skipped %d merges whose types differ in size' % len(size_mismatch))
+    for name, keeper in size_mismatch[:6]:
+        print('   skip   %s (%d) -> %s (%d)' % (name, lengths[name], keeper, lengths[keeper]))
 
     if not APPLY:
         print('  set CLVR_DEMANGLE=go to apply.')
         return
 
     done_r = err = 0
-    tx = cp.startTransaction('demangle rename')
-    success = False
-    try:
+    with guarded_transaction(cp, 'demangle rename', apply=True):
         for dt, proper in renames:
             try:
                 dt.setName(proper)
                 done_r += 1
             except Exception:
                 err += 1
-        success = True
-    finally:
-        cp.endTransaction(tx, success)
     done_m = 0
     for i in range(0, len(merges), BATCH):
-        tx = cp.startTransaction('demangle merge %d' % (i // BATCH))
-        success = False
-        try:
+        with guarded_transaction(cp, 'demangle merge %d' % (i // BATCH), apply=True):
             for dt, keeper in merges[i:i + BATCH]:
                 try:
                     dtm.replaceDataType(dt, keeper, False)
                     done_m += 1
                 except Exception:
                     err += 1
-            success = True
-        finally:
-            cp.endTransaction(tx, success)
     print('  APPLIED: %d renamed, %d merged, %d errors' % (done_r, done_m, err))
 
 
-run()
+def _namespace_merge_plans(cp):
+    """``[(old_symbol, twin_symbol)]`` for every mangled namespace with a
+    template-named twin under the same parent."""
+    from ghidra.program.model.symbol import SymbolType
+    st = cp.getSymbolTable()
+    gns = cp.getGlobalNamespace()
+    plans = []
+    stack = [gns]
+    while stack:
+        parent = stack.pop()
+        kids = {}
+        for s in st.getChildren(parent.getSymbol()):
+            if s.getSymbolType() in (SymbolType.NAMESPACE, SymbolType.CLASS):
+                kids.setdefault(s.getName(), s)
+        for old, twin in apply_plan.plan_namespace_demangle(kids.keys()):
+            plans.append((kids[old], kids[twin]))
+        stack.extend(s.getObject() for s in kids.values())
+    return plans
+
+
+def run_namespaces():
+    """Merge mangled namespaces (``Foo_Bar_``) into their template twins (``Foo<Bar>``)."""
+    cp = currentProgram  # noqa: F821
+    st = cp.getSymbolTable()
+    plans = _namespace_merge_plans(cp)
+    print('demangle namespaces (%s): %d mangled namespaces with a template twin'
+          % (cp.getName(), len(plans)))
+    for old, twin in plans[:12]:
+        print('   merge  %s -> %s' % (old.getName(True), twin.getName()))
+    if not APPLY:
+        print('  set CLVR_DEMANGLE=go to apply.')
+        return
+
+    moved = err = deleted = kept = 0
+    with guarded_transaction(cp, 'demangle namespaces', apply=True):
+        for old, twin in plans:
+            twin_ns = twin.getObject()
+            for member in list(st.getChildren(old)):
+                try:
+                    member.setNamespace(twin_ns)
+                    moved += 1
+                except Exception:
+                    err += 1
+            if list(st.getChildren(old)):
+                kept += 1
+                continue
+            try:
+                old.delete()
+                deleted += 1
+            except Exception:
+                kept += 1
+                err += 1
+    print('  APPLIED: %d members moved, %d namespaces deleted, %d kept (members left), %d errors'
+          % (moved, deleted, kept, err))
+
+
+if script_program(globals()) is not None:
+    run()
+    run_namespaces()
+    print(completion_line('clvr_demangle'))

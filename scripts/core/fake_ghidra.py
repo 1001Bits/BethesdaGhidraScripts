@@ -361,12 +361,29 @@ class _Signature(object):
         return fdef.getReturnType() if fdef is not None else DefaultDataType()
 
 
+class _FunctionSymbol(object):
+    def __init__(self, function):
+        self._function = function
+
+    def getSource(self):
+        return self._function.name_source
+
+    def getName(self):
+        return self._function.name
+
+    def setNameAndNamespace(self, name, namespace, source):
+        self._function.setName(name, source)
+
+
 class Function(object):
     def __init__(self, program, address, name):
         self.program, self.address, self.name = program, address, name
         self.name_source = SourceType.DEFAULT
         self.fdef = None
         self.signature_source = SourceType.DEFAULT
+
+    def getSymbol(self):
+        return _FunctionSymbol(self)
 
     def getName(self):
         return self.name
@@ -465,6 +482,14 @@ class _SymbolTable(object):
 
     def getPrimarySymbol(self, address):
         return next((s for s in self.program.labels if s.address == address), None)
+
+
+class CommentType(object):
+    EOL = 'EOL'
+    PRE = 'PRE'
+    POST = 'POST'
+    PLATE = 'PLATE'
+    REPEATABLE = 'REPEATABLE'
 
 
 class _CodeUnit(object):
@@ -672,7 +697,8 @@ def install():
             SymbolType=SymbolType),
         'ghidra.program.model.data': data,
         'ghidra.program.model.listing': _module(
-            'ghidra.program.model.listing', Program=Program),
+            'ghidra.program.model.listing', Program=Program,
+            CommentType=CommentType),
         'ghidra.app': _module('ghidra.app'),
         'ghidra.app.cmd': _module('ghidra.app.cmd'),
         'ghidra.app.cmd.disassemble': _module(

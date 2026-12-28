@@ -189,8 +189,37 @@ def find_program_by_name(root, program_name, program_path=None):
     return hits[0][1] if hits else None
 
 
+def default_projects_dir(subdir=None) -> Path:
+    """Default Ghidra projects root (portable across hosts).
+
+    Honors ``BGS_GHIDRA_PROJECTS_DIR`` first, then the repo-local
+    ``ghidraprojects/`` folder (or ``C:/GhidraProjects`` on Windows only if
+    that folder already exists and the repo-local folder does not).
+    """
+    env = str(os.environ.get('BGS_GHIDRA_PROJECTS_DIR') or '').strip()
+    if env:
+        base = Path(env).expanduser()
+    else:
+        repo_projects = Path(__file__).resolve().parents[2] / 'ghidraprojects'
+        win_legacy = Path('C:/GhidraProjects')
+        if os.name == 'nt' and not repo_projects.is_dir() and win_legacy.is_dir():
+            base = win_legacy
+        else:
+            base = repo_projects
+    return base / subdir if subdir else base
+
+
 def ensure_ghidra_env(ghidra_dir=None) -> None:
-    """Point GHIDRA_INSTALL_DIR at the repo's pinned Ghidra unless already set."""
+    """Point GHIDRA_INSTALL_DIR at the configured or repo-pinned Ghidra."""
     if ghidra_dir is None:
-        ghidra_dir = Path(__file__).resolve().parents[2] / 'tools' / 'ghidra'
+        configured = str(
+            os.environ.get('GHIDRA_INSTALL_DIR')
+            or os.environ.get('BGS_GHIDRA_DIR')
+            or ''
+        ).strip()
+        ghidra_dir = (
+            Path(configured).expanduser().resolve()
+            if configured
+            else Path(__file__).resolve().parents[2] / 'tools' / 'ghidra'
+        )
     os.environ.setdefault('GHIDRA_INSTALL_DIR', str(ghidra_dir))

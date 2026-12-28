@@ -485,6 +485,8 @@ def _try_clang_types(verbose=True, layout_patch=None, reflection_patch=None):
             root_namespace='RE',
             category_prefix='/CommonLibSF',
         )
+        from clang_types import require_flagship_struct
+        require_flagship_struct(structs, 'Actor', 'RE::Actor')
 
         if verbose:
             print('Building vtable structs...')

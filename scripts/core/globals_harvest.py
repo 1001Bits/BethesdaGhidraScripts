@@ -276,49 +276,51 @@ def run():
     failures = []
     print('Globals harvest (%s): scope=%s, scanning %d functions ...'
           % (cp.getName(), SCOPE, len(funcs)))
-    for f in funcs:
-        if MAX_FUNCS and done >= MAX_FUNCS:
-            break
-        done += 1
-        if done % 2000 == 0:
-            print('  ... %d funcs scanned, %d observations' % (done, len(observations)))
-        try:
-            r = decomp.decompileFunction(f, 30, monitor)  # noqa: F821
-            if not (r and r.decompileCompleted()):
+    try:
+        for f in funcs:
+            if MAX_FUNCS and done >= MAX_FUNCS:
+                break
+            done += 1
+            if done % 2000 == 0:
+                print('  ... %d funcs scanned, %d observations' % (done, len(observations)))
+            try:
+                r = decomp.decompileFunction(f, 30, monitor)  # noqa: F821
+                if not (r and r.decompileCompleted()):
+                    failed += 1
+                    if len(failures) < 5:
+                        failures.append('%s: %s' % (
+                            f.getName(), r.getErrorMessage() if r else 'no result'))
+                    continue
+                hf = r.getHighFunction()
+                for op in hf.getPcodeOps():
+                    if op.getOpcode() != PcodeOp.CALL or op.getNumInputs() < 2:
+                        continue
+                    target = op.getInput(0)
+                    if not target.isAddress():
+                        continue
+                    callee = fm.getFunctionAt(target.getAddress())
+                    if callee is None:
+                        continue
+                    cls = _param0_class_name(callee)
+                    if not cls:
+                        continue
+                    gaddr, is_ptr = _ram_addr(
+                        op.getInput(1), mem, addr_space,
+                        image_start=image_start, image_end=image_end)
+                    if gaddr is None or not _in_data(gaddr):
+                        continue
+                    if cand_globals is not None and gaddr.getOffset() not in cand_globals:
+                        continue
+                    observations.append((gaddr.getOffset(), cls, f.getName()))
+                    ptr_votes.setdefault(gaddr.getOffset(), []).append(is_ptr)
+                    n += 1
+            except Exception as exc:  # noqa: BLE001  (one bad function, not the pass)
                 failed += 1
                 if len(failures) < 5:
-                    failures.append('%s: %s' % (
-                        f.getName(), r.getErrorMessage() if r else 'no result'))
+                    failures.append('%s: %s' % (f.getName(), exc))
                 continue
-            hf = r.getHighFunction()
-            for op in hf.getPcodeOps():
-                if op.getOpcode() != PcodeOp.CALL or op.getNumInputs() < 2:
-                    continue
-                target = op.getInput(0)
-                if not target.isAddress():
-                    continue
-                callee = fm.getFunctionAt(target.getAddress())
-                if callee is None:
-                    continue
-                cls = _param0_class_name(callee)
-                if not cls:
-                    continue
-                gaddr, is_ptr = _ram_addr(
-                    op.getInput(1), mem, addr_space,
-                    image_start=image_start, image_end=image_end)
-                if gaddr is None or not _in_data(gaddr):
-                    continue
-                if cand_globals is not None and gaddr.getOffset() not in cand_globals:
-                    continue
-                observations.append((gaddr.getOffset(), cls, f.getName()))
-                ptr_votes.setdefault(gaddr.getOffset(), []).append(is_ptr)
-                n += 1
-        except Exception as exc:  # noqa: BLE001  (one bad function, not the pass)
-            failed += 1
-            if len(failures) < 5:
-                failures.append('%s: %s' % (f.getName(), exc))
-            continue
-    decomp.dispose()
+    finally:
+        decomp.dispose()
     # Before anything is written: a broken decompiler must not replace the
     # last good evidence with an empty CSV (nor print the sentinel).
     require_decompile_health('globals-harvest', done, failed, failures)

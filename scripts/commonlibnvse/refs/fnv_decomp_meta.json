@@ -1,0 +1,9 @@
+{
+  "commit": "9b5571ae87237612ecf9f84b9de5b4f12fe0d106",
+  "decomp_named_funcs": 59583,
+  "decomp_named_syms": 34026,
+  "existing_overlap": 59921,
+  "new_funcs": 857,
+  "new_labels": 955,
+  "total_bounds": 68657
+}

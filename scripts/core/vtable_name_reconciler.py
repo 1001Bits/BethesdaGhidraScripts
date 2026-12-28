@@ -52,6 +52,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from ghidra_project import open_program, open_user_project
+from symbol_normalize import steady_symbol
 
 REPO_DIR    = Path(__file__).resolve().parent.parent.parent
 GHIDRA_DIR  = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / "ghidra"))
@@ -88,8 +89,9 @@ def _promote_existing_symbol(program, func_addr, wanted):
 def _carries_name(func, wanted):
     """Is *wanted* the name actually in effect on the function?"""
     try:
-        return (str(func.getName()) == wanted or
-                str(func.getName(True)) == wanted)
+        w = steady_symbol(str(wanted))
+        return (steady_symbol(str(func.getName())) == w or
+                steady_symbol(str(func.getName(True))) == w)
     except Exception:  # noqa: BLE001
         return False
 
@@ -177,10 +179,15 @@ def _rename_slot(func, func_addr, program, target, expected_name, curr,
 
     cu = program.getListing().getCodeUnitAt(func_addr)
     if cu:
-        existing = cu.getComment(0) or ''
+        try:
+            from ghidra.program.model.listing import CommentType
+            eol_comment = CommentType.EOL
+        except ImportError:
+            eol_comment = 0
+        existing = cu.getComment(eol_comment) or ''
         note = 'Reconciled from stale name: ' + curr
         if note not in existing:
-            cu.setComment(0, note + ('\n' + existing if existing else ''))
+            cu.setComment(eol_comment, note + ('\n' + existing if existing else ''))
     return True
 
 
@@ -404,7 +411,8 @@ def _vtbl_symbol(sym_table, class_short: str):
         ns = s.getParentNamespace()
         if ns is None or ns.isGlobal():
             continue
-        if ns.getName(True).replace('::', '__') == class_short:
+        if (ns.getName(True) in (class_short, class_short.replace('__', '::'))
+                or ns.getName(True).replace('::', '__') == class_short):
             return s
     return None
 
@@ -450,9 +458,8 @@ def main():
               'expectation for them (e.g. {})'.format(
                   len(ambiguous), ', '.join(sorted(ambiguous)[:5])))
 
-    os.environ.setdefault('GHIDRA_INSTALL_DIR', str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.program.model.symbol import SourceType
     import java.lang

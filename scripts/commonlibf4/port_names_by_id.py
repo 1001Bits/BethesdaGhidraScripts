@@ -200,9 +200,8 @@ def _source_pairs_from_program(project_dir, project_name, program_name):
     """[(rva, namespaced_name), ...] of every non-placeholder function."""
     ghidra_dir = Path(os.environ.get("GHIDRA_INSTALL_DIR") or
                       (REPO / "tools" / "ghidra"))
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(ghidra_dir))
-    import pyghidra
-    pyghidra.start(install_dir=ghidra_dir)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(ghidra_dir)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()
@@ -214,7 +213,9 @@ def _source_pairs_from_program(project_dir, project_name, program_name):
 
     out = []
     with open_user_project(pdir, pname) as project:
-        df = _walk(project.getProjectData().getRootFolder(), program_name)
+        from ghidra_project import find_program_by_name
+        df = find_program_by_name(
+            project.getProjectData().getRootFolder(), program_name)
         if df is None:
             raise SystemExit("source program not found: " + program_name)
         consumer = java.lang.Object()
@@ -313,6 +314,10 @@ def main():
     print("+ " + " ".join(bind))
     result = subprocess.run(bind, capture_output=True, text=True)
     sys.stdout.write(result.stdout)
+    if result.returncode != 0:
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+        raise SystemExit("bind_evidence failed (exit {})".format(result.returncode))
     sha = ""
     for line in result.stdout.splitlines():
         if line.startswith("target sha256:"):

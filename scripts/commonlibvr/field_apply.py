@@ -96,7 +96,9 @@ def apply_fields(cp, dtm, struct_by_class, dt_by_typename, aggregated, tag, do_a
                                        tag + ' ' + info['type'])
                 if gu.struct_metrics(struct) != tm:        # live must match the sandbox
                     skips['live-mismatch(bug)'] += 1
-                    continue
+                    raise RuntimeError(
+                        'live struct metrics diverged from sandbox copy for %s +0x%X; '
+                        'rolling back transaction' % (cls, off))
                 applied += 1
                 changed.add(cls)
                 if len(samples) < 15:

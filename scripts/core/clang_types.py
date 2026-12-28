@@ -105,12 +105,165 @@ def used_clang_version():
     return _USED_CLANG_VERSION or 'none'
 
 
-def find_clang_binary():
-    """Locate Clang: explicit override, the repository-pinned LLVM, then PATH.
+_CACHED_VC_TOOLS_DIR = False
 
-    ``BGS_CLANG_BINARY`` is an optional exact executable override.  A bad
-    override is an error rather than permission to silently select a different
-    compiler, which keeps generated layouts reproducible.
+
+def _find_vctools_install_dir():
+    """Return the latest installed MSVC toolset directory (``.../VC/Tools/MSVC/<ver>``).
+
+    On Windows, official LLVM tarballs (including LLVM 23.1.7) can fail to
+    discover Visual Studio's VC++ toolset via COM when a newer Visual Studio
+    Build Tools instance without VC++ (e.g. VS 18) is installed alongside a
+    working VS 2022/2019 C++ installation.  Providing ``VCToolsInstallDir``
+    causes Clang's MSVC driver to configure the exact MSVC version, STL
+    headers, and Windows SDK headers automatically.
+    """
+    global _CACHED_VC_TOOLS_DIR
+    if _CACHED_VC_TOOLS_DIR is not False:
+        return _CACHED_VC_TOOLS_DIR
+    if sys.platform != 'win32':
+        _CACHED_VC_TOOLS_DIR = None
+        return None
+    from pathlib import Path
+    existing = os.environ.get('VCToolsInstallDir', '').strip().strip('"')
+    if existing and (Path(existing) / 'include' / 'cmath').is_file():
+        _CACHED_VC_TOOLS_DIR = existing
+        return _CACHED_VC_TOOLS_DIR
+
+    vs_roots = []
+    vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                   'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+    if vswhere.is_file():
+        try:
+            out = subprocess.run(
+                [str(vswhere), '-latest', '-products', '*', '-requires',
+                 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+                 '-property', 'installationPath'],
+                capture_output=True, text=True, errors='replace').stdout.strip()
+            if out:
+                vs_roots.append(Path(out))
+        except OSError:
+            pass
+    for base in (
+        Path(os.environ.get('ProgramFiles', r'C:\Program Files'),
+             'Microsoft Visual Studio'),
+        Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+             'Microsoft Visual Studio'),
+    ):
+        if base.is_dir():
+            for year in ('18', '2026', '2022', '2019'):
+                y = base / year
+                if y.is_dir():
+                    for edition in ('Enterprise', 'Professional', 'Community', 'BuildTools'):
+                        cand = y / edition
+                        if cand.is_dir() and cand not in vs_roots:
+                            vs_roots.append(cand)
+
+    def _ver_key(p):
+        try:
+            return tuple(int(part) for part in p.name.split('.'))
+        except ValueError:
+            return (0,)
+
+    for vs_root in vs_roots:
+        msvc_root = vs_root / 'VC' / 'Tools' / 'MSVC'
+        if not msvc_root.is_dir():
+            continue
+        versions = sorted(
+            (d for d in msvc_root.iterdir()
+             if d.is_dir() and (d / 'include' / 'cmath').is_file()),
+            key=_ver_key, reverse=True)
+        if versions:
+            _CACHED_VC_TOOLS_DIR = str(versions[0]) + os.sep
+            return _CACHED_VC_TOOLS_DIR
+
+    _CACHED_VC_TOOLS_DIR = None
+    return None
+
+
+def _clang_subprocess_env():
+    """Return a subprocess environment with ``VCToolsInstallDir`` set when needed."""
+    if sys.platform != 'win32':
+        return None
+    if os.environ.get('VCToolsInstallDir'):
+        return None
+    vc_dir = _find_vctools_install_dir()
+    if not vc_dir:
+        return None
+    env = dict(os.environ)
+    env['VCToolsInstallDir'] = vc_dir
+    return env
+
+
+def check_msvc_build_tools():
+    """Check for MSVC x64 C++ tools and Windows SDK headers on Windows.
+
+    Returns a list of missing component descriptions (empty when present or on
+    non-Windows hosts).  Does not stop execution by itself; callers can warn or
+    attach the finding to a clang layout failure.
+    """
+    if sys.platform != 'win32':
+        return []
+    from pathlib import Path
+    missing = []
+    vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                   'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+    msvc = ''
+    if vswhere.is_file():
+        try:
+            msvc = subprocess.run(
+                [str(vswhere), '-latest', '-products', '*', '-requires',
+                 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+                 '-property', 'installationPath'],
+                capture_output=True, text=True, errors='replace').stdout.strip()
+        except OSError:
+            msvc = ''
+    if not msvc:
+        missing.append('MSVC x64 C++ compiler')
+    sdk_root = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                    'Windows Kits', '10')
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r'SOFTWARE\Microsoft\Windows Kits\Installed Roots',
+                            0, winreg.KEY_READ | winreg.KEY_WOW64_32KEY) as key:
+            sdk_root = Path(winreg.QueryValueEx(key, 'KitsRoot10')[0])
+    except OSError:
+        pass
+    if not any(sdk_root.glob('Include/*/um/Windows.h')):
+        missing.append('Windows SDK')
+    return missing
+
+
+def require_flagship_struct(structs, flagship_name='Actor', label='RE::Actor'):
+    """Fail closed if clang produced no non-zero layout for a flagship struct.
+
+    Running clang with ``-ferror-limit=0`` on a machine without MSVC/WinSDK
+    headers can silently yield empty structs; catching it here prevents
+    emitting broken importers.
+    """
+    has_layout = any(
+        (st.get('name') == flagship_name or st.get('full_name') == label)
+        and int(st.get('size') or 0) > 0
+        for st in (structs or {}).values())
+    if has_layout:
+        return
+    missing = check_msvc_build_tools()
+    hint = (' Missing build tools detected: {}.'.format(', '.join(missing))
+            if missing else '')
+    raise RuntimeError(
+        'clang produced no layout for {} (size > 0).{} Install the Visual Studio '
+        'Build Tools with the "Desktop development with C++" workload and '
+        'Windows 10/11 SDK, then run again.'.format(label, hint))
+
+
+def find_clang_binary():
+    """Locate Clang: explicit override, ``BGS_LLVM_DIR``, repo-pinned LLVM, then PATH.
+
+    ``BGS_CLANG_BINARY`` is an optional exact executable override, and
+    ``BGS_LLVM_DIR`` points at an existing LLVM root (``<dir>/bin/clang[.exe]``).
+    A bad explicit override is an error rather than permission to silently
+    select a different compiler, which keeps generated layouts reproducible.
     """
     explicit = os.environ.get('BGS_CLANG_BINARY')
     if explicit:
@@ -119,6 +272,17 @@ def find_clang_binary():
         if not os.path.isfile(candidate):
             raise FileNotFoundError(
                 'BGS_CLANG_BINARY does not name a file: {}'.format(candidate))
+        return candidate
+
+    llvm_dir = os.environ.get('BGS_LLVM_DIR')
+    if llvm_dir:
+        root = os.path.abspath(os.path.expanduser(
+            os.path.expandvars(llvm_dir.strip().strip('"'))))
+        exe_name = 'clang.exe' if os.name == 'nt' else 'clang'
+        candidate = os.path.join(root, 'bin', exe_name)
+        if not os.path.isfile(candidate):
+            raise FileNotFoundError(
+                'BGS_LLVM_DIR does not contain bin/{}: {}'.format(exe_name, root))
         return candidate
 
     # The locked toolchain wins even when a generator is run directly (run.py
@@ -535,34 +699,33 @@ def _setup_include_paths(commonlib_include, clang_stub_dir, target_arch='x64'):
                 _vcpkg_include = _candidate
                 break
 
-    if _vcpkg_include:
-        third_party = _vcpkg_include
-    else:
-        os.makedirs(os.path.join(clang_stub_dir, 'binary_io'), exist_ok=True)
-        os.makedirs(os.path.join(clang_stub_dir, 'spdlog'), exist_ok=True)
-
-        bio_stub = os.path.join(clang_stub_dir, 'binary_io', 'file_stream.hpp')
-        if not os.path.isfile(bio_stub):
-            with open(bio_stub, 'w') as f:
-                f.write('#pragma once\nnamespace binary_io { class file_istream {}; class file_ostream {}; }\n')
-
-        spdlog_stub = os.path.join(clang_stub_dir, 'spdlog', 'spdlog.h')
-        if not os.path.isfile(spdlog_stub):
-            with open(spdlog_stub, 'w') as f:
-                f.write('#pragma once\nnamespace spdlog { class logger {}; }\n')
-
-        third_party = clang_stub_dir
-
     # Shadow spdlog/details/windows_include.h to undef REX::W32 macro conflicts.
-    # The undef list is game/header-tree specific, so never write it into the
-    # shared tracked stub tree.  Copy that tiny static tree to a process-lifetime
-    # overlay to preserve its existing include precedence, then customize only
-    # the temporary copy.
+    # Copy the static stub tree to a process-lifetime overlay first so the
+    # shared tracked stub directory is never mutated on disk.
     runtime_stubs = tempfile.TemporaryDirectory(prefix='bgs-clang-stubs-')
     _RUNTIME_STUB_DIRS.append(runtime_stubs)
     win_stub_dir = runtime_stubs.name
     if os.path.isdir(clang_stub_dir):
         shutil.copytree(clang_stub_dir, win_stub_dir, dirs_exist_ok=True)
+
+    if _vcpkg_include:
+        third_party = _vcpkg_include
+    else:
+        os.makedirs(os.path.join(win_stub_dir, 'binary_io'), exist_ok=True)
+        os.makedirs(os.path.join(win_stub_dir, 'spdlog'), exist_ok=True)
+
+        bio_stub = os.path.join(win_stub_dir, 'binary_io', 'file_stream.hpp')
+        if not os.path.isfile(bio_stub):
+            with open(bio_stub, 'w', encoding='utf-8') as f:
+                f.write('#pragma once\nnamespace binary_io { class file_istream {}; class file_ostream {}; }\n')
+
+        spdlog_stub = os.path.join(win_stub_dir, 'spdlog', 'spdlog.h')
+        if not os.path.isfile(spdlog_stub):
+            with open(spdlog_stub, 'w', encoding='utf-8') as f:
+                f.write('#pragma once\nnamespace spdlog { class logger {}; }\n')
+
+        third_party = win_stub_dir
+
     os.makedirs(os.path.join(win_stub_dir, 'spdlog', 'details'), exist_ok=True)
     os.makedirs(os.path.join(win_stub_dir, 'spdlog', 'sinks'), exist_ok=True)
 
@@ -620,12 +783,18 @@ def _setup_include_paths(commonlib_include, clang_stub_dir, target_arch='x64'):
 
 _LINE_RE = re.compile(r'^([| ]*[|`]-)\s*(.*)')
 
+# Clang 23 appends linkage annotations to AST dump lines
+# (e.g. ``... class Actor definition external-linkage``).
+_LINKAGE_RE = re.compile(r' (?:external|internal|module|unique-external|no)-linkage\b')
+
 
 def _parse_line(line):
     """Extract (depth, content) from an AST dump line.
 
     Returns (depth, content) or (0, None) if the line is not a tree node.
     """
+    if '-linkage' in line:
+        line = _LINKAGE_RE.sub('', line)
     m = _LINE_RE.match(line)
     if m:
         return len(m.group(1)) // 2, m.group(2)
@@ -2517,7 +2686,8 @@ def _dump_vtable_layouts(structs, header_path, parse_args, clang_binary,
         if verbose:
             print('Pass 4: dry-run vtable dump candidates ({} classes)...'.format(len(candidates)))
         r_dry = subprocess.run(cmd_dry, capture_output=True, text=True,
-                               encoding='utf-8', errors='replace')
+                               encoding='utf-8', errors='replace',
+                               env=_clang_subprocess_env())
         bad_lines = set()
         err_re = re.compile(re.escape(spath_dry) + r':(\d+):\d+:\s+error:')
         for ln in r_dry.stderr.splitlines():
@@ -2539,7 +2709,8 @@ def _dump_vtable_layouts(structs, header_path, parse_args, clang_binary,
                '-Xclang', '-fdump-vtable-layouts',
                '-ferror-limit=0'] + parse_args + [spath_clean]
         r = subprocess.run(cmd, capture_output=True, text=True,
-                           encoding='utf-8', errors='replace')
+                           encoding='utf-8', errors='replace',
+                           env=_clang_subprocess_env())
         # -ferror-limit=0 codegen: residual instantiation errors do not
         # invalidate the vtable layouts clang did emit; gate on empty output
         # rather than exit status.
@@ -2923,7 +3094,8 @@ def _force_template_layouts(structs, header_path, parse_args, clang_binary,
             tmp_path,
         ]
         result = subprocess.run(cmd, capture_output=True, text=True,
-                                encoding='utf-8', errors='replace')
+                                encoding='utf-8', errors='replace',
+                                env=_clang_subprocess_env())
         # This pass compiles with -ferror-limit=0 precisely because the
         # candidate set always contains un-instantiable names, so clang
         # always exits nonzero.  Every layout clang *did* dump comes from a
@@ -3132,8 +3304,9 @@ def collect_types(header_path, include_path, parse_args,
     if not clang_binary:
         clang_binary = find_clang_binary()
     if not clang_binary:
-        print('ERROR: clang.exe not found. Install LLVM or set PATH.')
-        sys.exit(1)
+        raise FileNotFoundError(
+            'clang executable not found. Run `python run.py setup` to install '
+            'the pinned LLVM toolchain or set BGS_CLANG_BINARY.')
 
     version = require_pinned_clang(clang_binary)
     if verbose:
@@ -3154,7 +3327,7 @@ def collect_types(header_path, include_path, parse_args,
         '-Xclang', '-ast-dump',
         header_fwd,
     ]
-    result_ast = subprocess.run(cmd_ast, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    result_ast = subprocess.run(cmd_ast, capture_output=True, text=True, encoding='utf-8', errors='replace', env=_clang_subprocess_env())
     if result_ast.returncode != 0 and not allow_partial:
         raise RuntimeError('clang AST extraction failed (exit {}):\n{}'.format(
             result_ast.returncode, result_ast.stderr[-8000:]))
@@ -3179,7 +3352,7 @@ def collect_types(header_path, include_path, parse_args,
         '-Xclang', '-fdump-record-layouts-canonical',
         header_fwd,
     ]
-    result_layout = subprocess.run(cmd_layout, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    result_layout = subprocess.run(cmd_layout, capture_output=True, text=True, encoding='utf-8', errors='replace', env=_clang_subprocess_env())
     if result_layout.returncode != 0 and not allow_partial:
         raise RuntimeError('clang record-layout extraction failed (exit {}):\n{}'.format(
             result_layout.returncode, result_layout.stderr[-8000:]))
@@ -3221,8 +3394,7 @@ def collect_types(header_path, include_path, parse_args,
         if _vt_secondary:
             _store_vtable_secondaries(structs, _vt_secondary, verbose=verbose)
     except Exception as _e:
-        if verbose:
-            print('  vtable dump pass skipped: {}'.format(_e))
+        print('  WARNING: vtable dump pass skipped: {}'.format(_e))
 
     # --- Template instantiation types ---
     tmpl_category = (category_prefix + '/' + root_namespace

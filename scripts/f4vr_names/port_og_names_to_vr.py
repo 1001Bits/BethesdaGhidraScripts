@@ -422,6 +422,16 @@ class ImageView:
             blob = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
         return cls(manifest, blob, starts)
 
+    def close(self) -> None:
+        if hasattr(self.blob, 'close'):
+            self.blob.close()
+
+    def __enter__(self) -> 'ImageView':
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self.close()
+
     @property
     def version(self) -> Optional[Tuple[int, ...]]:
         version = self.manifest.get('file_version')

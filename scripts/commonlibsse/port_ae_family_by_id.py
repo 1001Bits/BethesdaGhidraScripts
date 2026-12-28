@@ -61,7 +61,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "scripts" / "core"))
 sys.path.insert(0, str(HERE))
 from address_library import AddressLibrary, unique_reverse_ids  # noqa: E402
-from ghidra_project import (find_program, open_program,  # noqa: E402
+from ghidra_project import (default_projects_dir, find_program, open_program,  # noqa: E402
                             open_user_project)
 from pyghidra_result import end_outer_transaction  # noqa: E402
 
@@ -418,7 +418,7 @@ def write_evidence(path, rows, mode, results):
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--source-build", required=True, choices=sorted(DBS))
     ap.add_argument("--source-program", required=True)
@@ -448,9 +448,8 @@ def main():
     evidence.parent.mkdir(parents=True, exist_ok=True)
     results = {}
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

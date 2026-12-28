@@ -13,7 +13,9 @@ imported base parser at runtime.
 Type/vtable layer only for now: emitted with empty symbols ('[]'). The address layer
 (VariantID(se,ae,vr) 3-arg + VR addresslib from vr_address_tools) is a separate module.
 
-Usage:  python parse_commonlib_types.py [svr|se|ae ...]   (default: svr)
+Usage:  python parse_commonlib_types.py [svr|se|ae ...] [--types-only] [--only-types A,B]
+        --only-types (alias --only) restricts output to the named structs plus what
+        they embed by value, written to CommonLibImport_CLVR_<VER>_only.py (no symbols).
 Env:    BGS_VCPKG_INCLUDE  -> include dir with real DirectXMath.h + directxtk/SimpleMath.h
                               (State.h uses SimpleMath Vector4/Matrix as members, so the
                               real sizes are required for correct layout).
@@ -49,6 +51,7 @@ VCPKG_INC = os.environ.get('BGS_VCPKG_INCLUDE', '')
 # Appended AFTER the base include args so the stub dir (spdlog/binary_io shadows) keeps
 # priority over vcpkg's real spdlog/fmt (a raw vcpkg include otherwise breaks the PCH).
 _EXTRA_INCLUDES = []
+_MISSING_INCLUDES = []
 if VCPKG_INC:
     _INCLUDE_CANDIDATES = [OPENVR_INC,
                            os.path.join(VCPKG_INC, 'directxtk'), VCPKG_INC]
@@ -58,11 +61,17 @@ for _p in _INCLUDE_CANDIDATES:
     if os.path.isdir(_p):
         _EXTRA_INCLUDES += ['-I', _p]
     else:
+        _MISSING_INCLUDES.append(_p)
+
+
+def _require_extra_includes():
+    if _MISSING_INCLUDES:
         raise SystemExit(
-            'missing include dir: {}\n'
+            'missing include dir(s): {}\n'
             'RE/State.h needs the openvr and DirectXTK/DirectXMath headers to lay '
             'out its members correctly; parsing without them would emit wrong '
-            'struct offsets.  Run: git submodule update --init --recursive'.format(_p))
+            'struct offsets.  Run: git submodule update --init --recursive'.format(
+                ', '.join(_MISSING_INCLUDES)))
 
 # --- additive overrides on the imported base parser (powerof3 files untouched on disk) ---
 # Vtable policy: the powerof3 parse must refuse VR (it compiles VR with the SE
@@ -234,11 +243,8 @@ def _build_symbols(addr_lib, target_layouts=None):
               rejected, ', '.join(sorted(target_layouts)) or 'none',
               skipped_keywords))
 
-    # Normalize __ -> :: and attach address-library IDs (si/ai) by reverse lookup.
-    import re as _re
-    for s in symbols:
-        if '__' in s['n']:
-            s['n'] = _re.sub(r':{3,}', '::', s['n'].replace('__', '::'))
+    # Attach address-library IDs (si/ai) by reverse lookup without mangling
+    # double underscores (which are legal in compiler/runtime/RTTI names).
     # Never a last-wins {rva: id} dict: an RVA shared by two IDs gets no ID.
     from address_library import unique_reverse_ids
     se_rva_to_id, _se_ambiguous = unique_reverse_ids(addr_lib.se_db)
@@ -258,8 +264,18 @@ def _build_symbols(addr_lib, target_layouts=None):
 
 
 def main():
+    _require_extra_includes()
     versions = [v for v in sys.argv[1:] if v in base.VERSIONS] or ['svr']
-    types_only = '--types-only' in sys.argv
+    only_types = None
+    for flag in ('--only-types', '--only'):
+        if flag in sys.argv:
+            i = sys.argv.index(flag)
+            raw = sys.argv[i + 1] if i + 1 < len(sys.argv) else ''
+            only_types = [n.strip() for n in raw.split(',') if n.strip()]
+            if not only_types:
+                raise SystemExit('{} needs a comma-separated list of struct names'.format(flag))
+            break
+    types_only = '--types-only' in sys.argv or bool(only_types)
     print('CommonLibVR source: {}'.format(CLVR_INCLUDE))
     print('Versions: {}{}'.format(', '.join(versions),
                                    ' (types only)' if types_only else ''))
@@ -282,7 +298,8 @@ def main():
                   'refusing to emit an unbound importer'.format(
                       v, base._TARGET_DIRS.get(v, v)))
             continue
-        base.run_version(v, symbols_json, target_manifest=binding)
+        base.run_version(v, symbols_json, target_manifest=binding,
+                         only_types=only_types)
         emitted += 1
     if not emitted:
         raise SystemExit(

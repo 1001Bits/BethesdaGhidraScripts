@@ -121,9 +121,8 @@ def main():
         funcs = funcs[:args.max]
     print("json image_base=0x%X  functions=%d" % (json_base, len(funcs)))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.app.cmd.label import DemanglerCmd
     from ghidra.program.model.symbol import SourceType
@@ -191,6 +190,10 @@ def main():
                             st["no_func"] += 1
                             continue
                     cur = func.getName()
+                    if (func.getSymbol().getSource() == SourceType.USER_DEFINED
+                            and not cur.startswith(_PLACEHOLDER)):
+                        st["skip_named"] += 1
+                        continue
                     if not args.overwrite and not cur.startswith(_PLACEHOLDER):
                         st["skip_named"] += 1
                         continue

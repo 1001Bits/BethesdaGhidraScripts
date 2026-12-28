@@ -696,6 +696,9 @@ def test_python_runtime_matrix_and_jpype_bridge_are_explicit():
     assert run._jpype_requirement((3, 11)) == "JPype1==1.5.2"
     assert run._jpype_requirement((3, 13)) == "JPype1==1.5.2"
     assert run._jpype_requirement((3, 14)) == "JPype1==1.7.1"
+    assert run._numpy_requirement((3, 11)) == "numpy==2.4.6"
+    assert run._numpy_requirement((3, 12)) == "numpy==2.5.5"
+    assert run._numpy_requirement((3, 14)) == "numpy==2.5.5"
 
 
 def test_core_runtime_has_no_legacy_pdbparse_dependency():
@@ -1023,3 +1026,90 @@ def test_interactive_menu_dispatches_every_workflow(
 
     run._run_menu()
     assert calls == expected
+
+
+def test_llvm_wanted_filters_only_required_tools_and_headers():
+    assert run._llvm_wanted("clang+llvm-23.1.7/bin/clang.exe")
+    assert run._llvm_wanted("clang+llvm-23.1.7/bin/clang-cl.exe")
+    assert run._llvm_wanted("clang+llvm-23.1.7/bin/llvm-pdbutil.exe")
+    assert run._llvm_wanted("clang+llvm-23.1.7/bin/llvm-undname.exe")
+    assert run._llvm_wanted("clang+llvm-23.1.7/bin/clang-23")
+    assert run._llvm_wanted("clang+llvm-23.1.7/lib/clang/23/include/stddef.h")
+    assert not run._llvm_wanted("clang+llvm-23.1.7/bin/lldb.exe")
+    assert not run._llvm_wanted("clang+llvm-23.1.7/bin/opt.exe")
+    assert not run._llvm_wanted("clang+llvm-23.1.7/lib/LLVMCore.lib")
+
+
+def test_sf_runtime_accepts_subdir_alias_and_discovers_staged(tmp_path, monkeypatch):
+    assert run._sf_runtime("sf").key == "236"
+    assert run._sf_runtime("236").key == "236"
+    assert run._sf_runtime("244").key == "244"
+    assert run._sf_runtime(None).key == "244"
+
+    exes = tmp_path / "exes"
+    (exes / "starfield" / "sf").mkdir(parents=True)
+    (exes / "starfield" / "sf" / "Starfield.exe").write_bytes(b"sf236")
+    monkeypatch.setattr(run, "EXES_ROOT", exes)
+    assert [r.key for r in run._sf_runtimes_for(None)] == ["236"]
+    (exes / "starfield" / "244").mkdir(parents=True)
+    (exes / "starfield" / "244" / "Starfield.exe").write_bytes(b"sf244")
+    assert [r.key for r in run._sf_runtimes_for(None)] == ["244", "236"]
+
+
+def test_update_submodules_restores_non_git_backup_on_failure(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    sub = tmp_path / "extern" / "Demo"
+    sub.mkdir(parents=True)
+    sentinel = sub / "keep.h"
+    sentinel.write_text("ok", encoding="ascii")
+
+    monkeypatch.setattr(run, "REPO_DIR", tmp_path)
+    monkeypatch.setattr(run, "_header", lambda *_args: None)
+    monkeypatch.setattr(
+        run, "_get_submodule_entries",
+        lambda: {"extern/Demo": ("a" * 40, "-")})
+
+    def fail_git(*_args, **_kwargs):
+        raise run.subprocess.CalledProcessError(1, ["git", "submodule"])
+
+    monkeypatch.setattr(run.subprocess, "run", fail_git)
+    with pytest.raises(run.subprocess.CalledProcessError):
+        run.update_submodules()
+    assert sentinel.is_file() and sentinel.read_text(encoding="ascii") == "ok"
+
+
+def test_run_headless_resolves_ghidra_dir_and_imports_pyghidra():
+    from runtime_guard import resolve_ghidra_dir
+    assert run_headless.GHIDRA_DIR == resolve_ghidra_dir()
+    src = Path(run_headless.__file__).read_text(encoding="utf-8")
+    assert "import pyghidra" in src
+
+
+def test_option6_and_option10_failures_set_nonzero_menu_exit(monkeypatch):
+    # Option 6 returning False (locked project) must report an error and return
+    # to the menu rather than silently exiting 0.
+    answers = iter(["6", "q"])
+    monkeypatch.setattr("builtins.input", lambda _p: next(answers))
+    monkeypatch.setattr(run, "_print_status", lambda: None)
+    monkeypatch.setattr(run, "_show_menu", lambda: None)
+    monkeypatch.setattr(run, "launch_ghidra", lambda: False)
+    assert run._run_menu() == 1
+
+    # Option 10 returning False (export failure) must also propagate exit code 1.
+    answers = iter(["10", "q"])
+    monkeypatch.setattr("builtins.input", lambda _p: next(answers))
+    monkeypatch.setattr(run, "_export_menu", lambda: False)
+    assert run._run_menu() == 1
+
+
+def test_live_e2e_caught_imports_are_present():
+    root = Path(run.__file__).resolve().parent
+    assert "import shutil" in (
+        root / "scripts" / "commonlibf4vr" / "parse_commonlib_types.py"
+    ).read_text(encoding="utf-8")
+    assert "import hashlib" in (
+        root / "scripts" / "commonlibsf" / "sf_reflection_harvest.py"
+    ).read_text(encoding="utf-8")
+    assert "from ghidra_project import default_projects_dir" in (
+        root / "scripts" / "core" / "type_member_this.py"
+    ).read_text(encoding="utf-8")

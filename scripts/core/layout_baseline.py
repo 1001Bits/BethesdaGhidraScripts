@@ -277,14 +277,14 @@ def _vtable_key(class_name, kind, offset):
 
 
 def _pointer_size(values):
-    """Slot stride of the vtables (4 on x86, 8 on x64), else the target's ABI."""
+    """Target ABI pointer size (4 on x86, 8 on x64), else vtable slot stride."""
+    for manifest in values.get('TARGET_MANIFESTS') or []:
+        if manifest.get('pointer_size') in (4, 8):
+            return manifest['pointer_size']
     for record in values.get('VTABLES') or []:
         slots = record[4]
         if len(slots) >= 2 and slots[1][0] - slots[0][0] in (4, 8):
             return slots[1][0] - slots[0][0]
-    for manifest in values.get('TARGET_MANIFESTS') or []:
-        if manifest.get('pointer_size') in (4, 8):
-            return manifest['pointer_size']
     return 8
 
 

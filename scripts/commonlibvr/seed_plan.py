@@ -69,3 +69,21 @@ def should_set_thiscall(class_known, leaf, current_convention, sig_source,
     if already_has_typed_this:
         return ('convert', 'has-explicit-this')   # remove this + set __thiscall
     return ('set', 'ok')
+
+
+def _plain(typename):
+    """Strip Ghidra's pointer width suffix (``Foo *64`` -> ``Foo *``)."""
+    return (typename or '').replace('*64', '*').replace('*32', '*')
+
+
+def needs_deleting_dtor_signature(cls, leaf, sig_source, param_types,
+                                  return_type, is_wrapper):
+    """True when a verified slot-0 deleting-destructor wrapper lacks
+    ``Class* (Class* this, uint a_flags)``."""
+    if leaf != 'dtor_deleting' or not is_wrapper or sig_source in _PROTECTED_SOURCES:
+        return False
+    this = cls + ' *'
+    params = [_plain(t) for t in param_types]
+    if not params or params[0] != this:
+        return False
+    return params != [this, 'uint'] or _plain(return_type) != this

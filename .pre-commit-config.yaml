@@ -1,0 +1,36 @@
+# Pre-commit baseline. Hygiene hooks exclude scripts/*/refs/ so identity-bound
+# CSVs and PDB dumps never have their line endings or SHA-256 hashes altered.
+#   install:  pre-commit install
+#   run all:  pre-commit run --all-files
+ci:
+  # pre-commit.ci has no local pytest/Ghidra environment; tests run locally.
+  skip: [quality-gate]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: &refs '^scripts/[^/]+/refs/'
+      - id: end-of-file-fixer
+        exclude: *refs
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: mixed-line-ending
+        exclude: *refs
+      - id: check-added-large-files
+        args: ["--maxkb=2500"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.12
+    hooks:
+      - id: ruff
+        files: ^scripts/(commonlibvr|core)/
+
+  - repo: local
+    hooks:
+      - id: quality-gate
+        name: BethesdaGhidraScripts quality gate
+        entry: python scripts/quality_gate.py
+        language: system
+        pass_filenames: false
+        files: ^(run\.py|scripts/.*\.py)$

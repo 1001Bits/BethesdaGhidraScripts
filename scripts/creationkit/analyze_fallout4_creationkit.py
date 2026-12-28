@@ -31,12 +31,15 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_DIR = SCRIPT_DIR.parent.parent
 CORE_DIR = REPO_DIR / "scripts" / "core"
-GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / "ghidra"))
+if str(CORE_DIR) not in sys.path:
+    sys.path.insert(0, str(CORE_DIR))
+from ghidra_project import default_projects_dir  # noqa: E402
+from runtime_guard import resolve_ghidra_dir  # noqa: E402
 
-DEFAULT_PROJECT_DIR = Path(r"C:\GhidraProjects")
+GHIDRA_DIR = resolve_ghidra_dir()
+DEFAULT_PROJECT_DIR = default_projects_dir()
 DEFAULT_PROJECT_NAME = "Combined"
-DEFAULT_SOURCE = Path(
-    r"C:\games\steam\steamapps\common\Fallout 4\CreationKit.exe")
+DEFAULT_SOURCE = Path(os.environ.get("BGS_CK_EXE") or (REPO_DIR / "exes" / "f4" / "ck" / "CreationKit.exe"))
 FOLDER_PATH = "/Creation Kit"
 EXPECTED_MACHINE = 0x8664
 EXPECTED_POINTER_SIZE = 8
@@ -167,7 +170,6 @@ def _resolve_ckpe_root(explicit: Path | None) -> Path:
     candidates.extend((
         REPO_DIR / "third_party" / "Creation-Kit-Platform-Extended",
         REPO_DIR.parent / "Creation-Kit-Platform-Extended",
-        Path(r"C:\tmp\ckpe-f4-audit-cfd8533d"),
     ))
     for candidate in candidates:
         if candidate.is_dir():
@@ -396,8 +398,8 @@ def _run_unwind(project, manifest: dict, monitor) -> None:
             echo_stdout=False, echo_stderr=False)
         if stdout:
             print(stdout.rstrip())
-        if stderr and stderr.strip():
-            raise RuntimeError("PE unwind script failed:\n" + stderr.strip())
+        from pyghidra_result import require_script_success
+        require_script_success(stderr, "pe_unwind_enrich.py")
         # Never bind the "pe-unwind" stage for a driver that did not execute.
         require_driver_completion(stdout, "pe_unwind_enrich")
         tx = program.startTransaction("Record PE unwind stage")
@@ -542,18 +544,16 @@ def _metrics(project, manifest: dict, monitor) -> dict:
 
 
 def _start_ghidra(temp_dir: Path, max_cpu: int, max_heap: str | None = None) -> None:
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
+    from runtime_guard import start_pyghidra
     temp_dir.mkdir(parents=True, exist_ok=True)
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs(
-        "-Djava.io.tmpdir={}".format(temp_dir.resolve()),
-        "-XX:ActiveProcessorCount={}".format(max_cpu),
+    start_pyghidra(
+        GHIDRA_DIR,
+        max_heap=max_heap,
+        vmargs=(
+            "-Djava.io.tmpdir={}".format(temp_dir.resolve()),
+            "-XX:ActiveProcessorCount={}".format(max_cpu),
+        ),
     )
-    if max_heap:
-        launcher.add_vmargs("-Xmx" + max_heap)
-    launcher.start()
 
 
 def main(argv=None) -> int:

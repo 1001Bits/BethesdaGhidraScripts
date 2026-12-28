@@ -232,7 +232,7 @@ def main():
         print(err[-8000:])
         sys.exit(1)
     dump_path = BUILD / "_all.layouts.txt"
-    dump_path.write_text(out, errors='replace')
+    dump_path.write_text(out, encoding='utf-8', errors='replace')
     nrec = out.count('Dumping AST Record Layout')
     print("dumped %d records -> %s" % (nrec, dump_path))
 
@@ -258,9 +258,10 @@ def main():
         sdk_root=str(SDK), compiler=str(CLCL),
         compiler_sha256=_sha256(CLCL), compiler_version=compiler_version,
         translation_unit_sha256=_sha256(tu))
-    json.dump(doc, open(outjson, 'w'), indent=1)
+    with open(outjson, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, indent=1)
     (refs / (args.out.replace('.json', '') + "_dropped.txt")).write_text(
-        '\n'.join(sorted(dropped)))
+        '\n'.join(sorted(dropped)), encoding='utf-8')
     print("parsed %d hk* records -> %s" % (len(recs), outjson))
     withf = sum(1 for v in recs.values() if v['fields'])
     print("  %d have >=1 field; %d are polymorphic" %

@@ -12,9 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-# Method names that look plausible but do not exist on the Ghidra 12.2 class
-# they are called on.  PyGhidra only fails at call time, so a driver that is
-# rarely executed can carry one for months.  name -> the real spelling.
+# Method names that look plausible but do not exist on the Ghidra 12.1.4 / 12.2
+# class they are called on.  PyGhidra only fails at call time, so a driver that
+# is rarely executed can carry one for months.  name -> the real spelling.
 WRONG_GHIDRA_METHODS = {
     "isWritable": "MemoryBlock.isWrite()",
     "isReadable": "MemoryBlock.isRead()",
@@ -27,6 +27,24 @@ WRONG_GHIDRA_METHODS = {
 # unsaved GUI work.  ``ghidra_project.open_program`` is the one place allowed
 # to call it (it refuses while a snapshot exists and opens readers read-only).
 OPEN_PROGRAM_HOME = "scripts/core/ghidra_project.py"
+GHIDRA_SCRIPT_HOME = "scripts/core/pyghidra_result.py"
+
+DEPRECATED_COMMENT_CONSTANTS = frozenset({
+    "EOL_COMMENT", "PLATE_COMMENT", "PRE_COMMENT",
+    "POST_COMMENT", "REPEATABLE_COMMENT",
+})
+DEPRECATED_FUNCTION_PARAM_METHODS = frozenset({
+    "removeParameter", "insertParameter",
+})
+
+
+def _is_test_or_gate(relative: str) -> bool:
+    name = Path(relative).name
+    return (
+        name.startswith("test_")
+        or name == "fake_ghidra.py"
+        or relative == "scripts/quality_gate.py"
+    )
 
 def _python_files():
     yield ROOT / "run.py"
@@ -149,6 +167,50 @@ def static_checks():
                     errors.append(
                         f"{relative}:{node.lineno}: generated importer is not "
                         "bound to an exact target manifest")
+            if not _is_test_or_gate(relative):
+                # Ban removed / deprecated-for-removal Ghidra 12.2 APIs statically.
+                if (isinstance(node, ast.Call)
+                        and _call_name(node) == "ApplyFunctionSignatureCmd"
+                        and len(node.args) == 5):
+                    errors.append(
+                        f"{relative}:{node.lineno}: 5-arg ApplyFunctionSignatureCmd "
+                        "was removed in Ghidra 12.2; use 3-arg or 7-arg form")
+                if (isinstance(node, ast.Attribute)
+                        and isinstance(node.value, ast.Name)
+                        and node.value.id == "CodeUnit"
+                        and node.attr in DEPRECATED_COMMENT_CONSTANTS):
+                    errors.append(
+                        f"{relative}:{node.lineno}: CodeUnit.{node.attr} is "
+                        "deprecated for removal; use CommentType")
+                if (isinstance(node, ast.Attribute)
+                        and node.attr == "AutoImporter"):
+                    errors.append(
+                        f"{relative}:{node.lineno}: AutoImporter is deprecated "
+                        "for removal; use ProgramLoader.builder()")
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "pyghidra"
+                        and node.func.attr == "ghidra_script"
+                        and relative != GHIDRA_SCRIPT_HOME):
+                    errors.append(
+                        f"{relative}:{node.lineno}: call pyghidra_result.ghidra_script() "
+                        "instead of calling pyghidra's script runner directly")
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "DemanglerUtil"
+                        and node.func.attr == "demangle"
+                        and len(node.args) == 2):
+                    errors.append(
+                        f"{relative}:{node.lineno}: 2-arg DemanglerUtil.demangle() is "
+                        "deprecated for removal; use 3-arg overload")
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and node.func.attr in DEPRECATED_FUNCTION_PARAM_METHODS):
+                    errors.append(
+                        f"{relative}:{node.lineno}: Function.{node.func.attr}() is "
+                        "deprecated; use replaceParameters()")
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 value = node.value.lower().replace("\\", "/")
                 critical = ("/ghidraprojects/scripts/" in value or

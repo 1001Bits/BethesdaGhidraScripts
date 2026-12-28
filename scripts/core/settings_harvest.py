@@ -49,6 +49,10 @@ def run():
         print('settings-harvest (%s): x86 program -- skipped (FNV settings '
               'layout differs)' % cp.getName())
         return
+    if 'eso' in cp.getName().lower():
+        print('settings-harvest (%s): non-Creation-Engine program -- skipped'
+              % cp.getName())
+        return
 
     name_is_sf = 'starfield' in cp.getName().lower()
     name_is_fo76 = any(tag in cp.getName().lower()
@@ -90,10 +94,16 @@ def run():
                     not _is_data_addr(mem, frm)):
                 continue
             base_off = frm.getOffset() - NAME_OFF
-            base = af.getAddress(base_off)
+            if base_off < 0:
+                continue
+            try:
+                base = af.getAddress(base_off)
+                base_end = base.add(NAME_OFF + 7)
+            except Exception:
+                continue
             base_block = mem.getBlock(base)
             if (base_block is None or not base_block.isWrite() or
-                    not base_block.contains(base.add(NAME_OFF + 7))):
+                    not base_block.contains(base_end)):
                 continue
             # Require a data vtable and an executable first virtual target.
             try:
@@ -136,17 +146,23 @@ def run():
                 continue
             key, vt = next(iter(evidence))
             base = af.getAddress(base_off)
-            if not APPLY:
-                named += 1
-                if vt:
-                    typed += 1
-                continue
             wanted = 'setting_' + key
+            sym = st.getPrimarySymbol(base)
+            can_name = (sym is None or sym.getSource() == SourceType.DEFAULT)
+            if not APPLY:
+                if can_name or (sym is not None and sym.getName() == wanted):
+                    named += 1
+                if vt:
+                    _valt, width = vt
+                    if value_conflict(base.add(VALUE_OFF), width):
+                        skipped += 1
+                    else:
+                        typed += 1
+                continue
             try:
-                sym = st.getPrimarySymbol(base)
                 # Any DEFAULT-source name (DAT_/PTR_/LAB_/...) is a placeholder;
                 # everything else is somebody's name and is kept.
-                if sym is None or sym.getSource() == SourceType.DEFAULT:
+                if can_name:
                     st.createLabel(base, wanted, SourceType.ANALYSIS)
                     named += 1
                 elif sym.getName() == wanted:

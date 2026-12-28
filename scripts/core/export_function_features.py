@@ -362,25 +362,79 @@ def read_features(path):
     return header, records
 
 
+JAVA_EXPORTER = HERE / "ExportFunctionFeatures.java"
+
+
+def export_via_java(project, program, out_path, *, sha, program_path,
+                    executable, limit=0, echo_stdout=True):
+    """Run ``ExportFunctionFeatures.java`` inside Ghidra's JVM (~50x faster).
+
+    Writes the exact same ``bgs-function-features v1`` gzipped JSONL format
+    atomically and verifies the completion sentinel.
+    """
+    import java.lang
+    from generic.jar import ResourceFile
+    from ghidra.app.script import GhidraScriptUtil
+    from pyghidra_result import ghidra_script, require_script_success
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    props = {
+        "bgs.features.out": str(out_path.resolve()),
+        "bgs.features.sha256": str(sha).lower(),
+        "bgs.features.program": str(program_path),
+        "bgs.features.executable": str(executable or ""),
+        "bgs.features.limit": str(int(limit or 0)),
+    }
+    saved = {k: java.lang.System.getProperty(k) for k in props}
+    for k, v in props.items():
+        java.lang.System.setProperty(k, v)
+    host = GhidraScriptUtil.acquireBundleHostReference()
+    try:
+        bundle_dir = ResourceFile(str(JAVA_EXPORTER.parent.resolve()))
+        bundle = host.add(bundle_dir, True, False)
+        host.enable(bundle)
+        stdout, stderr = ghidra_script(
+            str(JAVA_EXPORTER), project, program,
+            echo_stdout=echo_stdout, echo_stderr=True)
+        require_script_success(stderr, JAVA_EXPORTER.name)
+        done = next((ln for ln in (stdout or "").splitlines()
+                     if ln.strip().startswith("BGS-FEATURES-DONE ")), None)
+        if not done:
+            raise RuntimeError("ExportFunctionFeatures.java returned without completion sentinel")
+        return int(done.strip().split()[1])
+    finally:
+        GhidraScriptUtil.releaseBundleHostReference()
+        for k, prev in saved.items():
+            if prev is None:
+                java.lang.System.clearProperty(k)
+            else:
+                java.lang.System.setProperty(k, prev)
+
+
 def default_out(program_path):
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", program_path.strip("/"))
     return FEATURE_DIR / "{}.features.jsonl.gz".format(stem)
 
 
 def main():
+    from ghidra_project import default_projects_dir
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--out", help="default build/program_features/<program>.features.jsonl.gz")
     ap.add_argument("--exe", help="the executable the program was imported from; refused "
                     "unless its SHA-256 is the program's")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--max-heap", default="4g",
                     help="JVM heap, e.g. 12g for a 100+ MB executable (default %(default)s)")
     ap.add_argument("--limit", type=int, default=0,
                     help="smoke test: export only the first N functions (the header marks "
                          "the file partial and the matcher refuses it)")
+    ap.add_argument("--python-fallback", action="store_true",
+                    help="use the pure-Python JPype FeatureExtractor instead of "
+                         "ExportFunctionFeatures.java")
     args = ap.parse_args()
 
     exe_sha = None
@@ -388,11 +442,8 @@ def main():
         from binary_identity import inspect_pe
         exe_sha = inspect_pe(args.exe)["sha256"].lower()
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     from binary_identity import _program_executable_path
@@ -400,8 +451,10 @@ def main():
     from ghidra_project import find_program, open_program, open_user_project
     from reset_fid_false_names import _bookmark_names, _source, fid_origin
 
+    out = Path(args.out) if args.out else default_out(args.program_path)
     monitor = ConsoleTaskMonitor()
     started = time.time()
+    use_java = (not args.python_fallback) and JAVA_EXPORTER.is_file()
     with open_user_project(args.project_dir, args.project_name) as project:
         domain_file = find_program(project.getProjectData().getRootFolder(), args.program_path)
         if domain_file is None:
@@ -419,26 +472,32 @@ def main():
             executable = _program_executable_path(program)
             base = int(program.getImageBase().getOffset())
 
-            def fid_of(function, name, source):
-                if source != "ANALYSIS":
-                    return False
-                return bool(fid_origin(name, source, str(function.getComment() or ""),
-                                       _bookmark_names(program, function.getEntryPoint())))
+            if use_java:
+                n_exported = export_via_java(
+                    project, program, out,
+                    sha=sha, program_path=args.program_path,
+                    executable=executable, limit=args.limit)
+            else:
+                def fid_of(function, name, source):
+                    if source != "ANALYSIS":
+                        return False
+                    return bool(fid_origin(name, source, str(function.getComment() or ""),
+                                           _bookmark_names(program, function.getEntryPoint())))
 
-            extractor = FeatureExtractor(program, GhidraImage(program), _source, fid_of)
-            records = export_records(
-                program.getFunctionManager().getFunctions(True), extractor, args.limit,
-                lambda n: print("  {} functions ({:.0f}s)".format(n, time.time() - started)))
+                extractor = FeatureExtractor(program, GhidraImage(program), _source, fid_of)
+                records = export_records(
+                    program.getFunctionManager().getFunctions(True), extractor, args.limit,
+                    lambda n: print("  {} functions ({:.0f}s)".format(n, time.time() - started)))
+                header = {"exe_sha256": sha, "program": args.program_path, "executable": executable,
+                          "image_base": "0x{:X}".format(base), "partial": bool(args.limit),
+                          "generator": "export_function_features.py"}
+                write_features(out, header, records)
+                n_exported = len(records)
         finally:
             program.release(consumer)
 
-    out = Path(args.out) if args.out else default_out(args.program_path)
-    header = {"exe_sha256": sha, "program": args.program_path, "executable": executable,
-              "image_base": "0x{:X}".format(base), "partial": bool(args.limit),
-              "generator": "export_function_features.py"}
-    write_features(out, header, records)
     print("exported {} functions from {} (exe {}, {}) in {:.0f}s -> {}".format(
-        len(records), args.program_path, sha[:12], executable, time.time() - started, out))
+        n_exported, args.program_path, sha[:12], executable, time.time() - started, out))
     return 0
 
 

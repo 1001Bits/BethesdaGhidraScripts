@@ -41,6 +41,16 @@ def _rank(v):
     return (1 if is_conf else 0, 0 if is_th else 1, -int(v.get('ndefined', 0)))
 
 
+def plan_alias_merge(old_name, canonical_name, old_size, canonical_size):
+    """Decide whether an explicit named-alias pair (e.g. ``MenuManager`` -> ``UI``)
+    is safe to merge.  Only merges when both sides agree on byte size."""
+    if old_size is None or canonical_size is None or old_size < 0 or canonical_size < 0:
+        return (False, 'missing-size')
+    if old_size != canonical_size:
+        return (False, 'size-conflict')
+    return (True, 'same-size')
+
+
 def plan_merge(variants):
     """Decide how to dedup one name-group. `variants` is a list of dicts with keys
     'key' (unique id), 'name', 'category', 'size', 'ndefined'.

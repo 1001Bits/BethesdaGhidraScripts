@@ -51,3 +51,13 @@ def test_names_must_agree_and_be_unique():
     rows, stats = efn.attribute(found, owner)
     assert rows == [(0x1000, "alpha", "func", "file=a.c reports=2")]
     assert stats["several-names"] == 1 and stats["inlined-name"] == 2
+
+
+def test_string_at_section_offset_zero_and_equidistant_tie_refused():
+    data = b"crypto\\a.c\0my_func\0"
+    files, idents = efn.strings_by_rva([(".rdata", 0x5000, len(data), 0, 0x40000040)], data)
+    assert files == {0x5000: "crypto\\a.c"}
+    assert idents == {0x500B: "my_func"}
+    # Equidistant identifiers before and after the file load must refuse ambiguity.
+    assert efn.reports([(0x1000, "i", "first_fn"), (0x1010, "f", "a.c"),
+                        (0x1020, "i", "second_fn")]) == []

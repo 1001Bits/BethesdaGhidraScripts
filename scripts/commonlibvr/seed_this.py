@@ -40,6 +40,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clvr_config import IMPORT_PATH, SCRIPT_DIR  # noqa: E402
 from generated_symbols import load_symbols  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(SCRIPT_DIR), 'core'))
+from gzf_backup import guarded_transaction  # noqa: E402
+from pyghidra_result import completion_line, script_program  # noqa: E402
 
 APPLY = os.environ.get('CLVR_SEED', 'dry').lower() == 'go'
 
@@ -61,10 +64,57 @@ def _static_map():
     return out
 
 
+def _is_deleting_wrapper(cp, f):
+    """Slot-0 deleting-destructor shape: short body testing flag bit 1, loading
+    size into EDX, and making at least two CALLs."""
+    if f.getBody().getNumAddresses() > 80:
+        return False
+    ins = [str(i) for i in cp.getListing().getInstructions(f.getBody(), True)]
+    return (any(s.startswith('TEST ') and s.endswith(',0x1') for s in ins)
+            and any(s.startswith('MOV EDX,0x') for s in ins)
+            and len([s for s in ins if s.startswith('CALL')]) >= 2)
+
+
+def _deleting_dtor_signatures(cp, dtm, fm, gns):
+    """Give verified class ``dtor_deleting`` wrappers the
+    ``Class* (Class* this, uint a_flags)`` prototype (dry-run counts)."""
+    from ghidra.program.model.symbol import SymbolType, SourceType
+    from ghidra.program.model.data import CategoryPath, UnsignedIntegerDataType
+    from ghidra.program.model.listing import Function, ParameterImpl
+    n = 0
+    with guarded_transaction(cp, 'dtor_deleting-signature', apply=APPLY):
+        for f in fm.getFunctions(True):
+            parent = f.getParentNamespace()
+            if parent is gns or parent.getSymbol() is None or f.getName() != 'dtor_deleting':
+                continue
+            if parent.getSymbol().getSymbolType() != SymbolType.CLASS:
+                continue
+            cls = parent.getName()
+            struct = dtm.getDataType(CategoryPath('/types.h'), cls)
+            src = f.getSignatureSource()
+            src_name = src.name() if hasattr(src, 'name') else str(src)
+            if (struct is None or src == SourceType.USER_DEFINED
+                    or not sp.needs_deleting_dtor_signature(
+                        cls, f.getName(), src_name,
+                        [p.getDataType().getName() for p in f.getParameters()],
+                        f.getReturnType().getName(), _is_deleting_wrapper(cp, f))):
+                continue
+            n += 1
+            if not APPLY:
+                continue
+            f.setCallingConvention('__thiscall')
+            f.setReturnType(dtm.getPointer(struct, 8), SourceType.ANALYSIS)
+            f.replaceParameters(
+                Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, True,
+                SourceType.ANALYSIS,
+                [ParameterImpl('a_flags', UnsignedIntegerDataType.dataType, cp)])
+    return n
+
+
 def run():
     from ghidra.program.model.symbol import SymbolType, SourceType
     from ghidra.program.model.data import CategoryPath, Pointer, FunctionDefinitionDataType
-    from ghidra.program.model.listing import ParameterImpl
+    from ghidra.program.model.listing import Function, ParameterImpl
     from ghidra.app.cmd.function import ApplyFunctionSignatureCmd
     cp = currentProgram  # noqa: F821
     dtm = cp.getDataTypeManager()
@@ -80,12 +130,7 @@ def run():
     def _base(tn):
         return (tn or '').replace(' ', '').rstrip('*').rstrip('64').rstrip('*')
 
-    # Apply runs inside ONE transaction that ALWAYS commits (a nested commit=False
-    # would poison the MCP's outer transaction and discard everything). Dry-run
-    # opens no transaction and mutates nothing.
-    tx = cp.startTransaction('thiscall-seed') if APPLY else None
-    success = False
-    try:
+    with guarded_transaction(cp, 'thiscall-seed', apply=APPLY):
         for f in fm.getFunctions(True):
             parent = f.getParentNamespace()
             if parent is gns or parent.getSymbol() is None:
@@ -146,16 +191,18 @@ def run():
                 if action == 'convert':
                     before_n = len(ps0)
                     orig_sig = FunctionDefinitionDataType(f, False)  # snapshot to restore
-                    f.removeParameter(0)                  # drop explicit this...
-                    f.setCallingConvention('__thiscall')  # ...auto-this replaces it
+                    remaining = [ParameterImpl(p.getName(), p.getDataType(), cp)
+                                 for p in ps0[1:] if not p.isAutoParameter()]
+                    f.replaceParameters(
+                        Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS,
+                        True, SourceType.ANALYSIS, remaining)
+                    f.setCallingConvention('__thiscall')  # auto-this replaces explicit this
                     ps = f.getParameters()
                     d0 = ps[0].getDataType() if ps else None
                     if (len(ps) == before_n and d0 is not None
                             and isinstance(d0, Pointer) and not sp.is_untyped(d0.getName())):
                         kind, tag = 'convert', 'convert->%s' % d0.getName()
                     else:
-                        # Restore in-API (NOT a transaction rollback, which would
-                        # poison the whole group) and count as an anomaly.
                         ApplyFunctionSignatureCmd(
                             f.getEntryPoint(), orig_sig, SourceType.ANALYSIS).applyTo(cp, monitor)  # noqa: F821
                         kind, tag = 'anomaly', 'convert-ANOMALY(%d->%d)' % (before_n, len(ps))
@@ -171,7 +218,10 @@ def run():
                             ps[0].setDataType(ptr, SourceType.ANALYSIS)
                             ps[0].setName('this', SourceType.ANALYSIS)
                         else:
-                            f.insertParameter(0, ParameterImpl('this', ptr, cp), SourceType.ANALYSIS)
+                            f.replaceParameters(
+                                Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS,
+                                True, SourceType.ANALYSIS,
+                                [ParameterImpl('this', ptr, cp)])
                         kind, tag = 'fallback', 'fallback->%s*' % cls
             except Exception as e:
                 kind, tag = 'error', str(e)[:60]
@@ -188,12 +238,11 @@ def run():
                 errors += 1
             if len(sample) < 15 and kind in ('convert', 'thiscall', 'fallback'):
                 sample.append('%s::%s  [%s]' % (cls, leaf, tag))
-        success = True
-    finally:
-        if tx is not None:
-            cp.endTransaction(tx, success)   # commit only if the whole run completed
+
+    dtor_sigs = _deleting_dtor_signatures(cp, dtm, fm, gns)
 
     print('thiscall-set (%s): %s' % (cp.getName(), 'APPLIED' if APPLY else 'DRY-RUN (no changes made)'))
+    print('  dtor_deleting signatures %s: %d' % ('set' if APPLY else 'to set', dtor_sigs))
     if APPLY:
         print('  gap-fill: auto-this=%d, explicit-fallback=%d' % (via_thiscall, via_fallback))
         print('  convert (remove this + __thiscall): %d   ANOMALIES(restored)=%d' % (converted, anomalies))
@@ -205,6 +254,8 @@ def run():
     print('  skip reasons: %s' % reasons)
     for s in sample:
         print('   ' + s)
+    print(completion_line('clvr_seed_this'))
 
 
-run()
+if script_program(globals()) is not None:
+    run()

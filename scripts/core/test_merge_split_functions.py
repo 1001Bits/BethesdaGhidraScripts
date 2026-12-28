@@ -90,7 +90,7 @@ class Function:
     def getSignatureSource(self):
         return self.signature
 
-    def getFunctionThunkAddresses(self):
+    def getFunctionThunkAddresses(self, _recursive=False):
         return self.thunks
 
     def getBody(self):

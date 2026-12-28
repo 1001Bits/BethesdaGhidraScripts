@@ -120,7 +120,8 @@ def _source_executable(key):
 
 def _target_binding(key):
     """Return ``(manifest_or_lineage, analyzed_path)`` for one exact target."""
-    from binary_identity import inspect_pe, load_fresh_lineage
+    from binary_identity import (inspect_pe, load_fresh_lineage,
+                                 prove_section_equivalence)
     source = _source_executable(key)
     if source is None:
         return None, None
@@ -138,6 +139,14 @@ def _target_binding(key):
         raise RuntimeError('multiple fresh Steamless artifacts for {}'.format(source))
     if fresh:
         analyzed, binding = fresh[0]
+        # A Program imported from the packed source is the same image when every
+        # section is byte-identical; record the proof so the importer accepts it.
+        proof = prove_section_equivalence(source, analyzed)
+        if proof is not None:
+            binding['equivalence'] = proof
+            print('  {}: source and Steamless artifact have byte-identical '
+                  'sections ({} sections, {} bytes); source import accepted'.format(
+                      key, proof['sections'], proof['section_bytes']))
     else:
         binding = inspect_pe(source)
         analyzed = source
@@ -888,6 +897,10 @@ def main():
         csv_path = os.path.join(SCRIPT_DIR, 'refs',
                                 'bytesig_ported_{}.csv'.format(short))
         if not os.path.isfile(csv_path):
+            csv_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'refs',
+                'bytesig_ported_{}.csv'.format(short))
+        if not os.path.isfile(csv_path):
             return fb_json
         rva_key = _ver_rva_key[ver]
         layout = target_layouts.get(rva_key)
@@ -965,6 +978,26 @@ def main():
         elif fb_json is None:
             fb_json = fallback_json_ae
         fb_json = _merge_bytesig_csv(fb_json, ver)
+        # Merge CC0-1.0 f4_decomp Tier-1 + PDB-provenance staging symbols
+        # (direct for OG, legacy AL ID + .pdata verified for VR, legacy data/vtbl for NG/AE/221/240).
+        try:
+            from f4_decomp_corpus import resolve_for_target as _resolve_f4_decomp
+            _fb_cur = _json.loads(fb_json)
+            _excl_rvas = ({s[rva_key] for s in symbols if s.get(rva_key)}
+                          | {s[rva_key] for s in _fb_cur if s.get(rva_key)})
+            _excl_names = ({s['n'] for s in symbols if s.get(rva_key) and s.get('n')}
+                           | {s['n'] for s in _fb_cur if s.get(rva_key) and s.get('n')})
+            _f4d_added = _resolve_f4_decomp(
+                rva_key, addr_lib, target_layouts.get(rva_key),
+                exclude_rvas=_excl_rvas, exclude_names=_excl_names)
+            if _f4d_added:
+                _fb_cur.extend(_f4d_added)
+                fb_json = _json.dumps(_fb_cur, separators=(',', ':'))
+                _f4d_f = sum(1 for x in _f4d_added if x['t'] == 'func')
+                _f4d_l = sum(1 for x in _f4d_added if x['t'] == 'label')
+                print(f'  merged {len(_f4d_added):,} CC0 f4_decomp symbols ({_f4d_f:,} funcs, {_f4d_l:,} labels)')
+        except Exception as _f4d_exc:
+            print(f'  WARNING: f4_decomp corpus merge skipped: {_f4d_exc}')
         fb_entries, plain = plain_symbol_names(_json.loads(fb_json), rva_key)
         if plain['renamed']:
             fb_json = _json.dumps(fb_entries, separators=(',', ':'))
@@ -981,13 +1014,63 @@ def main():
             # Clang ABI explicit rather than re-inferring it from macro flags.
             target_arch='x64')
         print(f'  found {len(enums)} enums, {len(structs)} structs/classes')
+        from clang_types import require_flagship_struct
+        require_flagship_struct(structs, 'Actor', 'RE::Actor')
 
         # Before signatures, vtables and flattening read the records.
         layout_patch = LAYOUT_PATCHES.get(ver)
         if layout_patch is not None:
             layout_patch(structs, enums)
+        try:
+            from f4_decomp_layouts import apply_f4_decomp_enrichments as _apply_f4d_layouts
+            _apply_f4d_layouts(structs, enums, verbose=True)
+        except Exception as _f4dl_exc:
+            print(f'  WARNING: f4_decomp layout enrichment skipped: {_f4dl_exc}')
 
         _enrich_symbols(symbols, structs)
+        # Parse MSVC demangled prototypes (f4_decomp Tier-1/PDB-staging +
+        # 1.11.221/1.11.240 PDB publics + unique f4_decomp name matches for
+        # bytesig-ported entries) into structured Ghidra ``sd`` descriptors.
+        try:
+            from msvc_sig_parser import (
+                build_type_index as _build_sig_type_index,
+                parse_msvc_prototype as _parse_msvc_proto,
+            )
+            from f4_decomp_corpus import (
+                load_tier1_entries as _load_f4d_t1,
+                load_pdb_staging_entries as _load_f4d_st,
+            )
+            _s_set, _s_al, _e_set, _e_al = _build_sig_type_index(
+                structs.keys(), enums.keys())
+            _f4d_proto_buckets = {}
+            for _row in list(_load_f4d_t1()) + list(_load_f4d_st()):
+                if _row.get('kind') == 'func' and _row.get('name') and _row.get('prototype'):
+                    _f4d_proto_buckets.setdefault(_row['name'], set()).add(_row['prototype'])
+            _f4d_unique_proto = {
+                _nm: next(iter(_ps))
+                for _nm, _ps in _f4d_proto_buckets.items()
+                if len(_ps) == 1
+            }
+            _fb_list = _json.loads(fb_json)
+            _n_fb_sd = 0
+            for _sym in _fb_list:
+                if _sym.get('t') != 'func' or _sym.get('sd'):
+                    continue
+                _proto = (_sym.get('sig') or _sym.get('symbol_text')
+                          or _f4d_unique_proto.get(_sym.get('n', '')))
+                if not _proto or '(' not in _proto:
+                    continue
+                _sd = _parse_msvc_proto(
+                    _proto, _s_set, _s_al, _e_set, _e_al, pointer_size=8)
+                if _sd is not None:
+                    _sym['sd'] = _sd
+                    _n_fb_sd += 1
+            if _n_fb_sd:
+                fb_json = _json.dumps(_fb_list, separators=(',', ':'))
+                print(f'  attached {_n_fb_sd:,} structured MSVC signatures (sd) to fallback symbols')
+        except Exception as _sd_exc:
+            print(f'  WARNING: fallback MSVC signature attachment skipped: {_sd_exc}')
+
         # Serialize AFTER improvement: _enrich_symbols mutates 'sd'
         # (structured signature) fields onto the symbol dicts.  A
         # pre-loop dump silently dropped every signature from the

@@ -33,8 +33,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
-FILE_RE = re.compile(rb"(?<=\x00)[\x20-\x7e]{1,200}?\.(?:c|cc|cpp|cxx)\x00")
-IDENT_RE = re.compile(rb"(?<=\x00)[A-Za-z_][A-Za-z0-9_]{2,63}(?:::[A-Za-z_~][A-Za-z0-9_]{0,63}){0,4}\x00")
+FILE_RE = re.compile(rb"(?:^|(?<=\x00))([\x20-\x7e]{1,200}?\.(?:c|cc|cpp|cxx))\x00")
+IDENT_RE = re.compile(rb"(?:^|(?<=\x00))([A-Za-z_][A-Za-z0-9_]{2,63}(?:::[A-Za-z_~][A-Za-z0-9_]{0,63}){0,4})\x00")
 LEA_RIP_RE = re.compile(rb"[\x48\x4C]\x8D[\x05\x0D\x15\x1D\x25\x2D\x35\x3D]")
 WINDOW_BYTES = 40        # file and function strings are loaded within this many bytes
 WINDOW_LEAS = 3          # ... and within this many other string loads
@@ -48,9 +48,9 @@ def strings_by_rva(sections, data):
             continue
         blob = data[raw_ptr:raw_ptr + raw_size]
         for m in FILE_RE.finditer(blob):
-            files[va + m.start()] = m.group()[:-1].decode("ascii")
+            files[va + m.start(1)] = m.group(1).decode("ascii")
         for m in IDENT_RE.finditer(blob):
-            idents[va + m.start()] = m.group()[:-1].decode("ascii")
+            idents[va + m.start(1)] = m.group(1).decode("ascii")
     return files, idents
 
 
@@ -79,7 +79,10 @@ def reports(loads):
                 in loads[max(0, k - WINDOW_LEAS):k + WINDOW_LEAS + 1]
                 if kind2 == "i" and abs(at2 - at) <= WINDOW_BYTES]
         if near:
-            out.append((at, value, min(near)[1]))
+            best_dist = min(dist for dist, _val in near)
+            closest = {val for dist, val in near if dist == best_dist}
+            if len(closest) == 1:
+                out.append((at, value, next(iter(closest))))
     return out
 
 

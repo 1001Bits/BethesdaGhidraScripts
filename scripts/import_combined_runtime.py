@@ -262,8 +262,8 @@ def _analyze(project, program_path, expected, monitor, force=False):
         # a bundle host that is an NPE stack trace and no resource references.
         GhidraScriptUtil.acquireBundleHostReference()
         try:
-            manager.initializeOptions()
             _set_analysis_policy(program)
+            manager.initializeOptions()
             manager.reAnalyzeAll(None)
             manager.startAnalysis(monitor)
             if monitor.isCancelled():
@@ -323,13 +323,15 @@ def needs_analysis(stage):
 
 
 def main():
+    from ghidra_project import default_projects_dir
+    from runtime_guard import start_pyghidra
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("import", "analyze", "all", "ensure"),
                         help="ensure = import when absent, then analyze only a "
                              "fresh 'imported-v1' program (safe to repeat)")
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--program-path", required=True)
-    parser.add_argument("--project-dir", default="C:/GhidraProjects")
+    parser.add_argument("--project-dir", default=str(default_projects_dir()))
     parser.add_argument("--project-name", default="Combined")
     parser.add_argument("--create-project", action="store_true",
                         help="create the project when it does not exist (the "
@@ -356,12 +358,7 @@ def main():
     if args.packed and not args.packed.is_file():
         parser.error("packed program does not exist: {}".format(args.packed))
     expected = inspect_pe(str(source))
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    if args.max_heap:
-        launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
 
     monitor = ConsoleTaskMonitor()

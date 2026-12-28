@@ -53,6 +53,26 @@ def test_merge_combines_agreement_and_refuses_disagreement(tmp_path):
         "g_player", "g_thePlayer"]
 
 
+def test_a_preferred_source_wins_a_disagreement(tmp_path):
+    err = ant.read_table(_table(tmp_path, "e.csv", "err_func", [
+        (0x1000, "ec_gen_set_group", "func", "file=ec_kmgmt.c"),
+        (0x2000, "only_inferred", "func", "file=a.c")]))
+    lib = ant.read_table(_table(tmp_path, "l.csv", "lib_openssl400", [
+        (0x1000, "ec_gen_set_template", "func", "lib=libcrypto_static.lib")]))
+    other = ant.read_table(_table(tmp_path, "o.csv", "lib_other", [
+        (0x1000, "something_else", "func", "lib=x.lib")]))
+    _shas, entries, refused = ant.merge_tables([err, lib], prefer=("lib_openssl400",))
+    by_rva = {rva: (name, sources) for rva, name, _k, sources, _e in entries}
+    assert by_rva[0x1000] == ("ec_gen_set_template", "lib_openssl400")
+    assert by_rva[0x2000] == ("only_inferred", "err_func")
+    assert refused["func-overruled-by-preferred"] == 1
+    # Two preferred sources that disagree are refused as before.
+    _shas, entries, refused = ant.merge_tables([err, lib, other],
+                                              prefer=("lib_openssl400", "lib_other"))
+    assert 0x1000 not in {rva for rva, *_rest in entries}
+    assert refused["func-sources-disagree"] == 1
+
+
 def test_tables_for_different_executables_are_refused(tmp_path):
     a = ant.read_table(_table(tmp_path, "a.csv", "roles", []))
     b = ant.read_table(_table(tmp_path, "b.csv", "xse", [], sha="b" * 64))

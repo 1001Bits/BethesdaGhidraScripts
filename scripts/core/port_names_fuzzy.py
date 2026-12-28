@@ -89,6 +89,7 @@ sys.path.insert(0, str(HERE))
 import port_names_by_body as pb  # noqa: E402
 from apply_name_table import NameTableError, evidence_path, read_table  # noqa: E402
 from export_function_features import FeatureFileError, read_features  # noqa: E402
+from symbol_normalize import clean_ported_symbol_name  # noqa: E402
 from vtable_name_reconciler import split_qualified  # noqa: E402
 
 TABLE_DIR = REPO / "build" / "name_tables"
@@ -586,8 +587,9 @@ def port_rows(matcher):
              if matcher.info[s][0] != SEED}
     rows, stats, _precision = pb.port(pairs, matcher.src.names, None, matcher.src.fid)
     taken = collections.defaultdict(set)
-    for rva, (name, source, thunk) in matcher.dst.names.items():
-        if not thunk and source != "DEFAULT" and pb.portable_name(name):
+    for rva, (raw_name, source, thunk) in matcher.dst.names.items():
+        name = clean_ported_symbol_name(raw_name)
+        if not thunk and source != "DEFAULT" and name and pb.portable_name(name):
             taken[name].add(rva)
     back = {t: s for s, (t, _kind) in pairs.items()}
     kept = []
@@ -625,6 +627,42 @@ def precision(matcher, rows, truth_sources=None):
     for dst, name, src in rows:
         counts[matcher.info[src][0], judge(matcher.dst, dst, name, truth_sources)] += 1
     return counts
+
+
+def gate_kinds_by_precision(rows, matcher, report, min_precision, min_samples=10):
+    """Drop rows from any kind whose lenient precision ``(same + same-leaf) / named``
+    on at least ``min_samples`` already-named target functions is below
+    ``min_precision``.
+
+    Returns ``(kept_rows, gated_kinds)`` where ``gated_kinds`` maps
+    ``{kind: (precision_float, named_count, dropped_rows)}``.
+    """
+    if not min_precision or min_precision <= 0.0:
+        return list(rows), {}
+    bad_kinds = {}
+    for kind in KINDS:
+        same = report[kind, "same"]
+        same_leaf = report[kind, "same-leaf"]
+        differs = report[kind, "differs"]
+        named = same + same_leaf + differs
+        if named < min_samples:
+            continue
+        score = (same + same_leaf) / float(named)
+        if score < min_precision:
+            bad_kinds[kind] = (score, named, 0)
+    if not bad_kinds:
+        return list(rows), {}
+    kept = []
+    dropped = collections.Counter()
+    for row in rows:
+        kind = matcher.info[row[2]][0]
+        if kind in bad_kinds:
+            dropped[kind] += 1
+        else:
+            kept.append(row)
+    gated = {k: (score, named, dropped[k])
+             for k, (score, named, _) in bad_kinds.items()}
+    return kept, gated
 
 
 def check_pairs(matcher, check):
@@ -752,6 +790,13 @@ def main(argv=None):
     ap.add_argument("--min-const", type=lambda text: int(text, 0), default=MIN_CONST)
     ap.add_argument("--max-fanout", type=int, default=MAX_FANOUT)
     ap.add_argument("--max-passes", type=int, default=MAX_PASSES)
+    ap.add_argument("--min-kind-precision", type=float, default=0.0,
+                    help="if > 0 (e.g. 0.90), drop rows from any kind whose lenient "
+                         "precision (same + same-leaf) / named on >= --min-precision-samples "
+                         "already-named targets falls below this threshold")
+    ap.add_argument("--min-precision-samples", type=int, default=10,
+                    help="minimum already-named targets required before --min-kind-precision "
+                         "gates a kind (default %(default)s)")
     ap.add_argument("--out-dir", default=str(TABLE_DIR))
     ap.add_argument("--review-dir", default=str(REVIEW_DIR))
     ap.add_argument("--pairs-out", help="also write every fuzzy pair (bgs-function-pairs v1)")
@@ -790,6 +835,15 @@ def main(argv=None):
     accepted, refused = matcher.run()
     rows, port_stats = port_rows(matcher)
     report = precision(matcher, rows, truth)
+    gated_kinds = {}
+    if args.min_kind_precision > 0.0:
+        rows, gated_kinds = gate_kinds_by_precision(
+            rows, matcher, report, args.min_kind_precision,
+            min_samples=args.min_precision_samples)
+        if gated_kinds:
+            port_stats["gated-by-precision"] = sum(
+                n for _sc, _nm, n in gated_kinds.values())
+            port_stats["rows"] = len(rows)
     held = check_pairs(matcher, check) if check else collections.Counter()
 
     out = os.path.join(args.out_dir, target_sha[:12], "fuzzy_port_{}.csv".format(source_sha[:12]))
@@ -829,6 +883,9 @@ def main(argv=None):
             if named else 0.0
         print("  precision {:8s} {:5.1f}% ({:5.1f}% with same leaf) of {} named  {}".format(
             kind, exact, lenient, named, counts))
+    for kind, (score, named, dropped_n) in sorted(gated_kinds.items()):
+        print("  gated     {:8s} {:5.1f}% (< {:.1f}%) on {} named  dropped {} rows".format(
+            kind, 100.0 * score, 100.0 * args.min_kind_precision, named, dropped_n))
     for kind in KINDS:
         agree, conflict = held[kind, "agree"], held[kind, "conflict"]
         if agree or conflict:

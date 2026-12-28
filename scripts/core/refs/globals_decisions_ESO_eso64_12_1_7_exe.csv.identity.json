@@ -1,0 +1,10 @@
+{
+  "address_coordinate": "VA",
+  "evidence_sha256": "10d6989e694dba1a8c616a1c4e035f6639695f4fac0ef4004165e9414f41b0c8",
+  "image_base": 5368709120,
+  "kind": "globals_decisions",
+  "pointer_size": 8,
+  "program_name": "eso64.exe",
+  "schema": "bgs-enrichment-evidence-v2",
+  "target_sha256": "1fbfb3a3e736cd7c8bfebac56d487a817cb2570bf3900475617df3a214c45363"
+}

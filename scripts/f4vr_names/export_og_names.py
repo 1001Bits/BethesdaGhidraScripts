@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "scripts" / "core"))
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO / "tools" / "ghidra"))
 PLACEHOLDER_RE = re.compile(
@@ -38,15 +38,12 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     args = ap.parse_args()
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx3g")
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap='3g')
     from ghidra.program.model.symbol import SourceType
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang

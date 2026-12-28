@@ -105,8 +105,16 @@ class Image:
         return None
 
     def read(self, rva, size):
-        off = self.offset(rva)
-        return self.data[off:off + size] if off is not None else None
+        if size <= 0:
+            return b"" if size == 0 else None
+        for _n, start, sec_size, raw, _f in self.sections:
+            if start <= rva < start + sec_size:
+                if rva + size > start + sec_size:
+                    return None
+                off = raw + rva - start
+                chunk = self.data[off:off + size]
+                return chunk if len(chunk) == size else None
+        return None
 
     def function_at(self, rva):
         """``(begin, end)`` of the ``.pdata`` entry holding ``rva``, or None."""
@@ -180,7 +188,10 @@ class Replay:
         """``{call rva: {register: string}}`` for the given call sites."""
         x86 = self.x86
         image = self.image
-        insns = list(self.md.disasm(image.read(begin, end - begin), begin))
+        code = image.read(begin, end - begin)
+        if not code:
+            return {}
+        insns = list(self.md.disasm(code, begin))
         at_index = {ins.address: k for k, ins in enumerate(insns)}
         stack = {}                     # (base, offset) -> byte
         xmm = {}                       # register name -> 16 bytes
@@ -382,6 +393,9 @@ class Replay:
                     continue
             if name in ("xorps", "pxor", "xorpd") and len(ops) == 2 and ops[0].type == x86.X86_OP_REG:
                 reg = ins.reg_name(ops[0].reg)
+                if ops[1].type == x86.X86_OP_REG and ins.reg_name(ops[1].reg) == reg:
+                    xmm[reg] = b"\0" * 16
+                    continue
                 if ops[1].type == x86.X86_OP_MEM:
                     other = load(mem_key(ins, ops[1]), 16)
                 else:

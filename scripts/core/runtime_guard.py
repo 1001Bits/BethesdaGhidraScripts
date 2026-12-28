@@ -93,3 +93,94 @@ def require_tested_jpype() -> None:
         return
     print("ERROR: {}\nSet {}=1 to run anyway.".format(problem, OVERRIDE_ENV))
     sys.exit(2)
+
+
+def resolve_ghidra_dir(ghidra_dir=None) -> Path:
+    """Resolve Ghidra install root (explicit arg -> GHIDRA_INSTALL_DIR ->
+    BGS_GHIDRA_DIR -> repo tools/ghidra)."""
+    if ghidra_dir is not None:
+        return Path(ghidra_dir).expanduser().resolve()
+    configured = str(
+        os.environ.get("GHIDRA_INSTALL_DIR")
+        or os.environ.get("BGS_GHIDRA_DIR")
+        or ""
+    ).strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return REPO / "tools" / "ghidra"
+
+
+def _ghidra_java_min(ghidra_dir: Path) -> int:
+    props = Path(ghidra_dir) / "Ghidra" / "application.properties"
+    try:
+        for line in props.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("application.java.min="):
+                return int(line.split("=", 1)[1].strip())
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _jdk_major(home: Path) -> Optional[int]:
+    try:
+        text = (home / "release").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    m = re.search(r'^JAVA_VERSION="(\d+)', text, re.MULTILINE)
+    return int(m.group(1)) if m else None
+
+
+def configure_java_home(ghidra_dir=None) -> Optional[Path]:
+    """Select a JDK meeting Ghidra's ``application.java.min`` and set
+    ``JAVA_HOME_OVERRIDE`` without writing per-user LaunchSupport files."""
+    import shutil
+    ghidra_root = resolve_ghidra_dir(ghidra_dir)
+    java_name = "java.exe" if sys.platform == "win32" else "java"
+    javac_name = "javac.exe" if sys.platform == "win32" else "javac"
+    explicit = os.environ.get("JAVA_HOME_OVERRIDE") or os.environ.get("BGS_JDK_DIR")
+    local_jdk = REPO / "tools" / "jdk"
+    candidates = [
+        explicit,
+        str(local_jdk) if local_jdk.is_dir() else None,
+        os.environ.get("JAVA_HOME"),
+    ]
+    path_java = shutil.which(java_name)
+    if path_java:
+        candidates.append(str(Path(path_java).resolve().parent.parent))
+    minimum = _ghidra_java_min(ghidra_root)
+    for raw in candidates:
+        if not raw:
+            continue
+        home = Path(raw).expanduser().resolve()
+        if ((home / "bin" / java_name).is_file()
+                and (home / "bin" / javac_name).is_file()):
+            major = _jdk_major(home)
+            if major is not None and major < minimum:
+                continue
+            os.environ["JAVA_HOME_OVERRIDE"] = str(home)
+            return home
+    return None
+
+
+def start_pyghidra(ghidra_dir=None, *, max_heap: Optional[str] = None,
+                   vmargs=(), check_jpype: bool = True):
+    """Centralized PyGhidra bootstrap: JPype guard, JDK env, heap args, start."""
+    if check_jpype:
+        require_tested_jpype()
+    root = resolve_ghidra_dir(ghidra_dir)
+    os.environ["GHIDRA_INSTALL_DIR"] = str(root)
+    configure_java_home(root)
+    if not max_heap:
+        max_heap = str(os.environ.get("BGS_GHIDRA_MAX_HEAP") or "").strip() or None
+    if max_heap or vmargs:
+        from pyghidra.launcher import HeadlessPyGhidraLauncher
+        launcher = HeadlessPyGhidraLauncher(install_dir=root)
+        if max_heap:
+            launcher.add_vmargs("-Xmx" + str(max_heap))
+        for arg in vmargs or ():
+            launcher.add_vmargs(str(arg))
+        launcher.start()
+        return launcher
+    import pyghidra
+    pyghidra.start(install_dir=root)
+    return None

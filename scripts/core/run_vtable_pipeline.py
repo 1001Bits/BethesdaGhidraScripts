@@ -56,6 +56,11 @@ import struct
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+_CORE_DIR = str(Path(__file__).resolve().parent)
+if _CORE_DIR not in sys.path:
+    sys.path.insert(0, _CORE_DIR)
+
 from ghidra_project import open_program, open_user_project
 from vtable_name_reconciler import split_qualified
 
@@ -1120,6 +1125,12 @@ def apply_naming(program, slot_pairs, monitor, dry_run=False,
     txid = program.startTransaction("RTTI vtable pipeline") if not dry_run else None
     commit = False
     try:
+        from ghidra.program.model.listing import CommentType
+        eol_comment = CommentType.EOL
+    except ImportError:
+        eol_comment = 0
+
+    try:
         for target_va, names in sorted(proposals.items()):
             stats["unique_vas"] += 1
             if stubs and target_va in stubs:
@@ -1166,7 +1177,7 @@ def apply_naming(program, slot_pairs, monitor, dry_run=False,
                 cu = (listing.getCodeUnitAt(addr)
                       if not dry_run or stale_note != note else None)
                 if cu:
-                    existing = cu.getComment(0) or ''
+                    existing = cu.getComment(eol_comment) or ''
                     lines = existing.split('\n')
                     if stale_note != note and stale_note in lines:
                         stats["comments_repaired"] += 1
@@ -1176,9 +1187,9 @@ def apply_naming(program, slot_pairs, monitor, dry_run=False,
                                 line = note if line == stale_note else line
                                 if line != note or note not in kept_lines:
                                     kept_lines.append(line)
-                            cu.setComment(0, '\n'.join(kept_lines))
+                            cu.setComment(eol_comment, '\n'.join(kept_lines))
                     elif not dry_run and note not in existing:
-                        cu.setComment(0, existing + ('\n' if existing else '') + note)
+                        cu.setComment(eol_comment, existing + ('\n' if existing else '') + note)
                 continue
             name = next(iter(names))
             stale = None
@@ -1285,12 +1296,8 @@ def main():
     dry_run = args.dry_run
     hierarchy_json = args.hierarchy_json
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    if args.max_heap:
-        launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
 
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang

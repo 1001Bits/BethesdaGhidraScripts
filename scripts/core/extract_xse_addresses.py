@@ -906,7 +906,8 @@ def place(decl: Decl, layout: Optional[Layout]) -> Tuple[Optional[str], str, str
         begin = containing_range(layout, decl.rva)
         if begin is not None:
             return None, '', 'inside-function:0x%08X' % begin
-        if decl.rva in set(layout.range_begins):
+        idx = bisect.bisect_left(layout.range_begins, decl.rva)
+        if idx < len(layout.range_begins) and layout.range_begins[idx] == decl.rva:
             return None, '', 'chained-fragment'
         return 'label', 'no-pdata-entry', ''
     if executable:

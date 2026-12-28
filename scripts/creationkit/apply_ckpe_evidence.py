@@ -33,8 +33,13 @@ for path in (SCRIPT_DIR, CORE_DIR):
 import ckpe_evidence as evidence  # noqa: E402
 
 
-def _windows_program_path(path):
-    path = str(path or "")
+def _windows_program_path(program):
+    from binary_identity import _program_executable_path
+    if hasattr(program, "getExecutablePath"):
+        return _program_executable_path(program)
+    path = str(program or "")
+    if not path:
+        return ""
     if (os.name == "nt" and len(path) >= 4 and path[0] == "/" and
             path[1].isalpha() and path[2] == ":" and path[3] in "/\\"):
         path = path[1:]
@@ -206,13 +211,14 @@ def _unique_label(symbol_table, wanted, address, rva):
 
 
 def _merge_plate_comment(listing, address, marker, note):
-    from ghidra.program.model.listing import CodeUnit
+    from ghidra.program.model.listing import CommentType
 
-    old = listing.getComment(CodeUnit.PLATE_COMMENT, address) or ""
+    old = listing.getComment(CommentType.PLATE, address) or ""
     lines = [line for line in old.splitlines() if not line.startswith(marker)]
     lines.append(note)
-    listing.setComment(address, CodeUnit.PLATE_COMMENT,
-                       "\n".join(line for line in lines if line))
+    new = "\n".join(line for line in lines if line)
+    if new != old:
+        listing.setComment(address, CommentType.PLATE, new)
 
 
 def _note(row, commit, profile, source_version=None):

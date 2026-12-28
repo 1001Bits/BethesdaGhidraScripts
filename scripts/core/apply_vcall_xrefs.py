@@ -41,8 +41,14 @@ import os
 import sys
 from pathlib import Path
 
+_CORE_DIR = str(Path(__file__).resolve().parent)
+if _CORE_DIR not in sys.path:
+    sys.path.insert(0, _CORE_DIR)
+
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (Path(__file__).resolve().parent.parent.parent / "tools" / "ghidra"))
-from ghidra_project import open_program, open_user_project  # noqa: E402
+from ghidra_project import (find_program_by_name, open_program,  # noqa: E402
+                            open_user_project)
+from pyghidra_result import end_outer_transaction  # noqa: E402
 
 
 def parse_edges(path):
@@ -96,18 +102,8 @@ def _resolve_program(project, program_path):
     df = pd.getFile(program_path) if program_path.startswith("/") else None
     if df is None:
         target = program_path.lstrip("/").split("/")[-1]
-
-        def walk(folder):
-            for f in folder.getFiles():
-                if f.getName() == target:
-                    return f
-            for sub in folder.getFolders():
-                r = walk(sub)
-                if r is not None:
-                    return r
-            return None
-
-        df = walk(pd.getRootFolder())
+        df = find_program_by_name(pd.getRootFolder(), target,
+                                  program_path if program_path.startswith("/") else None)
     return df
 
 
@@ -179,7 +175,7 @@ def apply_edges(program, edges, do_apply, monitor, min_count=1):
         commit = True
     finally:
         if tx is not None:
-            program.endTransaction(tx, commit)
+            end_outer_transaction(program, tx, commit, "apply vcall xrefs")
     return st
 
 
@@ -207,11 +203,10 @@ def main():
     trace_manifest = load_trace_manifest(args.edges_csv, args.manifest)
     if args.apply and trace_manifest is None:
         print('ERROR: applying runtime edges requires an exact trace identity sidecar')
-        sys.exit(2)
+        sys.exit(1)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

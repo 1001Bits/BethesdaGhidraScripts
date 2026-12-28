@@ -61,7 +61,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from apply_name_table import evidence_path  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from merge_split_functions import iterate, read_ranges  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 from type_member_this import NO_DEADLINE, Deadline, StopRun  # noqa: E402
@@ -120,7 +120,13 @@ def calls_known_noreturn(function, program, known):
             if not reference.getReferenceType().isCall():
                 continue
             callee = functions.getFunctionAt(reference.getToAddress())
+            seen = set()
             while callee is not None:
+                entry = callee.getEntryPoint()
+                key = entry.getOffset() if hasattr(entry, "getOffset") else entry
+                if key in seen:
+                    break
+                seen.add(key)
                 if is_known_noreturn(callee.getName(), known):
                     return True
                 callee = callee.getThunkedFunction(False) if callee.isThunk() else None
@@ -308,7 +314,7 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--ranges", required=True, help="0xRVA|size table naming the program's exe")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/noreturn_fixes")
     ap.add_argument("--max-rounds", type=int, default=4)
@@ -330,11 +336,8 @@ def main():
         len(ranges), table_sha[:12], len(known)))
     deadline = Deadline(args.time_limit)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

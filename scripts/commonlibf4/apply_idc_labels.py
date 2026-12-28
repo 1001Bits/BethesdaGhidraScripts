@@ -103,9 +103,8 @@ def main():
         labels = labels[:args.max]
     print("parsed %d labels from IDC" % len(labels))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.app.cmd.label import DemanglerCmd
     from ghidra.program.model.symbol import SourceType
@@ -150,6 +149,9 @@ def main():
                         st["oob"] += 1
                         continue
                     prim = symtab.getPrimarySymbol(a)
+                    if prim is not None and prim.getSource() == SourceType.USER_DEFINED:
+                        st["skip_named"] += 1
+                        continue
                     if (prim is not None and prim.getSource() != SourceType.DEFAULT
                             and not args.overwrite):
                         st["skip_named"] += 1

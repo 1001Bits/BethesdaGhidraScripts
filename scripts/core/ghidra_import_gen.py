@@ -667,6 +667,18 @@ _MSVC_PREFIX_WORDS = ('public:', 'private:', 'protected:', 'virtual', 'static',
                       'const', 'volatile', 'extern', 'inline', '[thunk]:')
 _MSVC_TRAILING_QUALIFIERS = ('const', 'volatile', '__ptr64', '__restrict')
 _OPERATOR_PUNCT = '<>=!+-*/%&|^~,'
+# Ghidra SymbolUtilities.MAX_SYMBOL_NAME_LENGTH is 2000; cap below that with
+# a deterministic short hash suffix while keeping full text in the plate comment.
+_MAX_GHIDRA_SYMBOL_LEN = 1900
+
+
+def _truncate_symbol_name(name):
+    if len(name) <= _MAX_GHIDRA_SYMBOL_LEN:
+        return name
+    import hashlib as _hashlib_sn
+    digest = _hashlib_sn.sha1(name.encode('utf-8', 'replace')).hexdigest()[:8]
+    keep = _MAX_GHIDRA_SYMBOL_LEN - len(digest) - 1
+    return name[:keep].rstrip(':') + '_' + digest
 
 
 def _name_scan(text, honor_quotes=True):
@@ -726,11 +738,13 @@ def sanitize_symbol_name(raw):
     the full original text in the plate comment.  Returns '' when no name
     survives.
     """
-    text = ' '.join(str(raw or '').split())
+    text = ' '.join(str(raw or '').split()).replace('&apos;', "'")
+    while text.startswith('::'):
+        text = text[2:]
     if not text:
         return ''
     if ' ' not in text and '(' not in text:
-        return text
+        return _truncate_symbol_name(text)
     scan, open_quotes = _name_scan(text)
     if open_quotes:
         # "`anonymous_namespace::f(int)" -- a loader already dropped the
@@ -748,7 +762,7 @@ def sanitize_symbol_name(raw):
                           r'\s*[*&]+\s*([^()]+)\)', text[end:])
     if declarator:
         # ``int (__cdecl* Foo::ptr)(void)``: the name is inside the declarator.
-        return '_'.join(declarator.group(1).split())
+        return _truncate_symbol_name('_'.join(declarator.group(1).split()))
     head = text[:end].rstrip()
     # A trailing qualifier with no argument list ('A::B const') is not a name.
     while True:
@@ -798,7 +812,9 @@ def sanitize_symbol_name(raw):
     # 'Foo<std::pair<int,int> >' (pre-C++11 spelling) is 'Foo<std::pair<int,int>>'.
     while '> >' in name:
         name = name.replace('> >', '>>')
-    return '_'.join(name.split())
+    while name.startswith('::'):
+        name = name[2:]
+    return _truncate_symbol_name('_'.join(name.split()))
 '''
 
 exec(compile(_NAME_SANITIZER_SOURCE, '<bgs-name-sanitizer>', 'exec'))
@@ -821,6 +837,7 @@ GHIDRA_SCRIPT_HEADER = '''\
 # @category Import
 # @description Import C++ type definitions and symbol names
 
+from ghidra.program.model.listing import CommentType
 from ghidra.program.model.symbol import SourceType, SymbolType
 from ghidra.app.cmd.disassemble import DisassembleCommand
 from ghidra.app.cmd.function import ApplyFunctionSignatureCmd, FunctionRenameOption
@@ -1870,10 +1887,34 @@ def _ensure_function(addr, suggested_name=None, verified_entry=False,
         f = fm.getFunctionAt(addr)
     if f is not None and suggested_name and f.getName().startswith('FUN_'):
         try:
-            f.setName(suggested_name, source_type or SOURCE_HEURISTIC)
+            _set_name_verified(f, suggested_name, source_type or SOURCE_HEURISTIC)
         except Exception:
             pass        # a rejected name: the caller's own rename reports it
     return f
+
+
+def _function_name_source(f):
+    """Return the SourceType of *f*'s primary symbol, or None if unavailable."""
+    sym = getattr(f, 'getSymbol', None)
+    if callable(sym):
+        s = sym()
+        if s is not None:
+            return s.getSource()
+    return getattr(f, 'name_source', None)
+
+
+def _set_name_verified(f, name, source_type):
+    """f.setName(name, source_type) with a read-back check.
+
+    Ghidra's API has been observed to persist a mangled function name (such as
+    ``Class:Method`` instead of ``Class::Method``) without throwing.  Read the
+    stored name back and emit a loud warning if it differs verbatim.
+    """
+    f.setName(name, source_type)
+    actual = f.getName()
+    if actual != name:
+        print('WARNING: setName mismatch at {}: requested {!r}, got {!r}'.format(
+            f.getEntryPoint(), name, actual))
 
 
 def _rename_function(f, name, source_type):
@@ -1886,7 +1927,7 @@ def _rename_function(f, name, source_type):
     unless the label is USER_DEFINED, which is analyst work and stays.
     """
     try:
-        f.setName(name, source_type)
+        _set_name_verified(f, name, source_type)
         return
     except Exception as error:
         if 'DuplicateNameException' not in str(error.__class__) + str(error):
@@ -1900,7 +1941,7 @@ def _rename_function(f, name, source_type):
         raise duplicate
     for sym in blocking:
         sym.delete()
-    f.setName(name, source_type)
+    _set_name_verified(f, name, source_type)
 
 
 def _merge_plate_comment(addr, parts):
@@ -1911,12 +1952,12 @@ def _merge_plate_comment(addr, parts):
     cu = listing.getCodeUnitAt(addr) or listing.getCodeUnitContaining(addr)
     if not cu:
         return
-    existing = cu.getComment(0) or ''
+    existing = cu.getComment(CommentType.EOL) or ''
     lines = existing.splitlines() if existing else []
     for part in parts:
         if part and part not in lines:
             lines.append(part)
-    cu.setComment(0, '\\n'.join(lines))
+    cu.setComment(CommentType.EOL, '\\n'.join(lines))
 
 
 def _source_for_symbol(symbol, fallback=False):
@@ -2237,7 +2278,7 @@ def _import_symbols():
                         _merge_plate_comment(addr, parts)
         except (KeyboardInterrupt, SystemExit):
             raise
-        except:
+        except Exception:
             _note_failure('Primary symbols', 'label ' + final_name)
 
         if s['t'] == 'func':
@@ -2282,7 +2323,7 @@ def _import_symbols():
                             count_sig += 1
                         except (KeyboardInterrupt, SystemExit):
                             raise
-                        except:
+                        except Exception:
                             count_sig_fail += 1
                             _note_signature_error('Primary symbols', final_name)
                             if count_sig_fail <= 20:
@@ -2299,7 +2340,7 @@ def _import_symbols():
                                     applied = bool(cmd.applyTo(currentProgram))
                             except (KeyboardInterrupt, SystemExit):
                                 raise
-                            except:
+                            except Exception:
                                 _note_signature_error('Primary symbols', proto)
                             if not applied:
                                 proto_safe = sanitize_unknown_types(proto)
@@ -2311,7 +2352,8 @@ def _import_symbols():
                                             applied = bool(cmd.applyTo(currentProgram))
                                     except (KeyboardInterrupt, SystemExit):
                                         raise
-                                    except: pass
+                                    except Exception:
+                                        pass
                             if applied:
                                 count_sig += 1
                             else:
@@ -2322,7 +2364,7 @@ def _import_symbols():
                     count_func += 1
             except (KeyboardInterrupt, SystemExit):
                 raise
-            except:
+            except Exception:
                 _note_failure('Primary symbols', 'function ' + final_name)
 
         if i % 5000 == 0 and i > 0:
@@ -2376,6 +2418,114 @@ def _format_id_comment(rva, rva_to_id):
     return 'REL::ID(' + str(rid) + ')'
 
 
+_SKYRIM_VERSIONS = ('se', 'ae', 'svr', '16640', '17104', 'v1.5', 'v1.6', 'v1.7', 'vr')
+
+
+def _is_slot_placeholder(name, class_short, slot_index):
+    """True for a numbered placeholder like ``AbsorbEffect::Func27`` matching
+    the same class and vtable slot index."""
+    if VERSION not in _SKYRIM_VERSIONS:
+        return False
+    m = re.match(r'^(.+)::Func([0-9]+)(_[0-9A-Fa-f]+)?$', name)
+    return bool(m) and m.group(1) == class_short and int(m.group(2)) == slot_index
+
+
+def _class_bases():
+    """full_name -> list of primary/secondary base full names."""
+    return dict((st[1], st[6]) for st in STRUCTS)
+
+
+def _base_first(vtables):
+    """Walk parents before derived classes on Skyrim so inherited virtual
+    implementations are visited in inheritance order."""
+    if VERSION not in _SKYRIM_VERSIONS:
+        return vtables
+    bases = _class_bases()
+    def _depth(vt):
+        current, seen = vt[1], set()
+        while bases.get(current) and current not in seen:
+            seen.add(current)
+            current = bases[current][0]
+        return len(seen)
+    return sorted(vtables, key=_depth)
+
+
+def _own_slots():
+    """{class_full_name: set of slot indices introduced by this class}."""
+    if VERSION not in _SKYRIM_VERSIONS:
+        return {}
+    tables = {}
+    for vt in VTABLES:
+        if vt[5] == 'primary':
+            tables[vt[1]] = set(off // 8 for off, _n, _r, _p in vt[4])
+    bases = _class_bases()
+    own = {}
+    for full, slots in tables.items():
+        current, seen = full, set()
+        inherited = set()
+        while bases.get(current) and current not in seen:
+            seen.add(current)
+            current = bases[current][0]
+            if current in tables:
+                inherited = tables[current]
+                break
+        own[full] = slots - inherited
+    return own
+
+
+def _inherited_slot_names():
+    """{class_short: {slot_index: slot_name}} for classes with no vtable struct
+    of their own, inherited from the nearest primary base."""
+    if VERSION not in _SKYRIM_VERSIONS:
+        return {}
+    tables = {}
+    for vt in VTABLES:
+        if vt[5] == 'primary':
+            tables[vt[1]] = dict((off // 8, name) for off, name, _r, _p in vt[4])
+    bases = _class_bases()
+    by_short = {}
+    for full in bases:
+        by_short.setdefault(full.split('::')[-1], []).append(full)
+    inherited = {}
+    for short, fulls in by_short.items():
+        if len(fulls) != 1 or fulls[0] in tables:
+            continue
+        current, seen = fulls[0], set()
+        while current not in tables and current not in seen:
+            seen.add(current)
+            parents = bases.get(current)
+            if not parents:
+                break
+            current = parents[0]
+        if current in tables:
+            inherited[short] = tables[current]
+    return inherited
+
+
+def _fallback_only_names():
+    """{rva: name} applied from a lower-trust fallback source only (not primary)."""
+    if VERSION not in _SKYRIM_VERSIONS:
+        return {}
+    version_key, _id_key = _version_keys()
+    primary = set(s.get(version_key) for s in SYMBOLS
+                  if s.get('t') == 'func' and s.get(version_key) is not None)
+    names = {}
+    for s in FALLBACK_SYMBOLS:
+        off = s.get(version_key)
+        if off is not None and off not in primary:
+            names.setdefault(int(off), sanitize_symbol_name(s.get('n', '')))
+    return names
+
+
+def _upgrade_vtable_name(func, class_full_name, slot_name):
+    old = func.getName()
+    class_short = class_full_name.split('::')[-1]
+    _rename_function(func, class_short + '::' + slot_name, SOURCE_VERIFIED)
+    _merge_plate_comment(
+        func.getEntryPoint(),
+        ['VTABLE ' + class_full_name + '::' + slot_name + ' (was ' + old + ')'])
+
+
 def _import_vtable_names():
     monitor.setMessage('Naming virtual functions from vtable addresses...')
     fm = currentProgram.getFunctionManager()
@@ -2390,11 +2540,15 @@ def _import_vtable_names():
     read_fail = 0
     no_func = 0
     already_named = 0
+    placeholders_renamed = 0
+    fallback_replaced = 0
     id_comments_added = 0
     shared_conflicts = 0
     vfunc_sig_applied = 0
     vfunc_sig_fail = 0
     vfunc_sig_kept_at = set(); vfunc_sig_fail_at = set()
+    fallback_names = _fallback_only_names()
+    own_slots = _own_slots()
 
     def _read_vfunc(vtbl_addr, slot_off):
         ptr_addr = vtbl_addr.add((slot_off // 8) * ptr_size)
@@ -2430,7 +2584,7 @@ def _import_vtable_names():
             except Exception:
                 pass
 
-    for vt in VTABLES:
+    for vt in _base_first(VTABLES):
         vname, class_full_name, vtbl_size, category, slots, vt_kind, subobject_offset = vt
         # Secondary tables need an exact COL/subobject-address identity.  They
         # must never be walked through the primary VTABLE_Class label.
@@ -2458,15 +2612,40 @@ def _import_vtable_names():
                 curr = func.getName()
                 was_named = not (curr.startswith('FUN_') or curr.startswith('sub_'))
                 func_rva = func_addr.getOffset() - base_addr.getOffset()
-                if was_named:
+                claims = vfunc_claims.get(func_addr.getOffset(), [])
+                claim_names = set(c[0] + '::' + c[1] for c in claims)
+                can_upgrade = (
+                    len(claim_names) == 1
+                    and _function_name_source(func) != SourceType.USER_DEFINED)
+                placeholder = (
+                    was_named and can_upgrade
+                    and _is_slot_placeholder(curr, class_short, slot_off // 8)
+                    and not slot_name.startswith(('Func', 'Unk')))
+                replaces_fallback = (
+                    was_named and can_upgrade and not placeholder
+                    and curr == fallback_names.get(func_rva)
+                    and curr.startswith(class_short + '::')
+                    and curr != class_short + '::' + slot_name
+                    and slot_off // 8 in own_slots.get(class_full_name, ())
+                    and not slot_name.startswith(('Func', 'Unk', '~', 'operator')))
+                if placeholder:
+                    _upgrade_vtable_name(func, class_full_name, slot_name)
+                    placeholders_renamed += 1
+                elif replaces_fallback:
+                    _upgrade_vtable_name(func, class_full_name, slot_name)
+                    try:
+                        sym_table.createLabel(func_addr, curr, SOURCE_HEURISTIC)
+                    except Exception:
+                        pass
+                    fallback_replaced += 1
+                elif was_named:
                     already_named += 1
                     cu = currentProgram.getListing().getCodeUnitAt(func_addr)
                     if cu:
-                        existing = cu.getComment(0) or ''
+                        existing = cu.getComment(CommentType.EOL) or ''
                         if 'REL::ID' not in existing and 'RELOCATION_ID' not in existing:
                             id_str = _format_id_comment(func_rva, rva_to_id)
                             if id_str:
-                                new_comment = id_str + '\\n' + existing if existing else id_str
                                 _merge_plate_comment(func_addr, [id_str])
                                 id_comments_added += 1
                 else:
@@ -2476,12 +2655,10 @@ def _import_vtable_names():
                         comment_parts.append(id_str)
                         id_comments_added += 1
                     comment_parts.append('VTABLE ' + class_full_name + '::' + slot_name)
-                    comment_parts.append('Slot offset: +0x{:X}'.format(slot_off))
+                    comment_parts.append('Slot offset: +0x{:X}'.format((slot_off // 8) * ptr_size))
                     comment_parts.append('Source: ' + PROJECT_NAME + ' vtable walk')
-                    claims = vfunc_claims.get(func_addr.getOffset(), [])
-                    claim_names = set(c[0] + '::' + c[1] for c in claims)
                     if len(claim_names) == 1:
-                        func.setName(class_short + '::' + slot_name, SOURCE_VERIFIED)
+                        _rename_function(func, class_short + '::' + slot_name, SOURCE_VERIFIED)
                         named_vfuncs += 1
                     else:
                         shared_conflicts += 1
@@ -2607,6 +2784,7 @@ def _import_vtable_names():
 
     # Apply a placeholder only when one semantic owner exists globally.
     # Conflicts remain unnamed and retain every competing claim as evidence.
+    inherited = _inherited_slot_names()
     for class_short, table_entries in unnamed_tables:
         for func_addr, slot_idx, func_name, semantic_name in table_entries:
             try:
@@ -2614,7 +2792,17 @@ def _import_vtable_names():
                 if not func:
                     continue
                 curr = func.getName()
+                claims = unnamed_claims.get(func_addr.getOffset(), set())
                 if not (curr.startswith('FUN_') or curr.startswith('sub_')):
+                    slot_name = inherited.get(class_short, {}).get(slot_idx - 1)
+                    if (len(claims) == 1
+                            and '_v' not in func_name
+                            and slot_name
+                            and not slot_name.startswith(('fn_', 'Func', 'Unk'))
+                            and _function_name_source(func) != SourceType.USER_DEFINED
+                            and _is_slot_placeholder(curr, class_short, slot_idx - 1)):
+                        _upgrade_vtable_name(func, class_short, slot_name)
+                        placeholders_renamed += 1
                     continue
                 func_rva = func_addr.getOffset() - base_addr.getOffset()
                 comment_parts = []
@@ -2626,9 +2814,8 @@ def _import_vtable_names():
                     (slot_idx - 1) * ptr_size))
                 comment_parts.append(
                     'Source: ' + PROJECT_NAME + ' vtable walk (unnamed)')
-                claims = unnamed_claims.get(func_addr.getOffset(), set())
                 if len(claims) == 1:
-                    func.setName(semantic_name, SOURCE_HEURISTIC)
+                    _rename_function(func, semantic_name, SOURCE_HEURISTIC)
                     unnamed_named += 1
                 else:
                     unnamed_conflicts += 1
@@ -2641,6 +2828,10 @@ def _import_vtable_names():
     print('Unnamed vtable walk: {} vtables walked, {} functions named, '
           '{} shared claims rejected'.format(
               unnamed_walked, unnamed_named, unnamed_conflicts))
+    if placeholders_renamed or fallback_replaced:
+        print('Vtable upgrades: {} numbered placeholders renamed, '
+              '{} fallback names replaced'.format(
+                  placeholders_renamed, fallback_replaced))
 
 
 def _import_fallback_symbols():
@@ -2699,7 +2890,7 @@ def _import_fallback_symbols():
             if symbol_kind == 'func' and f:
                 curr = f.getName()
                 if curr.startswith('FUN_') or curr.startswith('sub_'):
-                    f.setName(sname, source_type)
+                    _rename_function(f, sname, source_type)
                     sig_target = f
                     was_renamed = True
                 elif curr == sname or curr == raw_name:
@@ -2737,7 +2928,7 @@ def _import_fallback_symbols():
                         count_fb_sig += 1
                     except (KeyboardInterrupt, SystemExit):
                         raise
-                    except:
+                    except Exception:
                         count_fb_sig_fail += 1
                         _note_signature_error('Fallback symbols', sname)
                         if count_fb_sig_fail <= 20:
@@ -2769,7 +2960,7 @@ def _import_fallback_symbols():
             count_applied += 1
         except (KeyboardInterrupt, SystemExit):
             raise
-        except:
+        except Exception:
             _note_failure('Fallback symbols', sname)
 
     print('Fallback: applied ' + str(count_applied) + ', skipped (already named): ' + str(count_skipped))
@@ -2953,6 +3144,99 @@ def _mark_namespace_functions_static(symbols: list, namespace_owners: set) -> in
     return fixed
 
 
+def _enum_emit_name(en: dict) -> str:
+    """Owner-qualified enum display name in Ghidra.
+
+    An enum nested in a class keeps its owner (``TESWeather::Flag``) so
+    same-leaf enums of different classes do not collide into numbered names
+    like ``Flag__enum_47``.  Namespace-level enums keep their bare leaf.
+    """
+    ns = '::'.join(en['category'].strip('/').split('/')[1:])
+    full = en['full_name']
+    if ns and full.startswith(ns + '::'):
+        return full[len(ns) + 2:]
+    return en['name']
+
+
+def _enum_emit_names(enums: dict) -> Dict[str, str]:
+    """``full_name -> emitted enum name``, qualifying deeper only on collision."""
+    names = {fn: _enum_emit_name(en) for fn, en in enums.items()}
+    counts: Dict[str, int] = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    for fn, name in list(names.items()):
+        if counts[name] > 1:
+            names[fn] = fn.split('::', 1)[1] if '::' in fn else fn
+    return names
+
+
+def _by_value_deps(type_str: str) -> Optional[Tuple[str, str]]:
+    """Return ``('struct'|'enum', full_name)`` for a by-value field dependency
+    (directly or as an array element), or None for builtins/pointers."""
+    t = type_str
+    while t.startswith('arr:'):
+        t = t[4:]
+        head, sep, tail = t.rpartition(':')
+        if sep and tail.isdigit():
+            t = head
+    if t.startswith('struct:'):
+        return 'struct', t[7:]
+    if t.startswith('enum:'):
+        name = t[5:]
+        head, sep, tail = name.rpartition(':')
+        if sep and tail.isdigit() and not head.endswith(':'):
+            name = head
+        return 'enum', name
+    return None
+
+
+def select_types(structs: dict, enums: dict, vtable_structs: dict,
+                 only: List[str]) -> Tuple[dict, dict, dict]:
+    """Restrict type tables to ``only`` plus transitive by-value dependencies.
+
+    Entries match a struct's ``full_name`` exactly or as a trailing
+    ``::``-qualified suffix (e.g. ``BSShaderManager::State`` selects
+    ``RE::BSShaderManager::State``).  Zero or ambiguous matches raise
+    ``ValueError``.  Pointer targets are not followed.
+    """
+    roots = []
+    for want in only:
+        hits = [fn for fn in structs
+                if fn == want or fn.endswith('::' + want)]
+        exact = [fn for fn in hits if fn == want]
+        if exact:
+            hits = exact
+        if len(hits) != 1:
+            detail = ', '.join('{} ({} bytes)'.format(fn, structs[fn]['size'])
+                               for fn in sorted(hits)) or 'no match'
+            raise ValueError('--only-types {!r} is not unique: {}'.format(want, detail))
+        roots.append(hits[0])
+
+    keep_structs, keep_enums = set(), set()
+    pending = list(roots)
+    while pending:
+        fn = pending.pop()
+        if fn in keep_structs:
+            continue
+        keep_structs.add(fn)
+        st = structs[fn]
+        deps = [('struct', b) for b in st.get('bases', ())]
+        deps += [d for d in (_by_value_deps(f['type']) for f in st.get('fields', ())) if d]
+        for kind, name in deps:
+            if kind == 'enum':
+                if name in enums:
+                    keep_enums.add(name)
+            elif name in structs and name not in keep_structs:
+                pending.append(name)
+
+    return (
+        {k: v for k, v in structs.items() if k in keep_structs},
+        {k: v for k, v in enums.items() if k in keep_enums},
+        {k: v for k, v in vtable_structs.items()
+         if v['class_full_name'] in keep_structs},
+    )
+
+
 def normalize_enum_values(values, size):
     """One consistent integer representation per enum, as Ghidra requires.
 
@@ -3123,11 +3407,14 @@ def generate_script(
 
     # Ghidra has one datatype namespace per category, while C++ permits tag
     # names that collide (and separate namespaces can be flattened by a custom
-    # category mapping).  Preserve both definitions with deterministic storage
-    # names; exact C++ full names remain the lookup keys in the generated script.
+    # category mapping).  Nested enums keep their owner ('TESWeather::Flag') so
+    # different classes do not collapse into numbered names; any remaining
+    # collision still receives a deterministic storage name while exact C++
+    # full names remain the lookup keys in the generated script.
+    _enum_names = _enum_emit_names(enums)
     _dt_groups = {}
     for en in enums.values():
-        _dt_groups.setdefault((en['category'], en['name']), []).append(
+        _dt_groups.setdefault((en['category'], _enum_names[en['full_name']]), []).append(
             ('enum', en['full_name']))
     for st in structs.values():
         _dt_groups.setdefault((st['category'], st['name']), []).append(
@@ -3176,12 +3463,14 @@ def generate_script(
     lines.append('')
 
     # STRUCTS
+    emitted_struct_full_names = []
     lines.append('STRUCTS = [')
     for st in sorted(structs.values(), key=lambda s: s['full_name']):
         if st.get('record_kind') == 'namespace':
             # A namespace pseudo-record only carries free functions; it is not
             # a datatype and must not become a 0-size struct named ``RE``.
             continue
+        emitted_struct_full_names.append(st['full_name'])
         name = _storage_names.get(st['full_name'], st['name'])
         size = st['size']
         category = st['category']
@@ -3204,6 +3493,14 @@ def generate_script(
             repr(name), repr(st['full_name']), repr(st.get('record_kind', 'struct')),
             repr(size), repr(category), repr(deduped_fields), repr(bases),
             repr(has_vtable)))
+    lines.append(']')
+    lines.append('')
+
+    # Parallel to STRUCTS for tools like dump_struct.py that scan generated
+    # scripts without executing them.
+    lines.append('STRUCT_FULL_NAMES = [')
+    for full_name in emitted_struct_full_names:
+        lines.append('    {},'.format(repr(full_name)))
     lines.append(']')
     lines.append('')
 

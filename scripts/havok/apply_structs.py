@@ -421,13 +421,8 @@ def run(program, records, dry_run, monitor, metadata=None):
 
     # coverage report: which imported classes exist in the binary (by symbol)
     st = program.getSymbolTable()
-    present = 0
-    sample = []
-    for name in list(records)[:0]:
-        pass
     allnames = set(records)
     seen = set()
-    si = st.getSymbolIterator()
     pat = re.compile(r'\b(hk[A-Za-z0-9_]+|bhk[A-Za-z0-9_]+)')
     for sym in st.getAllSymbols(False):
         nm = sym.getName()
@@ -457,9 +452,8 @@ def main():
     args = ap.parse_args()
 
     records, metadata = load_document(args.layouts)
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

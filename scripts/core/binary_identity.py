@@ -814,3 +814,61 @@ def verify_ghidra_program(program, expected_manifests: Iterable[Dict[str, Any]],
         _verify_loaded_program_layout(
             program, expected, verify_anchors=True, require_sections=True)
     return expected
+
+
+def compute_text_probes(pe_path: str, probe_specs: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Hash fixed ``.text`` function-body spans in *pe_path* (f4_decomp image_check pattern).
+
+    Diagnostic helper: identifies a build's code body even when different
+    Steamless versions produce different full-file SHA-256 hashes (e.g. by
+    stripping or keeping ``.bind``).  Never replaces exact whole-file SHA-256
+    mutation gates.
+
+    Each entry in *probe_specs* provides ``{"address": "0x..." | int, "size": int}``
+    (or ``"rva"`` instead of ``"address"``).
+    """
+    manifest = inspect_pe(pe_path, include_sha256=False)
+    image_base = int(manifest["image_base"])
+    blob = open(pe_path, "rb").read()
+    results = []
+    for spec in probe_specs:
+        size = int(spec["size"])
+        if "rva" in spec:
+            rva = int(spec["rva"], 16) if isinstance(spec["rva"], str) else int(spec["rva"])
+            va = image_base + rva
+        else:
+            raw_addr = spec["address"]
+            va = int(raw_addr, 16) if isinstance(raw_addr, str) else int(raw_addr)
+            rva = va - image_base
+        digest = None
+        for sec in manifest["sections"]:
+            sec_rva = int(sec["rva"])
+            raw_size = int(sec["raw_size"])
+            if sec_rva <= rva and (rva - sec_rva) + size <= raw_size:
+                off = int(sec["raw_offset"]) + (rva - sec_rva)
+                digest = hashlib.sha256(blob[off:off + size]).hexdigest()
+                break
+        results.append({
+            "address": hex(va),
+            "rva": hex(rva),
+            "size": size,
+            "sha256": digest,
+        })
+    return results
+
+
+def match_text_probes(pe_path: str, image_check: Dict[str, Any]) -> Tuple[bool, int, int]:
+    """Compare *pe_path* against an ``image_check.json`` probe set.
+
+    Returns ``(matched, hits, required)``.
+    """
+    probes = list(image_check.get("probes") or ())
+    required = int(image_check.get("need") or len(probes))
+    if not probes:
+        return False, 0, required
+    actual = compute_text_probes(pe_path, probes)
+    hits = sum(
+        1 for spec, got in zip(probes, actual)
+        if got["sha256"] and got["sha256"].lower() == str(spec.get("sha256") or "").lower()
+    )
+    return hits >= required, hits, required

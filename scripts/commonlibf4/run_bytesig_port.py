@@ -116,6 +116,7 @@ VERSION_TO_BIN_NAME = {
     "ae": "Fallout4.exe",
     "vr": "Fallout4VR.exe",
     "221": "Fallout4.exe",
+    "240": "Fallout4.exe",
 }
 
 
@@ -338,7 +339,7 @@ def _reconcile_pairs(pairs):
                   if len(names[name]) == 1 and len(targets[rva]) == 1)
 
 
-TARGET_TO_RVA_KEY = {"og": "og", "ng": "ng", "vr": "v", "221": "221", "ae": "a"}
+TARGET_TO_RVA_KEY = {"og": "og", "ng": "ng", "vr": "v", "221": "221", "240": "240", "ae": "a"}
 
 # --- Address-library emit (item ①) ------------------------------------------
 # The byte-sig port resolves (name -> target_rva); re-attaching the source
@@ -356,8 +357,9 @@ TARGET_TO_RVA_KEY = {"og": "og", "ng": "ng", "vr": "v", "221": "221", "ae": "a"}
 # correctness cross-check; it refuses the disjoint F4 targets by default.
 ADDRLIB_DIR        = _PROJECT_DIR / "addresslibrary" / "f4"
 TARGET_TO_VERSION  = {"og": "1-10-163-0", "ng": "1-10-984-0",
-                      "ae": "1-11-191-0", "221": "1-11-221-0", "vr": "1-2-72-0"}
-_SHARED_NS_TARGETS = {"ng", "ae", "221"}  # OG + VR are disjoint (verified empirically)
+                      "ae": "1-11-191-0", "221": "1-11-221-0",
+                      "240": "1-11-240-0", "vr": "1-2-72-0"}
+_SHARED_NS_TARGETS = {"ng", "ae", "221", "240"}  # OG + VR are disjoint (verified empirically)
 
 
 def _emit_addrlib_supplement(tgt, ported, name_to_id, ambiguous,
@@ -411,6 +413,57 @@ def _emit_addrlib_supplement(tgt, ported, name_to_id, ambiguous,
 
 _F4_221_PDB_PUBLICS = (
     _PROJECT_DIR / "scripts" / "commonlibf4" / "refs" / "f4_221_pdb_publics.txt")
+_F4_240_PDB_PUBLICS = (
+    _PROJECT_DIR / "scripts" / "commonlibf4" / "refs" / "f4_240_pdb_publics.txt")
+
+
+def _normalize_pdb_name_rvas(rows: dict[str, int]) -> dict[str, int]:
+    bad_substr = ("RTTI_", "::`vftable'", "::`RTTI",
+                  "type_info::", "`typeinfo for", "anonymous namespace",
+                  "`vector-deleting-destructor", "<lambda_")
+    name_rx = re.compile(r"^[A-Za-z_][\w:]*$")
+    normalized: dict[str, set[int]] = {}
+    for raw, rva in rows.items():
+        if any(b in raw for b in bad_substr):
+            continue
+        qname = raw.split("(", 1)[0].strip()
+        if (not qname or "<" in qname or ">" in qname or
+                not name_rx.match(qname)):
+            continue
+        normalized.setdefault(qname, set()).add(rva)
+    return {name: next(iter(rvas)) for name, rvas in normalized.items()
+            if len(rvas) == 1}
+
+
+def _load_f4_240_pdb_names(target_pe: Path) -> dict[str, int]:
+    """Reciprocal-unique function starts from the 1.11.240 community PDB corpus."""
+    if not _F4_240_PDB_PUBLICS.is_file():
+        return {}
+    from pdb_publics_f4_240 import load_executable_name_rvas
+    target_manifest = inspect_pe(str(target_pe))
+    rows = load_executable_name_rvas(str(target_pe), target_manifest['sha256'])
+    return _normalize_pdb_name_rvas(rows)
+
+
+def _load_f4_decomp_source_names(src_ver: str, src_pe: Path) -> dict[str, int]:
+    """Reciprocal-unique function starts from CC0 f4_decomp for *src_ver* ('og' or 'vr')."""
+    from f4_decomp_corpus import resolve_for_target
+    from pe_layout import PELayout
+    al = F4AddressLibrary()
+    al.load_all(str(ADDRLIB_DIR))
+    layout = PELayout.read(str(src_pe))
+    rva_key = TARGET_TO_RVA_KEY[src_ver]
+    rows = resolve_for_target(rva_key, al, layout, include_pdb_staging=True)
+    counts: dict[str, int] = {}
+    for r in rows:
+        if r.get("t") == "func" and r.get("n") and r.get(rva_key):
+            counts[r["n"]] = counts.get(r["n"], 0) + 1
+    return {
+        r["n"]: int(r[rva_key])
+        for r in rows
+        if r.get("t") == "func" and r.get("n") and r.get(rva_key)
+        and counts.get(r["n"]) == 1
+    }
 
 
 def _load_f4_221_pdb_names(target_pe: Path) -> dict[str, int]:
@@ -514,7 +567,7 @@ def run(targets: list[str], emit_addrlib: bool = False,
         target_manifests[tgt] = target_manifest
         _, tgt_text_rva, tgt_text = load_pe_text(str(tgt_path))
         print("  Building prefix index ...")
-        tgt_idx = build_prefix_index(tgt_text, k=6)
+        tgt_idx = build_prefix_index(tgt_text, k=6, offsets=[r - tgt_text_rva for r in target_function_starts])
         print(f"    {len(tgt_idx):,} unique 6-byte prefixes")
 
         print("  Pass 1: exact 32-byte match ...")
@@ -599,7 +652,7 @@ def run(targets: list[str], emit_addrlib: bool = False,
             target_manifests[tgt] = target_manifest
             _, target_function_starts = _runtime_boundaries(tgt_path)
             _, tgt_text_rva, tgt_text = load_pe_text(str(tgt_path))
-            tgt_idx = build_prefix_index(tgt_text, k=6)
+            tgt_idx = build_prefix_index(tgt_text, k=6, offsets=[r - tgt_text_rva for r in target_function_starts])
             print(f"    {len(tgt_idx):,} unique 6-byte prefixes")
             print("  Pass 1: exact 32-byte match ...")
             ported, stats = port_symbols(
@@ -636,6 +689,124 @@ def run(targets: list[str], emit_addrlib: bool = False,
                 src221_manifest, target_manifest, source_rvas=pdb_names)
             touched_targets.add(tgt)
 
+    # --- 1.11.240 PDB-public source pass ---
+    src240_path = _binary_for('240')
+    pdb240_names = (_load_f4_240_pdb_names(src240_path)
+                    if src240_path is not None and src240_path.is_file() else {})
+    if pdb240_names and src240_path is not None:
+        print(f'\n=== 1.11.240 PDB-public source pass ===')
+        print(f'  Source binary: F4 240 ({src240_path.name}), pool={len(pdb240_names):,}')
+        src240_manifest = inspect_pe(str(src240_path))
+        src240_sizes, _ = _runtime_boundaries(src240_path)
+        _, src240_text_rva, src240_text = load_pe_text(str(src240_path))
+        src240_rvas = list(pdb240_names.items())
+        src_sig_cache_240: dict[int, tuple] = {}
+        for tgt in targets:
+            if tgt == '240':
+                continue
+            tgt_path = _binary_for(tgt)
+            if tgt_path is None or not tgt_path.is_file():
+                continue
+            print(f'\n  --- 240 -> {tgt.upper()} ---')
+            target_manifest = target_manifests.get(tgt) or inspect_pe(str(tgt_path))
+            target_manifests[tgt] = target_manifest
+            _, target_function_starts = _runtime_boundaries(tgt_path)
+            _, tgt_text_rva, tgt_text = load_pe_text(str(tgt_path))
+            tgt_idx = build_prefix_index(tgt_text, k=6, offsets=[r - tgt_text_rva for r in target_function_starts])
+            ported, stats = port_symbols(
+                src240_rvas, src240_text_rva, src240_text,
+                tgt_text_rva, tgt_text, tgt_idx,
+                window=32, prefix_k=6, masked=False, progress_every=0,
+                src_function_sizes=src240_sizes,
+                target_function_starts=target_function_starts)
+            print(f'    exact: ok={stats["ok"]:,} ambig={stats["ambiguous_or_zero"]:,}')
+            ported_names = {n for n, _ in ported}
+            unmatched = [(n, r) for (n, r) in src240_rvas if n not in ported_names]
+            if unmatched:
+                try:
+                    ported2, stats2 = port_symbols(
+                        unmatched, src240_text_rva, src240_text,
+                        tgt_text_rva, tgt_text, tgt_idx,
+                        window=48, prefix_k=6, masked=True, progress_every=0,
+                        src_sig_cache=src_sig_cache_240,
+                        src_function_sizes=src240_sizes,
+                        target_function_starts=target_function_starts)
+                    ported.extend(ported2)
+                    print(f'    masked: ok={stats2["ok"]:,} ambig={stats2["ambiguous_or_zero"]:,}')
+                except ImportError as e:
+                    print(f'    SKIPPED ({e})')
+            ported = _reconcile_pairs(ported)
+            if ported:
+                evidence_path = _SCRIPT_DIR / 'refs' / f'bytesig_ported_{tgt}.csv'
+                persist_bytesig_evidence(
+                    evidence_path, ported, '240-PDB-bytesig-port',
+                    src240_manifest, target_manifest, source_rvas=pdb240_names)
+                touched_targets.add(tgt)
+
+    # --- D3: CC0 f4_decomp source pass (OG or VR -> NG / AE / 221 / 240 / VR) ---
+    f4d_src_ver = None
+    f4d_src_path = None
+    for cand in ('og', 'vr'):
+        cp = _binary_for(cand)
+        if cp is not None and cp.is_file():
+            f4d_src_ver, f4d_src_path = cand, cp
+            break
+    if f4d_src_ver and f4d_src_path is not None:
+        try:
+            f4d_names = _load_f4_decomp_source_names(f4d_src_ver, f4d_src_path)
+        except Exception as exc:
+            print(f'\n  f4_decomp source pass skipped: {exc}')
+            f4d_names = {}
+        if f4d_names:
+            print(f'\n=== CC0 f4_decomp source pass ({f4d_src_ver.upper()} -> targets) ===')
+            print(f'  Source binary: F4 {f4d_src_ver.upper()} ({f4d_src_path.name}), pool={len(f4d_names):,}')
+            f4d_manifest = inspect_pe(str(f4d_src_path))
+            f4d_sizes, _ = _runtime_boundaries(f4d_src_path)
+            _, f4d_text_rva, f4d_text = load_pe_text(str(f4d_src_path))
+            f4d_rvas = list(f4d_names.items())
+            src_sig_cache_f4d: dict[int, tuple] = {}
+            for tgt in targets:
+                if tgt == f4d_src_ver:
+                    continue
+                tgt_path = _binary_for(tgt)
+                if tgt_path is None or not tgt_path.is_file():
+                    continue
+                print(f'\n  --- f4_decomp({f4d_src_ver.upper()}) -> {tgt.upper()} ---')
+                target_manifest = target_manifests.get(tgt) or inspect_pe(str(tgt_path))
+                target_manifests[tgt] = target_manifest
+                _, target_function_starts = _runtime_boundaries(tgt_path)
+                _, tgt_text_rva, tgt_text = load_pe_text(str(tgt_path))
+                tgt_idx = build_prefix_index(tgt_text, k=6, offsets=[r - tgt_text_rva for r in target_function_starts])
+                ported, stats = port_symbols(
+                    f4d_rvas, f4d_text_rva, f4d_text,
+                    tgt_text_rva, tgt_text, tgt_idx,
+                    window=32, prefix_k=6, masked=False, progress_every=0,
+                    src_function_sizes=f4d_sizes,
+                    target_function_starts=target_function_starts)
+                print(f'    exact: ok={stats["ok"]:,} ambig={stats["ambiguous_or_zero"]:,}')
+                ported_names = {n for n, _ in ported}
+                unmatched = [(n, r) for (n, r) in f4d_rvas if n not in ported_names]
+                if unmatched:
+                    try:
+                        ported2, stats2 = port_symbols(
+                            unmatched, f4d_text_rva, f4d_text,
+                            tgt_text_rva, tgt_text, tgt_idx,
+                            window=48, prefix_k=6, masked=True, progress_every=0,
+                            src_sig_cache=src_sig_cache_f4d,
+                            src_function_sizes=f4d_sizes,
+                            target_function_starts=target_function_starts)
+                        ported.extend(ported2)
+                        print(f'    masked: ok={stats2["ok"]:,} ambig={stats2["ambiguous_or_zero"]:,}')
+                    except ImportError as e:
+                        print(f'    SKIPPED ({e})')
+                ported = _reconcile_pairs(ported)
+                if ported:
+                    evidence_path = _SCRIPT_DIR / 'refs' / f'bytesig_ported_{tgt}.csv'
+                    persist_bytesig_evidence(
+                        evidence_path, ported, f'f4_decomp-{f4d_src_ver.upper()}-bytesig-port',
+                        f4d_manifest, target_manifest, source_rvas=f4d_names)
+                    touched_targets.add(tgt)
+
     # Consume exactly the reconciled, target-bound artifact.  This final pass
     # handles conflicts not only between exact/masked matches but also between
     # the AE/NG and 221 source corpora.
@@ -653,11 +824,11 @@ def main() -> None:
     emit_addrlib   = "--emit-addrlib" in raw
     allow_disjoint = "--allow-disjoint-namespace" in raw
     args = [a.lower() for a in raw if not a.startswith("--")] or \
-        ["og", "ng", "vr", "221"]
-    bad = [a for a in args if a not in ("og", "ng", "ae", "vr", "221")]
+        ["og", "ng", "vr", "221", "240"]
+    bad = [a for a in args if a not in ("og", "ng", "ae", "vr", "221", "240")]
     if bad:
         print(f"Unknown target(s): {bad}")
-        print("Usage: python run_bytesig_port.py [og] [ng] [vr] [221] "
+        print("Usage: python run_bytesig_port.py [og] [ng] [vr] [221] [240] "
               "[--emit-addrlib] [--allow-disjoint-namespace]")
         sys.exit(2)
     run(args, emit_addrlib=emit_addrlib, allow_disjoint=allow_disjoint)

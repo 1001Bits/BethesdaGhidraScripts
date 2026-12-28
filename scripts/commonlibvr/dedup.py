@@ -30,9 +30,33 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clvr_config import IMPORT_PATH, SCRIPT_DIR  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(SCRIPT_DIR), 'core'))
+from gzf_backup import guarded_transaction  # noqa: E402
+from pyghidra_result import completion_line, script_program  # noqa: E402
+
 APPLY = os.environ.get('CLVR_DEDUP', 'dry').lower() == 'go'
 BATCH = int(os.environ.get('CLVR_DEDUP_BATCH', '40') or 40)
 CONFLICT_CSV = IMPORT_PATH + '.dedup_conflicts.csv'
+ALIAS_ONLY = os.environ.get('CLVR_DEDUP_ALIAS_ONLY', '').lower() in ('1', 'true', 'go')
+
+# Curated stale-name -> canonical-name pairs found by manual RE (Pass C).
+# Extend at invocation time via CLVR_DEDUP_ALIASES="Old1=New1,Old2=New2".
+KNOWN_ALIASES = {
+    'MenuManager': 'UI',
+}
+
+
+def _load_aliases():
+    aliases = dict(KNOWN_ALIASES)
+    extra = os.environ.get('CLVR_DEDUP_ALIASES', '')
+    for pair in extra.split(','):
+        pair = pair.strip()
+        if not pair:
+            continue
+        old, _, canon = pair.partition('=')
+        if old and canon:
+            aliases[old.strip()] = canon.strip()
+    return aliases
 
 import importlib.util as _ilu  # noqa: E402
 _dspec = _ilu.spec_from_file_location('clvr_dedup_plan', os.path.join(SCRIPT_DIR, 'dedup_plan.py'))
@@ -122,18 +146,13 @@ def purge_builtin_shadows(cp, dtm, apply, mon):
         return (len(merges), 0, len(conflicts))
 
     merged = errors = 0
-    success = False
-    tx = cp.startTransaction('dedup: purge builtin shadows')
-    try:
+    with guarded_transaction(cp, 'dedup: purge builtin shadows', apply=True, monitor=mon):
         for shadow, keeper in merges:
             try:
                 dtm.replaceDataType(shadow, keeper, True)
                 merged += 1
             except Exception:
                 errors += 1
-        success = True
-    finally:
-        cp.endTransaction(tx, success)
     print('purge_builtin_shadows APPLIED (%s): merged=%d errors=%d'
           % (cp.getName(), merged, errors))
     return (len(merges), merged, errors)
@@ -187,9 +206,7 @@ def purge_conflicts(cp, dtm, apply, mon):
         return (len(confs), 0, 0)
 
     rewired = removed = skipped = 0
-    success = False
-    tx = cp.startTransaction('dedup: purge .conflict')
-    try:
+    with guarded_transaction(cp, 'dedup: purge .conflict', apply=True, monitor=mon):
         for d in _all_conflicts(dtm):
             if not _ext(d):
                 continue
@@ -210,18 +227,79 @@ def purge_conflicts(cp, dtm, apply, mon):
                 removed += 1
             except Exception:
                 skipped += 1
-        success = True
-    finally:
-        cp.endTransaction(tx, success)
     print('purge_conflicts APPLIED (%s): rewired=%d removed=%d skipped=%d remaining=%d'
           % (cp.getName(), rewired, removed, skipped, len(_all_conflicts(dtm))))
     return (rewired, removed, skipped)
+
+
+def merge_named_aliases(cp, dtm, apply, mon, aliases):
+    """Pass C: merge explicit ``stale_name -> canonical_name`` pairs (same size only)."""
+    try:
+        from java.util import ArrayList
+        make_list = ArrayList
+    except ImportError:
+        make_list = list
+
+    def _find_one(name):
+        dts = make_list()
+        dtm.findDataTypes(name, dts)
+        for d in dts:
+            if d.getName() == name:
+                return d
+        return None
+
+    planned = []
+    conflicts = []
+    missing = []
+    for old_name, canon_name in aliases.items():
+        old_dt = _find_one(old_name)
+        canon_dt = _find_one(canon_name)
+        if old_dt is None or canon_dt is None or old_dt is canon_dt:
+            if old_dt is not None and canon_dt is None:
+                missing.append((old_name, canon_name))
+            continue
+        should, reason = dp.plan_alias_merge(
+            old_name, canon_name, old_dt.getLength(), canon_dt.getLength())
+        if should:
+            planned.append((old_dt, canon_dt))
+        else:
+            conflicts.append((old_name, canon_name, old_dt.getLength(),
+                              canon_dt.getLength(), reason))
+
+    print('merge_named_aliases (%s): %d pairs queued, %d size-conflicts, %d canonical-missing'
+          % (cp.getName(), len(planned), len(conflicts), len(missing)))
+    for old_dt, canon_dt in planned:
+        print('   merge %s -> %s' % (old_dt.getPathName(), canon_dt.getPathName()))
+    for old_name, canon_name, os_, cs, reason in conflicts:
+        print('   SKIP %s (0x%X) -> %s (0x%X): %s' % (old_name, os_, canon_name, cs, reason))
+    for old_name, canon_name in missing:
+        print('   SKIP %s -> %s: canonical name not found in this program' % (old_name, canon_name))
+
+    if not apply:
+        print('  DRY-RUN: set CLVR_DEDUP=go to apply.')
+        return (len(planned), 0, len(conflicts))
+
+    done = err = 0
+    with guarded_transaction(cp, 'dedup: merge named aliases', apply=True, monitor=mon):
+        for old_dt, canon_dt in planned:
+            try:
+                dtm.replaceDataType(old_dt, canon_dt, True)
+                done += 1
+            except Exception:
+                err += 1
+    print('merge_named_aliases APPLIED (%s): merged=%d errors=%d' % (cp.getName(), done, err))
+    return (len(planned), done, err)
 
 
 def run():
     from ghidra.program.model.data import Structure
     cp = currentProgram  # noqa: F821
     dtm = cp.getDataTypeManager()
+
+    if ALIAS_ONLY:
+        merge_named_aliases(cp, dtm, APPLY, monitor, _load_aliases())  # noqa: F821
+        print(completion_line('clvr_dedup'))
+        return
 
     # Pass -1: merge any shadow of a real Ghidra builtin (bool, char, GUID, ...) into
     # the builtin, so a later manual delete can never orphan its references.
@@ -230,6 +308,9 @@ def run():
     # Pass 0: collapse every .conflict copy onto its canonical twin (all datatype
     # kinds, incl. the cyclic vtable/funcdef plumbing the struct passes miss).
     purge_conflicts(cp, dtm, APPLY, monitor)  # noqa: F821
+
+    # Pass C: merge explicit cross-name aliases (same size only).
+    merge_named_aliases(cp, dtm, APPLY, monitor, _load_aliases())  # noqa: F821
 
     structs = [d for d in dtm.getAllDataTypes() if isinstance(d, Structure)]
 
@@ -287,7 +368,7 @@ def run():
         print('   merge %s -> %s' % (m.getPathName(), k.getPathName()))
 
     try:
-        with open(CONFLICT_CSV, 'w', newline='') as fh:
+        with open(CONFLICT_CSV, 'w', encoding='utf-8', newline='') as fh:
             w = csv.writer(fh)
             w.writerow(['name', 'variant_sizes_and_categories'])
             for nm, info in conflicts:
@@ -298,30 +379,27 @@ def run():
     if not APPLY:
         print('  DRY-RUN: no merges applied. Set CLVR_DEDUP=go to apply.')
         print('  size-conflicts (binary-verify) -> %s' % CONFLICT_CSV)
+        print(completion_line('clvr_dedup'))
         return
 
     done = err = 0
     for i in range(0, len(uniq), BATCH):
         batch = uniq[i:i + BATCH]
-        success = False
-        tx = cp.startTransaction('dedup batch %d' % (i // BATCH))
-        try:
+        with guarded_transaction(cp, 'dedup batch %d' % (i // BATCH),
+                                 apply=True, monitor=monitor):  # noqa: F821
             for m, k in batch:
                 try:
                     dtm.replaceDataType(m, k, False)
                     done += 1
                 except Exception:
                     err += 1
-            success = True
-        finally:
-            cp.endTransaction(tx, success)
         if (i // BATCH) % 5 == 0:
             monitor.setMessage('dedup %d/%d merged' % (done, len(uniq)))  # noqa: F821
             print('  ... %d/%d merged' % (done, len(uniq)))
     print('dedup APPLIED: %d merged, %d errors. size-conflicts -> %s' % (done, err, CONFLICT_CSV))
+    print(completion_line('clvr_dedup'))
 
 
-# Auto-run when exec'd directly in Ghidra. Importers (e.g. apply_enrich) pre-seed
-# AUTORUN=False to reuse purge_conflicts() without running the full dedup.
-if globals().get('AUTORUN', True):
+# Auto-run only when executed inside Ghidra and not imported with AUTORUN=False.
+if globals().get('AUTORUN', True) and script_program(globals()) is not None:
     run()

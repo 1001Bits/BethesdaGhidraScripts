@@ -360,38 +360,40 @@ def run():
     print('ctor-mine: %d unk-bearing structs, %d unk-class vtables, '
           '%d functions reference a target vtable'
           % (len(unk_by_class), len(target_vt), len(cand_list)))
-    for f in cand_list:
-        attempted += 1
-        try:
-            r = decomp.decompileFunction(f, TIMEOUT, monitor)  # noqa: F821
-            if not (r and r.decompileCompleted()):
+    try:
+        for f in cand_list:
+            attempted += 1
+            try:
+                r = decomp.decompileFunction(f, TIMEOUT, monitor)  # noqa: F821
+                if not (r and r.decompileCompleted()):
+                    failed += 1
+                    if len(failures) < 5:
+                        failures.append('%s: %s' % (
+                            f.getName(), r.getErrorMessage() if r else 'no result'))
+                    continue
+                hf = r.getHighFunction()
+                lsm = hf.getLocalSymbolMap()
+                if lsm.getNumParams() < 1:
+                    continue
+                this_name = lsm.getParamSymbol(0).getName()
+                cls = _constructed_class(hf, this_name, vtmap,
+                                         virtual=_is_vtable_referenced(prog, f))
+                if cls is None or cls not in unk_by_class:
+                    continue
+                asg = _ctor_assignments(hf, this_name)
+                emb = _embedded_objects(hf, this_name, vtmap, fm, callee_class)
+                if not asg and not emb:         # destructors / no usable info
+                    continue
+                source = '{}@0x{:X}'.format(f.getName(), f.getEntryPoint().getOffset())
+                evidence_by_class.setdefault(cls, []).append((source, asg, emb))
+            except Exception as exc:  # noqa: BLE001  (one bad function, not the pass)
                 failed += 1
                 if len(failures) < 5:
-                    failures.append('%s: %s' % (
-                        f.getName(), r.getErrorMessage() if r else 'no result'))
+                    failures.append('%s: %s' % (f.getName(), exc))
                 continue
-            hf = r.getHighFunction()
-            lsm = hf.getLocalSymbolMap()
-            if lsm.getNumParams() < 1:
-                continue
-            this_name = lsm.getParamSymbol(0).getName()
-            cls = _constructed_class(hf, this_name, vtmap,
-                                     virtual=_is_vtable_referenced(prog, f))
-            if cls is None or cls not in unk_by_class:
-                continue
-            asg = _ctor_assignments(hf, this_name)
-            emb = _embedded_objects(hf, this_name, vtmap, fm, callee_class)
-            if not asg and not emb:         # destructors / no usable info
-                continue
-            source = '{}@0x{:X}'.format(f.getName(), f.getEntryPoint().getOffset())
-            evidence_by_class.setdefault(cls, []).append((source, asg, emb))
-        except Exception as exc:  # noqa: BLE001  (one bad function, not the pass)
-            failed += 1
-            if len(failures) < 5:
-                failures.append('%s: %s' % (f.getName(), exc))
-            continue
-    decomp.dispose()
-    decomp2.dispose()
+    finally:
+        decomp.dispose()
+        decomp2.dispose()
     # Before anything is written: a broken decompiler must not replace the
     # last good evidence with an empty CSV (nor print the sentinel).
     require_decompile_health('ctor-mine', attempted, failed, failures)

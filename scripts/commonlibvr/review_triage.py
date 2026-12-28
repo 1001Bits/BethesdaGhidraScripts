@@ -131,16 +131,30 @@ def run():
     # ones surfaced above -- strictly more free RE.
     if APPLY_FREE and free:
         print('\n  CLVR_TRIAGE_APPLY=go -> landing cross-version free answers via crossver:')
-        env = dict(os.environ)
-        env['CLVR_XVER'] = 'apply'
-        env['CLVR_XVER_APPLY'] = 'go'
-        os.environ.update(env)
+        overrides = {'CLVR_XVER': 'apply', 'CLVR_XVER_APPLY': 'go'}
+        saved = {k: os.environ.get(k) for k in overrides}
+        os.environ.update(overrides)
         g = dict(globals())
         g['__name__'] = '__main__'
         g['currentProgram'] = cp
         g['monitor'] = monitor  # noqa: F821
-        with open(os.path.join(SCRIPT_DIR, 'crossver.py')) as fh:
-            exec(compile(fh.read(), 'crossver.py', 'exec'), g)
+        try:
+            with open(os.path.join(SCRIPT_DIR, 'crossver.py'), encoding='utf-8') as fh:
+                exec(compile(fh.read(), 'crossver.py', 'exec'), g)
+        finally:
+            for k, prev in saved.items():
+                if prev is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = prev
 
 
-run()
+import importlib.util as _ilu_pr, os as _os_pr
+_pr_path = _os_pr.path.join(_os_pr.path.dirname(_os_pr.path.dirname(_os_pr.path.abspath(__file__))), 'core', 'pyghidra_result.py')
+_pr_spec = _ilu_pr.spec_from_file_location('_bgs_pyghidra_result', _pr_path)
+_pr_mod = _ilu_pr.module_from_spec(_pr_spec)
+_pr_spec.loader.exec_module(_pr_mod)
+_completion_line, _script_program = _pr_mod.completion_line, _pr_mod.script_program
+if _script_program(globals()) is not None:
+    run()
+    print(_completion_line('clvr_review_triage'))

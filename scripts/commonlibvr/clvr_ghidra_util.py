@@ -103,4 +103,23 @@ def param0_class_name(func):
     ps = func.getParameters()
     if not ps:
         return ''
-    return ps[0].getDataType().getName().rstrip('64').rstrip(' *')
+    raw = ps[0].getDataType().getName().strip()
+    if raw.endswith('*64') or raw.endswith('*32'):
+        raw = raw[:-2]
+    return raw.rstrip(' *')
+
+
+def set_name_verified(func, name, source):
+    """Call ``func.setName(name, source)`` and verify the persisted name matches.
+
+    Ghidra's API has been observed to silently mangle names (e.g. ``Class::Method``
+    landing as ``Class:Method``) without throwing.  Returns True if exact, else
+    prints a loud warning and returns False.
+    """
+    func.setName(name, source)
+    actual = func.getName()
+    if actual != name:
+        print('WARNING: setName mismatch at {}: requested {!r}, got {!r}'.format(
+            func.getEntryPoint(), name, actual))
+        return False
+    return True

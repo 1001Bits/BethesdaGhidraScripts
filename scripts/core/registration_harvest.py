@@ -136,6 +136,15 @@ def score_rows(rows, image_start):
             for row in rows]
 
 
+def _signed_const(vn):
+    """Sign-extend a constant Pcode varnode according to its byte width."""
+    raw = int(vn.getOffset())
+    bits = int(vn.getSize()) * 8
+    if bits > 0 and raw & (1 << (bits - 1)):
+        return raw - (1 << bits)
+    return raw
+
+
 def _resolve_address(vn, address_space, memory, image_start=0,
                      image_end=(1 << 64), depth=0):
     from ghidra.program.model.pcode import PcodeOp
@@ -176,7 +185,7 @@ def _resolve_address(vn, address_space, memory, image_start=0,
         if base is None or not delta.isConstant():
             return None
         try:
-            result = base.add(delta.getOffset())
+            result = base.add(_signed_const(delta))
         except Exception:
             return None
         return result if _is_default_image_address(
@@ -191,7 +200,7 @@ def _resolve_address(vn, address_space, memory, image_start=0,
                 not scale.isConstant()):
             return None
         try:
-            result = base.add(index.getOffset() * scale.getOffset())
+            result = base.add(_signed_const(index) * int(scale.getOffset()))
         except Exception:
             return None
         return result if _is_default_image_address(
@@ -230,13 +239,16 @@ def _target_sha(program):
 
 
 def _append_comment(listing, address, text):
-    from ghidra.program.model.listing import CodeUnit
-    old = listing.getComment(CodeUnit.PLATE_COMMENT, address) or ""
+    from ghidra.program.model.listing import CommentType
+    old = listing.getComment(CommentType.PLATE, address) or ""
     lines = [line for line in old.splitlines()
              if not line.startswith(MARKER)]
     lines.append(text)
-    listing.setComment(address, CodeUnit.PLATE_COMMENT,
-                       "\n".join(line for line in lines if line))
+    new = "\n".join(line for line in lines if line)
+    if new == old:
+        return False
+    listing.setComment(address, CommentType.PLATE, new)
+    return True
 
 
 def run():
@@ -370,6 +382,7 @@ def run():
             program.getName(), len(rows), SCORE_TABLE))
 
     applied = 0
+    rename_failed = 0
     success = False
     had_parent_transaction = (
         APPLY and program.getCurrentTransactionInfo() is not None)
@@ -388,10 +401,18 @@ def run():
                     continue
                 note = "%s name=%s registry=0x%X sites=%d" % (
                     MARKER, row["name"], row["callee"], row["registry_sites"])
-                _append_comment(listing, address, note)
+                changed = _append_comment(listing, address, note)
                 if _is_overwritable(function, SourceType.DEFAULT):
-                    function.setName(handler_name(row["name"]), SourceType.ANALYSIS)
-                applied += 1
+                    try:
+                        function.setName(handler_name(row["name"]), SourceType.ANALYSIS)
+                        changed = True
+                    except Exception as exc:
+                        rename_failed += 1
+                        if rename_failed <= 5:
+                            print("  WARN registration rename failed at 0x%X (%s): %s" % (
+                                row["handler"], row["name"], exc))
+                if changed:
+                    applied += 1
         success = True
     finally:
         if tx is not None:

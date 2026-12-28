@@ -129,9 +129,8 @@ def main() -> int:
     repo = Path(__file__).resolve().parents[2]
     ghidra_dir = Path(os.environ.get("GHIDRA_INSTALL_DIR") or
                       (repo / "tools" / "ghidra"))
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(ghidra_dir))
-    import pyghidra
-    pyghidra.start(install_dir=ghidra_dir)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(ghidra_dir)
     import java.lang
     from ghidra.util.task import ConsoleTaskMonitor
 

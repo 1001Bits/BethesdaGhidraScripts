@@ -132,7 +132,7 @@ def main(argv=None) -> int:
     prototypes.add_argument("--prototypes", action="store_true",
                             help="also copy prototypes to a non-Fallout-4 "
                                  "target (default: Fallout 4 targets only)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(__import__("ghidra_project").default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)

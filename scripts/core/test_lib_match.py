@@ -109,6 +109,13 @@ def test_two_names_for_one_body_or_one_body_in_two_places_is_refused():
     assert not names and stats["ambiguous-body"] == 2
 
 
+def test_a_function_runs_over_the_fragments_that_follow_it():
+    entries = [(0x1000, 0x1020, None), (0x1020, 0x1080, 0x1000), (0x1080, 0x10A0, 0x1020),
+               (0x2000, 0x2010, None), (0x9000, 0x9040, 0x2000),      # cold code elsewhere
+               (0x3000, 0x3030, None)]
+    assert lib_match.function_extents(entries) == {0x1000: 0xA0, 0x2000: 0x10, 0x3000: 0x30}
+
+
 def test_stubs_that_are_mostly_addresses_are_not_read(tmp_path):
     stub = bytes(30)
     lib = tmp_path / "x.lib"
@@ -139,3 +146,26 @@ def test_demangled_names_become_qualified_names():
         "public: virtual void * __cdecl hkpWorld::`scalar deleting dtor'(unsigned int)")) \
         == "hkpWorld::`scalar_deleting_destructor'"
     assert q("int `anonymous namespace'::x") is None          # not a function
+
+
+def test_aliased_coff_symbols_at_same_offset_are_both_yielded():
+    # Two COFF symbols at offset 0 in one section must both be yielded so
+    # match() flags the shared body as ambiguous instead of dropping the first.
+    obj = coff_object([("alpha", BODY, [])])
+    # Build an object with two symbols pointing at offset 0 of .text:
+    code = BODY
+    sym_names = ["alpha", "beta"]
+    sym_table = bytearray()
+    for s in sym_names:
+        sym_table += s.encode("ascii").ljust(8, b"\0")
+        sym_table += struct.pack("<IhHBB", 0, 1, 0x20, 2, 0)
+    header = struct.pack("<HHIIIHH", 0x8664, 1, 0, 20 + 40 + len(code), len(sym_names), 0, 0)
+    sec = struct.pack("<8sIIIIIIHHI", b".text", 0, 0, len(code), 60, 0, 0, 0, 0, 0x20)
+    aliased_obj = header + sec + code + bytes(sym_table) + struct.pack("<I", 4)
+    yielded = [(name, len(b)) for name, b, _m in lib_match.object_functions(aliased_obj)]
+    assert sorted(yielded) == [("alpha", len(BODY)), ("beta", len(BODY))]
+    read, pe_list = _pe({0x1000: BODY})
+    funcs = [lib_match.LibFunction(name, "a.obj", len(b), *lib_match.masked_key(b, m))
+             for name, b, m in lib_match.object_functions(aliased_obj)]
+    names, stats = lib_match.match(funcs, pe_list, read)
+    assert not names and stats["ambiguous-name"] == 1

@@ -625,9 +625,8 @@ def main():
                          "used, and none is trusted without that match.")
     args = ap.parse_args()
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()
@@ -646,26 +645,14 @@ def main():
         consumer = java.lang.Object()
         program = open_program(df, consumer, monitor, write=False)
         try:
-            from binary_identity import (inspect_pe, verify_ghidra_program,
-                                         _program_executable_path)
-            executable = _program_executable_path(program)
-            if not (executable and os.path.isfile(executable)):
-                # Ghidra projects outlive import paths.  Accept a candidate
-                # only when its hash equals the Program's import-time SHA-256.
-                stored = (program.getExecutableSHA256() or "").lower()
-                executable = None
-                for candidate in (args.target_pe or []):
-                    if not os.path.isfile(candidate):
-                        continue
-                    if inspect_pe(candidate).get("sha256", "").lower() == stored:
-                        executable = candidate
-                        break
-                if executable is None:
-                    print("ERROR: the recorded backing executable is gone and "
-                          "no --target-pe candidate matches the Program's "
-                          "import SHA-256 (%s)." % (stored or "unknown"))
-                    sys.exit(4)
-            target_manifest = inspect_pe(executable)
+            from binary_identity import verify_ghidra_program
+            from target_pe import TargetPEError, select_target_pe
+            try:
+                executable, target_manifest = select_target_pe(
+                    program, args.target_pe or ())
+            except TargetPEError as exc:
+                print("ERROR: %s" % exc)
+                sys.exit(4)
             verify_ghidra_program(program, [target_manifest])
             module = args.module
             if not module:

@@ -98,9 +98,9 @@ APPLY_STEPS = [
     # the VR program (vtbl read_fail=25,687 -- offsets don't exist there).
     # If that pollution is still present, revert the StarfieldVR.exe
     # program to a pre-2026-06-09 version via its Ghidra history.
-    ("starfield", "Starfield apply -> 1.16.236",
+    ("starfield", "Starfield apply -> 1.16.244",
      "apply_sf_to_user_project.py",
-     ["--program-path", "/Starfield/Starfield 1.16.236"]),
+     ["--program-path", "/Starfield/Starfield 1.16.244"]),
     # E: Fallout 76 has no headers, so no importer: the header-less pipeline
     # (RTTI walk, FID reset, PE-only name tables, FID names, discovery) runs on
     # the already imported and analyzed program -- import it first with
@@ -134,6 +134,7 @@ RTTI_TARGETS = [
     "/Skyrim/SkyrimAE_GOG Edition.exe",
     "/Skyrim/SkyrimVR_1_4_15.exe",
     "/FalloutNV/FalloutNV_1_4_0_525.exe",
+    "/Starfield/Starfield 1.16.244",
     "/Starfield/Starfield 1.16.236",
     "/Starfield/StarfieldVR.exe",
 ]
@@ -173,7 +174,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--project-dir',  default="C:/GhidraProjects")
+    ap.add_argument('--project-dir',  default=str(__import__("ghidra_project").default_projects_dir()))
     ap.add_argument('--project-name', default="Combined")
     ap.add_argument('--skip', nargs='+', default=[], metavar='STEP',
                     help="Skip apply-step(s) by name (e.g. --skip fnv starfield)")
@@ -236,6 +237,8 @@ def main():
             status = 'OK' if rc == 0 else f'FAIL (rc={rc})'
             results.append((label, status, elapsed))
             print(f"\n--- {label} {status} ({elapsed:.0f}s) ---")
+            if rc != 0 and not args.keep_going:
+                break
 
     total = time.time() - overall_start
     print(f"\n{'=' * 70}\nSUMMARY ({total:.0f}s total)\n{'=' * 70}")

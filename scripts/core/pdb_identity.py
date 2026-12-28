@@ -298,8 +298,7 @@ def map_from_source(rva: int, omap: Sequence[Tuple[int, int]]) -> Optional[int]:
     """Translate a source/PDB RVA to the optimized image using OMAP_FROM_SRC."""
     if not omap:
         return rva
-    starts = [row[0] for row in omap]
-    index = bisect.bisect_right(starts, rva) - 1
+    index = bisect.bisect_right(omap, (rva, 0xFFFFFFFF)) - 1
     if index < 0:
         return None
     source, target = omap[index]

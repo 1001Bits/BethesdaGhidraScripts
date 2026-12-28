@@ -34,7 +34,8 @@ def load_pe_text(path):
     else:
         image_base = struct.unpack_from('<I', data, pe_off + 0x18 + 0x1c)[0]
     nsec = struct.unpack_from('<H', data, pe_off + 6)[0]
-    sec_off = pe_off + 0x18 + (0xf0 if is_pe32p else 0xe0)
+    opt_size = struct.unpack_from('<H', data, pe_off + 20)[0]
+    sec_off = pe_off + 0x18 + opt_size
     for i in range(nsec):
         s = sec_off + i * 0x28
         name = data[s:s + 8].rstrip(b'\0')
@@ -47,10 +48,27 @@ def load_pe_text(path):
     raise ValueError('no .text section')
 
 
-def build_prefix_index(text_bytes, k=6):
-    """Dict[bytes] -> list[int]: positions of each k-byte prefix in .text."""
+def build_prefix_index(text_bytes, k=6, offsets=None):
+    """Dict[bytes] -> list[int]: positions of each k-byte prefix in .text.
+
+    When *offsets* (e.g. linker-owned ``.pdata`` function-start offsets in
+    ``.text``) is provided, only those entry offsets are indexed -- ~100x
+    faster and ~100x smaller than scanning every byte of a 35 MB ``.text``
+    section, while exact matches still verify full-``.text`` uniqueness in
+    ``_unique_match``.
+    """
     idx = {}
     n = len(text_bytes) - k
+    if offsets is not None:
+        for i in offsets:
+            if 0 <= i <= n:
+                p = bytes(text_bytes[i:i + k])
+                lst = idx.get(p)
+                if lst is None:
+                    idx[p] = [i]
+                else:
+                    lst.append(i)
+        return idx
     for i in range(n + 1):
         p = bytes(text_bytes[i:i + k])
         lst = idx.get(p)
@@ -76,7 +94,14 @@ def _unique_match(src_bytes, window, tgt_text, tgt_idx, prefix_k=6):
             if found >= 0:
                 return None  # ambiguous
             found = c
-    return found if found >= 0 else None
+    if found < 0:
+        return None
+    # Verify uniqueness across full .text even when tgt_idx was restricted to
+    # .pdata function starts (C-level memchr scan, <1 ms).
+    first = tgt_text.find(src_cmp)
+    if first != found or tgt_text.find(src_cmp, first + 1) != -1:
+        return None
+    return found
 
 
 _CS = {}
@@ -141,13 +166,14 @@ def compute_masked_sig(text, offset, window=48, pointer_size=8):
     return bytes(sig), bytes(mask)
 
 
-def _unique_match_masked(src_sig, src_mask, window, tgt_text, tgt_idx, prefix_k=6):
+def _unique_match_masked(src_sig, src_mask, window, tgt_text, tgt_idx, prefix_k=6,
+                         tgt_np_full=None, arange_w=None):
     """Match `src_sig` against `tgt_text` candidates, comparing only where `src_mask` is 1.
 
     Requires first `prefix_k` bytes fully unmasked (so the prefix index hits).
-    Uses numpy for the vectorized byte compare — 50×+ faster than a Python
-    per-byte loop, which dominated runtime on large candidate lists (e.g.
-    OG↔NG cross-build masked pairs with 180 K source RVAs).
+    Uses a single vectorized numpy gather+compare across all candidates in the
+    prefix bucket — ~100x faster than per-candidate ``np.frombuffer`` calls on
+    common x64 prologue buckets with thousands of candidates.
     """
     import numpy as np
     if sum(1 for b in src_mask[:window] if b) < max(12, window // 2):
@@ -159,21 +185,34 @@ def _unique_match_masked(src_sig, src_mask, window, tgt_text, tgt_idx, prefix_k=
     if not cands:
         return None
     sig_np = np.frombuffer(src_sig, dtype=np.uint8, count=window)
-    # Convert 0/1 mask bytes to 0x00/0xff for XOR+AND-based compare.
+    # Convert 0/1 mask bytes to 0x00/0xff for bitwise-AND compare.
     mask_np = np.frombuffer(bytes(0xff if b else 0x00 for b in src_mask[:window]),
                             dtype=np.uint8, count=window)
     sig_masked = sig_np & mask_np
-    tgt_view = memoryview(tgt_text)
     tgt_len = len(tgt_text)
+    limit = tgt_len - window
+    if tgt_np_full is None:
+        tgt_np_full = np.frombuffer(tgt_text, dtype=np.uint8)
+    if arange_w is None:
+        arange_w = np.arange(window, dtype=np.intp)
+    cands_arr = np.asarray(cands, dtype=np.intp)
+    valid = cands_arr[cands_arr <= limit]
+    if valid.size == 0:
+        return None
+    # Process in chunks to cap peak temporary RAM even for huge buckets while
+    # early-exiting as soon as ambiguity (>=2 hits) is observed.
     found = -1
-    for c in cands:
-        if c + window > tgt_len:
-            continue
-        tgt_np = np.frombuffer(tgt_view, dtype=np.uint8, count=window, offset=c)
-        if ((tgt_np & mask_np) == sig_masked).all():
+    chunk_size = 4096
+    for start in range(0, valid.size, chunk_size):
+        chunk = valid[start:start + chunk_size]
+        rows = tgt_np_full[chunk[:, None] + arange_w]
+        hits = np.flatnonzero(np.all((rows & mask_np) == sig_masked, axis=1))
+        if hits.size > 1:
+            return None
+        if hits.size == 1:
             if found >= 0:
-                return None  # ambiguous
-            found = c
+                return None
+            found = int(chunk[int(hits[0])])
     return found if found >= 0 else None
 
 
@@ -200,6 +239,12 @@ def port_symbols(src_rvas, src_text_rva, src_text,
              'ambiguous_or_zero': 0, 'not_function_boundary': 0,
              'crosses_function_boundary': 0, 'target_conflict': 0}
     src_text_len = len(src_text)
+    tgt_np_full = None
+    arange_w = None
+    if masked:
+        import numpy as np
+        tgt_np_full = np.frombuffer(tgt_text, dtype=np.uint8)
+        arange_w = np.arange(window, dtype=np.intp)
     processed = 0
     total = len(src_rvas)
     for name, rva in src_rvas:
@@ -229,7 +274,9 @@ def port_symbols(src_rvas, src_text_rva, src_text,
                     src_text, off, window=window, pointer_size=pointer_size)
                 if src_sig_cache is not None:
                     src_sig_cache[rva] = (src_sig, src_mask)
-            tgt_off = _unique_match_masked(src_sig, src_mask, window, tgt_text, tgt_idx, prefix_k)
+            tgt_off = _unique_match_masked(
+                src_sig, src_mask, window, tgt_text, tgt_idx, prefix_k,
+                tgt_np_full=tgt_np_full, arange_w=arange_w)
             if tgt_off is None:
                 prefix = bytes(src_sig[:prefix_k])
                 if any(b == 0 for b in src_mask[:prefix_k]) or prefix not in tgt_idx:

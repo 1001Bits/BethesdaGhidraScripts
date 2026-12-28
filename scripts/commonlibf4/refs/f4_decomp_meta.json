@@ -1,0 +1,102 @@
+{
+  "commit": "3a69ff05057d20471ef0bd81cc7dba98ae47e6a1",
+  "counts": {
+    "og_total_bounds": 269826,
+    "pdb_staging_funcs": 7593,
+    "pdb_staging_labels": 2215,
+    "third_party_funcs": 1073,
+    "tier1_funcs": 12651,
+    "tier1_labels": 1133
+  },
+  "image_base": "0x140000000",
+  "image_check": {
+    "need": 15,
+    "probes": [
+      {
+        "address": "0x14002b110",
+        "sha256": "50404adcf0552582a06562cdd0da2fd10fa72c2b37132a0a0ec1dcb35536508a",
+        "size": 365
+      },
+      {
+        "address": "0x1402ebd00",
+        "sha256": "87967b6b6365b20ddf4db1eae9ef541f92e9c116dafa66fbc723af9d0ed50a33",
+        "size": 212
+      },
+      {
+        "address": "0x140357890",
+        "sha256": "46a1d6a189f1ac7c9072613fca88e6ec3c1c359f701c0e15f98c1481ffcfd180",
+        "size": 251
+      },
+      {
+        "address": "0x140695b50",
+        "sha256": "7ef24415d6d8e41832090f0030fa2eea119eec12103427f7dc2aafc87ce4fe5d",
+        "size": 293
+      },
+      {
+        "address": "0x140758c40",
+        "sha256": "7f25088e42414488ef15b93ee30f638c6687e22a2c1643f278511477e2031087",
+        "size": 201
+      },
+      {
+        "address": "0x1407993c0",
+        "sha256": "83960d894aeb79edd1c6da59d2c80ed38408823b29f554b5ae117dae3b2affbf",
+        "size": 211
+      },
+      {
+        "address": "0x140c26c40",
+        "sha256": "7a7308e472aeaeab2728762f510f3bde6ef0f9b86ee67b43c6960aabc1728a77",
+        "size": 548
+      },
+      {
+        "address": "0x140e495d0",
+        "sha256": "e7aea4c0f1b83de7924a49b54c5de5bb80e29073f037b388f5998d532e98cc9c",
+        "size": 430
+      },
+      {
+        "address": "0x140ee3230",
+        "sha256": "a05b3489e16306f22a107eb7b5d087e081c5b1c6d1bc9cfd6dc5eed9795e752a",
+        "size": 216
+      },
+      {
+        "address": "0x140ef6620",
+        "sha256": "2c8e747f6375b88ea2e294737486651a7e3ad7ee56d5c483f8c7c31feea90775",
+        "size": 405
+      },
+      {
+        "address": "0x140f5be50",
+        "sha256": "1c2300aa9370702b0f10a38626daac17406317491a210a34c00ff496c5e52bd1",
+        "size": 271
+      },
+      {
+        "address": "0x141635860",
+        "sha256": "d6bc4385c07278fd95754e7922505993736e6f312b463c6e1e539c7396e09d5c",
+        "size": 273
+      },
+      {
+        "address": "0x141a7aa50",
+        "sha256": "13cb5bff74a3381189e38fc64d0b985a37e65b84a5007f02530f8ebcb99914b8",
+        "size": 256
+      },
+      {
+        "address": "0x1422441e0",
+        "sha256": "f87c03863d44257a99df48405b9e287d5af2c42a8236498886c7987c05a2581c",
+        "size": 282
+      },
+      {
+        "address": "0x1428ea3d0",
+        "sha256": "201ea97b84263528ed5c6b36186dc058dc6b9ca376b8bc01a788266e2da03194",
+        "size": 228
+      },
+      {
+        "address": "0x142968210",
+        "sha256": "1eead20a966a4216b7fa642067b390ff33974861facf985e4183a279610b4bf9",
+        "size": 346
+      }
+    ],
+    "target": "Fallout 4 PC 1.10.163 (plain code)"
+  },
+  "license": "CC0-1.0",
+  "schema": 1,
+  "source": "https://github.com/momusdigital/f4_decomp",
+  "target": "Fallout 4 PC 1.10.163"
+}

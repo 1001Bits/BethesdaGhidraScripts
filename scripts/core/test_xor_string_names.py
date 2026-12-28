@@ -100,3 +100,10 @@ def test_fragments_count_for_their_function():
     found = {0x1000: [(0x1010, {"r9": "FooBarBazQuux_lua"})], 0x5000: [(0x5010, {"r9": "FooBarBazQuux_lua"})]}
     rows, _stats = xsn.attribute(image, found)
     assert [(rva, name) for rva, name, _k, _e in rows] == [(0x1000, "FooBarBazQuux_lua")]
+
+
+def test_image_read_rejects_section_overflow_and_replay_handles_unmapped():
+    image = xsn.Image(b"\x90" * 16, 0x140000000, [(".text", 0x1000, 8, 0, 0x60000020)], [])
+    assert image.read(0x1000, 8) == b"\x90" * 8
+    assert image.read(0x1004, 8) is None
+    assert xsn.Replay(image).run(0x9000, 0x9010, [0x9004]) == {}

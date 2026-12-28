@@ -83,11 +83,11 @@ def analyze(program, program_path, monitor, *, candidates=(), force=False,
     tx = program.startTransaction("auto-analysis")
     commit = False
     try:
-        mgr.initializeOptions()
         if analysis_options is not None:
             options = program.getOptions(analysis_options)
             for name, enabled in ANALYSIS_POLICY:
                 options.setBoolean(name, enabled)
+        mgr.initializeOptions()
         # reAnalyzeAll(null) schedules every analyzer over all memory;
         # startAnalysis blocks until the queue drains.
         mgr.reAnalyzeAll(None)
@@ -108,10 +108,12 @@ def analyze(program, program_path, monitor, *, candidates=(), force=False,
 
 
 def main():
+    from ghidra_project import default_projects_dir
+    from runtime_guard import start_pyghidra
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--project-dir',  default="C:/GhidraProjects")
+    ap.add_argument('--project-dir',  default=str(default_projects_dir()))
     ap.add_argument('--project-name', default="Combined")
-    ap.add_argument('--program-path', default="/Starfield/Starfield 1.16.236")
+    ap.add_argument('--program-path', default="/Starfield/Starfield 1.16.244")
     ap.add_argument('--target-pe', action='append', default=[], metavar='PATH',
                     help="candidate backing executable (repeatable); used when "
                          "the recorded import path is gone")
@@ -121,12 +123,7 @@ def main():
     ap.add_argument('--max-heap', help="JVM heap for the run, e.g. 8g")
     args = ap.parse_args()
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    if args.max_heap:
-        launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.app.plugin.core.analysis import AutoAnalysisManager
     from ghidra.program.model.listing import Program

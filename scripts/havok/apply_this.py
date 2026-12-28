@@ -28,7 +28,7 @@ _BGS_CORE_DIR = Path(__file__).resolve().parent.parent / "core"
 if str(_BGS_CORE_DIR) not in sys.path:
     sys.path.append(str(_BGS_CORE_DIR))
 from ghidra_project import open_program, open_user_project  # noqa: E402
-LEAD_RE = re.compile(r'^((?:hk|bhk)[A-Za-z0-9_]+)::')
+LEAD_RE = re.compile(r'^(?:RE::)?((?:hk|bhk)[A-Za-z0-9_]+)::')
 OVERRIDE = {'void *', 'pointer', 'undefined8 *', 'undefined4 *',
             'undefined', 'undefined *', 'void'}
 
@@ -118,9 +118,9 @@ def run(program, dry_run, monitor):
     tx = None if dry_run else program.startTransaction("havok: this-typing")
     commit = False
     try:
-        # pass 1: function names <class>::method / <class>_method (F4/Skyrim)
+        # pass 1: function names <class>::method (F4/Skyrim)
         for f in fm.getFunctions(True):
-            m = LEAD_RE.match(f.getName())
+            m = LEAD_RE.match(f.getName(True))
             if not m or m.group(1) not in hk:
                 continue
             matched += 1
@@ -182,9 +182,8 @@ def main():
     ap.add_argument('--program-path', required=True)
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args()
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

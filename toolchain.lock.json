@@ -10,18 +10,18 @@
     "version": "0.3"
   },
   "ghidra": {
-    "asset": "ghidra_12.2_PUBLIC_20261016.zip",
-    "release_tag": "Ghidra_12.2_build",
-    "sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
-    "version": "12.2"
+    "asset": "ghidra_12.1.4_PUBLIC_20260921.zip",
+    "release_tag": "Ghidra_12.1.4_build",
+    "sha256": "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db",
+    "version": "12.1.4"
   },
   "llvm": {
-    "release_tag": "llvmorg-20.1.8",
-    "version": "20.1.8",
-    "windows_aarch64_asset": "clang+llvm-20.1.8-aarch64-pc-windows-msvc.tar.xz",
-    "windows_aarch64_sha256": "0df3e81e8fe26370dd2b60b9e009d81cd130d3fdc41b257434aa663c5d9f0c13",
-    "windows_x86_64_asset": "clang+llvm-20.1.8-x86_64-pc-windows-msvc.tar.xz",
-    "windows_x86_64_sha256": "f229769f11d6a6edc8ada599c0cda964b7dee6ab1a08c6cf9dd7f513e85b107f"
+    "release_tag": "llvmorg-23.1.7",
+    "version": "23.1.7",
+    "windows_aarch64_asset": "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar.xz",
+    "windows_aarch64_sha256": "68c706884a3f12f1946affcb70f1b35563324a35c0a1c4b8daf1d50f2cb8fd9c",
+    "windows_x86_64_asset": "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz",
+    "windows_x86_64_sha256": "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0"
   },
   "python": {
     "architecture": "64-bit",

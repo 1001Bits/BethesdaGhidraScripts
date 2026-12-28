@@ -9,7 +9,8 @@ the executable has the same bytes except for the relocated fields.
 For every function in the given libraries (``.lib`` or ``.obj`` files, or
 ``.zip`` archives holding them) the relocated bytes are masked, and a linker
 ``.pdata`` function of the PE with the same length and the same unmasked bytes
-is looked for.  A match is kept only when it is unique both ways: one PE
+is looked for.  A function's length runs over the chained ``.pdata`` fragments
+that directly follow it (MSVC splits shrink-wrapped functions that way).  A match is kept only when it is unique both ways: one PE
 function for the library body and one name for the PE function.  Bodies with
 fewer than ``--min-bytes`` bytes that are not relocated match too much and are
 ignored.  Leaf functions have no ``.pdata`` entry; ``--starts`` adds
@@ -25,9 +26,12 @@ the executable was linked with.
 from __future__ import annotations
 
 import argparse
+import bisect
 import collections
 import fnmatch
 import hashlib
+import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -47,7 +51,20 @@ RELOC_SIZE = {1: 8, 2: 4, 3: 4, 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 0xA: 2, 0xB:
               0xC: 1, 0xD: 4, 0xE: 4, 0x10: 4}
 CALLING_CONVENTIONS = ("__cdecl", "__stdcall", "__fastcall", "__thiscall", "__vectorcall",
                        "__clrcall")
-UNDNAME = REPO / "tools" / "llvm" / "bin" / "llvm-undname.exe"
+UNDNAME = REPO / "tools" / "llvm" / "bin" / (
+    "llvm-undname.exe" if os.name == "nt" else "llvm-undname")
+
+
+def _resolve_undname(undname):
+    candidate = Path(undname)
+    if candidate.is_file():
+        return str(candidate)
+    found = shutil.which(candidate.name)
+    if found:
+        return found
+    raise FileNotFoundError(
+        "llvm-undname not found at {} or on PATH; run `python run.py setup` "
+        "to install the pinned LLVM toolchain.".format(candidate))
 
 
 class LibFunction:
@@ -97,13 +114,13 @@ def object_functions(data):
         if version < 2 or data[12:28] != BIGOBJ_CLASS_ID or machine != IMAGE_FILE_MACHINE_AMD64:
             return                                    # import, LTCG or other anonymous object
         nsections, symtab, nsymbols = struct.unpack_from("<III", data, 44)
-        section_table, sym_size, sec_fmt = 56, 20, "<8sIhHBB"
+        section_table, sym_size = 56, 20
     else:
         machine, nsections, _ts, symtab, nsymbols, opt_size, _ch = struct.unpack_from(
             "<HHIIIHH", data, 0)
         if machine != IMAGE_FILE_MACHINE_AMD64:
             return
-        section_table, sym_size, sec_fmt = 20 + opt_size, 18, None
+        section_table, sym_size = 20 + opt_size, 18
     strings = symtab + nsymbols * sym_size
 
     def symbol_name(raw):
@@ -152,11 +169,21 @@ def object_functions(data):
         for r in range(nrelocs):
             at, _sym, rtype = struct.unpack_from("<IIH", data, reloc_ptr + r * 10)
             masked.update(range(at, at + RELOC_SIZE.get(rtype, 0)))
-        entries = sorted(set(entries))
-        for k, (start, name) in enumerate(entries):
-            end = entries[k + 1][0] if k + 1 < len(entries) else raw_size
-            if end > start:
-                yield name, body[start:end], {m - start for m in masked if start <= m < end}
+        masked_sorted = sorted(masked)
+        by_start = collections.defaultdict(list)
+        for start, name in sorted(set(entries)):
+            by_start[start].append(name)
+        starts = sorted(by_start)
+        for k, start in enumerate(starts):
+            end = starts[k + 1] if k + 1 < len(starts) else raw_size
+            if end <= start:
+                continue
+            lo_idx = bisect.bisect_left(masked_sorted, start)
+            hi_idx = bisect.bisect_left(masked_sorted, end)
+            rel_masked = {m - start for m in masked_sorted[lo_idx:hi_idx]}
+            chunk = body[start:end]
+            for name in by_start[start]:
+                yield name, chunk, rel_masked
 
 
 def masked_key(code, offsets):
@@ -223,19 +250,49 @@ def pe_functions(path, extra_starts=()):
                 return data[raw_ptr + rva - va:raw_ptr + rva - va + size]
         return None
 
-    functions = {}
+    entries = []
     table = read(exc_rva, exc_size) or b""
     for off in range(0, len(table) - 11, 12):
         begin, end, unwind = struct.unpack_from("<III", table, off)
         if not begin or end <= begin or unwind & 1:
             continue
-        info = read(unwind, 1)
-        if info and (info[0] >> 3) & 4:
-            continue                                  # chained fragment, not a start
-        functions[begin] = end - begin
+        parent = None
+        info = read(unwind, 4)
+        if info and (info[0] >> 3) & 4:               # UNW_FLAG_CHAININFO: a fragment
+            codes = info[2]
+            chained = read(unwind + 4 + 2 * (codes + (codes & 1)), 4)
+            parent = struct.unpack("<I", chained)[0] if chained else 0
+        entries.append((begin, end, parent))
+    functions = function_extents(entries)
     for rva, size in extra_starts:
         functions.setdefault(rva, size)
     return sha256, read, sorted(functions.items())
+
+
+def function_extents(entries):
+    """``{start: size}`` of the functions in ``.pdata`` entries ``(begin, end, parent)``.
+
+    A fragment (``parent`` = the entry it chains to) is not a start.  MSVC's
+    shrink-wrapping splits a function into a primary entry and chained
+    fragments that follow it directly, so a fragment beginning where its
+    function ends so far extends that function; a fragment elsewhere (cold
+    code) does not."""
+    parent = {begin: up for begin, _end, up in entries if up is not None}
+    ends = {begin: end for begin, end, up in entries if up is None}
+
+    def root(begin):
+        seen = set()
+        while begin in parent and begin not in seen:
+            seen.add(begin)
+            begin = parent[begin]
+        return begin
+
+    for begin, end, up in sorted(entries):
+        if up is not None:
+            start = root(begin)
+            if ends.get(start) == begin:
+                ends[start] = end
+    return {begin: end - begin for begin, end in ends.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +327,8 @@ def match(lib_functions, pe_list, read, max_copies=1):
             stats["ambiguous-name"] += 1
             continue
         f = found[0]
-        if len(seen_by_body[(f.size, f.mask, f.key)]) > max_copies:
+        if any(len(seen_by_body[(cand.size, cand.mask, cand.key)]) > max_copies
+               for cand in found):
             stats["ambiguous-body"] += 1
             continue
         names[rva] = (f.name, f)
@@ -315,10 +373,14 @@ def demangle(names, undname=UNDNAME):
     out = {name: name for name in names if not name.startswith("?")}
     decorated = sorted(name for name in names if name.startswith("?"))
     if decorated:
+        tool = _resolve_undname(undname)
         # llvm-undname echoes each input line, then prints its demangling (errors
         # go to stderr), then a blank line.
-        result = subprocess.run([str(undname)], input="\n".join(decorated) + "\n",
+        result = subprocess.run([tool], input="\n".join(decorated) + "\n",
                                 capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError("llvm-undname failed (rc={}): {}".format(
+                result.returncode, (result.stderr or result.stdout).strip()[:300]))
         wanted, current = set(decorated), None
         for line in result.stdout.splitlines():
             text = line.strip()

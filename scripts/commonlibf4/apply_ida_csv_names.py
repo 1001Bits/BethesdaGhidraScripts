@@ -296,9 +296,8 @@ def main():
     rows = parse_csv(args.csv_file, args.version, args.max)
     print("parsed %d %s names from CSV" % (len(rows), args.version.upper()))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.program.model.symbol import SourceType
     import java.lang
@@ -377,6 +376,10 @@ def main():
                         if func is None:
                             st["no_func"] += 1
                             continue
+                    if (func.getSymbol().getSource() == SourceType.USER_DEFINED
+                            and not func.getName().startswith(_PLACEHOLDER)):
+                        st["skip_named"] += 1
+                        continue
                     if (not args.overwrite and
                             not func.getName().startswith(_PLACEHOLDER)):
                         st["skip_named"] += 1

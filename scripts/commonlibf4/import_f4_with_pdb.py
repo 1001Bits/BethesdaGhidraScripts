@@ -41,7 +41,7 @@ for path in (CORE_DIR, SCRIPTS_DIR):
         sys.path.insert(0, str(path))
 
 from binary_identity import inspect_pe, verify_ghidra_program  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pdb_identity import read_pe_codeview  # noqa: E402
 from pdb_msf import read_pdb_identity_native  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
@@ -113,7 +113,7 @@ def main():
     ap.add_argument("--source", required=True, type=Path)
     ap.add_argument("--pdb", required=True, type=Path)
     ap.add_argument("--program-path", required=True)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--heap", default="10g", help="JVM -Xmx (default 10g)")
     ap.add_argument("--force-reanalyze", action="store_true")
@@ -129,11 +129,8 @@ def main():
         source.name, expected["sha256"][:12], pdb.name, identity["guid"],
         identity["age"]))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import import_combined_runtime as runtime
 

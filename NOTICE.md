@@ -175,6 +175,20 @@ plugin source itself is not redistributed here. Because this data derives from
 a GPL-3.0 source, it is one of the components that make the aggregate bundle
 GPL-3.0 (see top-level `LICENSE`).
 
+### Fallout 4 & Fallout: New Vegas decompilation symbol/layout corpora (`momusdigital/f4_decomp`, `momusdigital/fnv_decomp`)
+
+- Upstream: <https://github.com/momusdigital/f4_decomp> and
+  <https://github.com/momusdigital/fnv_decomp>
+- License: **CC0-1.0 Universal (Public Domain)**
+- Contributors: f4decomp.com / fnvdecomp.com community contributors.
+
+Compact CC0-1.0 symbol, prototype, function-boundary, third-party library
+range, and verified struct/header-path tables extracted from these source
+reconstructions live under `scripts/commonlibf4/refs/f4_decomp_*` and
+`scripts/commonlibnvse/refs/fnv_decomp_*` (strictly filtered to clean global
+symbols and PDB/RTTI-attributed staging entries). No game binaries, assets,
+or copyrighted Microsoft/Bethesda files are redistributed.
+
 ### Fallout 4 community symbol PDBs — provenance under review
 
 - A prior strict-subset corpus was attributed to **Perchik71**. The newer
@@ -269,8 +283,9 @@ data, please open an issue on
   generate public-symbol PDBs from exported symbols. Pinned by
   `toolchain.lock.json` (v0.3, commit `2d84f49`). Not redistributed in the
   source bundle; only its generated PDB output feeds downstream tooling.
-- **JDK 25** (GPL v2 with Classpath Exception, when using OpenJDK
-  distributions) — installed by the user manually if not present.
+- **JDK 21** (GPL v2 with Classpath Exception, when using OpenJDK
+  distributions; **JDK 25** when running on Ghidra 12.2+) — installed by the
+  user manually if not present.
 
 These are fetched into local working directories (`tools/`,
 `C:\Development\LLVM\`, etc.) and are not redistributed in the source

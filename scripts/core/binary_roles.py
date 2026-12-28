@@ -1092,17 +1092,26 @@ def table_path(sha256: str, out_dir: str = TABLE_DIR) -> str:
 
 def write_table(path: str, sha256: str, roles: Sequence[Role],
                 generator: str = GENERATOR) -> None:
-    """Write a ``bgs-name-table v1`` CSV (UTF-8, LF)."""
+    """Write a ``bgs-name-table v1`` CSV (UTF-8, LF), atomically."""
     if not re.match(r'[0-9a-f]{64}\Z', sha256 or ''):
         raise ValueError('exe_sha256 must be 64 lowercase hex digits')
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, 'w', encoding='utf-8', newline='') as handle:
-        handle.write('{}\n# exe_sha256={}\n# source={}\n# generator={}\n'.format(
-            MAGIC, sha256, SOURCE, generator))
-        writer = csv.writer(handle, lineterminator='\n')
-        writer.writerow(['rva', 'name', 'kind', 'evidence'])
-        for role in sorted(roles):
-            writer.writerow(['0x{:08X}'.format(role.rva), role.name, 'func', role.evidence])
+    import tempfile
+    parent = os.path.dirname(os.path.abspath(path)) or '.'
+    os.makedirs(parent, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=os.path.basename(path) + '.',
+                                suffix='.tmp', dir=parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='') as handle:
+            handle.write('{}\n# exe_sha256={}\n# source={}\n# generator={}\n'.format(
+                MAGIC, sha256, SOURCE, generator))
+            writer = csv.writer(handle, lineterminator='\n')
+            writer.writerow(['rva', 'name', 'kind', 'evidence'])
+            for role in sorted(roles):
+                writer.writerow(['0x{:08X}'.format(role.rva), role.name, 'func', role.evidence])
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
 
 
 # ---------------------------------------------------------------------------

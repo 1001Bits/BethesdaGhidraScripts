@@ -160,12 +160,17 @@ def run():
     plan = [(ep, name) for ep, name in plan if name not in taken]
     owned |= taken
 
-    applied = errors = 0
+    applied = errors = skipped_user = 0
+    had_parent_transaction = (
+        APPLY and cp.getCurrentTransactionInfo() is not None)
     tx = cp.startTransaction('string-anchored rename') if APPLY else None
     success = False
     try:
         for ep, name in plan:
             f = by_func[ep][0]
+            if f.getSymbol().getSource() == SourceType.USER_DEFINED:
+                skipped_user += 1
+                continue
             parts = name.split('::')
             if APPLY:
                 try:
@@ -173,12 +178,19 @@ def run():
                     f.getSymbol().setNameAndNamespace(
                         parts[-1], ns, SourceType.ANALYSIS)
                     applied += 1
-                except Exception:
+                except Exception as exc:
                     errors += 1
+                    if errors <= 10:
+                        print('  WARN rename failed at 0x%X (%s): %s' % (ep, name, exc))
+        if APPLY and errors and not applied:
+            raise RuntimeError(
+                'string-anchored rename failed on all %d attempted function(s)' % errors)
         success = True
     finally:
         if tx is not None:
-            cp.endTransaction(tx, success)
+            committed = bool(cp.endTransaction(tx, success))
+            if success and not had_parent_transaction and not committed:
+                raise RuntimeError('string-anchored rename transaction did not commit')
 
     print('string-anchored rename (%s): %s'
           % (cp.getName(), 'APPLIED' if APPLY else 'DRY-RUN'))

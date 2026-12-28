@@ -61,7 +61,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from apply_name_table import evidence_path  # noqa: E402
 from fix_false_noreturn import RangeIndex  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from merge_split_functions import (FUNCLET_RE, body_ranges, gap_problem, iterate,  # noqa: E402
                                    read_bytes, read_ranges)
 from pyghidra_result import end_outer_transaction  # noqa: E402
@@ -458,7 +458,7 @@ def main():
                     help="an evenly spaced sample of N targets, for a quick look (0: all)")
     ap.add_argument("--decompile-timeout", type=int, default=60,
                     help="seconds per decompiled function (default %(default)s, the analyzer's)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/switch_tables")
     ap.add_argument("--time-limit", type=float, default=60,
@@ -477,11 +477,8 @@ def main():
             args.merge_evidence).name) if parents is not None else "computed from the ranges"))
     deadline = Deadline(args.time_limit)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

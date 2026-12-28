@@ -59,7 +59,7 @@ from binary_identity import (_program_executable_path, inspect_pe,  # noqa: E402
                              verify_ghidra_program)
 from evidence_identity import (EvidenceIdentityError,  # noqa: E402
                                read_binding, validate_evidence)
-from ghidra_project import (find_program, open_program,  # noqa: E402
+from ghidra_project import (default_projects_dir, find_program, open_program,  # noqa: E402
                             open_user_project)
 from pyghidra_result import end_outer_transaction  # noqa: E402
 
@@ -295,7 +295,7 @@ def verify_bound_program(program, csv_path, binding, target_pe=None):
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--csv", required=True)
@@ -314,9 +314,8 @@ def main():
     mode = "applied" if args.apply else "dryrun"
     report = ledger_path(args.csv, mode, args.ledger_dir)
     report.parent.mkdir(parents=True, exist_ok=True)
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

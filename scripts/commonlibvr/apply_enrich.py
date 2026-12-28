@@ -67,6 +67,8 @@ DRY_RUN = os.environ.get('CLVR_APPLY', 'dry').lower() != 'go'
 APPLY_EXCLUDE = set(
     n.strip() for n in os.environ.get('CLVR_APPLY_EXCLUDE', '').split(',') if n.strip())
 APPLY_MAX = int(os.environ.get('CLVR_APPLY_MAX', '0') or 0)
+APPLY_ONLY = set(
+    n.strip() for n in os.environ.get('CLVR_APPLY_ONLY', '').split(',') if n.strip()) or None
 APPLY_PRIORITIZE = os.environ.get('CLVR_APPLY_PRIORITIZE', '/types.h')
 
 # Pure planning logic (no Ghidra deps) loaded by path so it works under MCP exec.
@@ -96,7 +98,7 @@ def _load_generated_ns():
     which are inert while no target is bound.
     """
     require_current_importer(IMPORT_PATH)
-    with open(IMPORT_PATH, 'r') as f:
+    with open(IMPORT_PATH, 'r', encoding='utf-8') as f:
         text = f.read()
     cut = text.rfind('\nrun()')
     if cut < 0:
@@ -136,7 +138,9 @@ def _load_classifier():
     cns = dict(globals())
     cns.update(_ghidra_globals())
     cns['AUTORUN'] = False
-    exec(compile(open(CONFLICT_REPORT).read(), CONFLICT_REPORT, 'exec'), cns)
+    with open(CONFLICT_REPORT, encoding='utf-8') as fh:
+        code = fh.read()
+    exec(compile(code, CONFLICT_REPORT, 'exec'), cns)
     return cns
 
 
@@ -185,7 +189,7 @@ def run():
 
     # ---- always: write the plan CSV + summary (no program writes here) ----
     try:
-        with open(PLAN_CSV, 'w') as out:
+        with open(PLAN_CSV, 'w', encoding='utf-8', newline='') as out:
             out.write('name,status,action,gen_size,existing_size,existing_category\n')
             for p in plan:
                 out.write(','.join('' if x is None else str(x) for x in p) + '\n')
@@ -214,13 +218,26 @@ def run():
     # ---- batching/exclude gate: decide which write-actioned structs actually get
     # applied THIS call, without altering the full plan/summary computed above ----
     write_allowed = apply_plan.select_write_targets(
-        plan, APPLY_EXCLUDE, APPLY_MAX, prioritize_category=APPLY_PRIORITIZE or None)
-    if APPLY_EXCLUDE or APPLY_MAX:
+        plan, APPLY_EXCLUDE, APPLY_MAX,
+        prioritize_category=APPLY_PRIORITIZE or None,
+        only_names=APPLY_ONLY)
+    if APPLY_EXCLUDE or APPLY_MAX or APPLY_ONLY:
         n_write_total = sum(1 for p in plan if p[2] in ('CREATE', 'FILL', 'REPLACE'))
-        print('\nBatch gate: {} write-actioned structs total, excluding {}, '
+        print('\nBatch gate: {} write-actioned structs total, excluding {}, only {}, '
               'applying {} this call (CLVR_APPLY_MAX={})'.format(
                   n_write_total, sorted(APPLY_EXCLUDE) or '(none)',
+                  sorted(APPLY_ONLY) if APPLY_ONLY else '(all)',
                   len(write_allowed), APPLY_MAX or 'unlimited'))
+        if APPLY_ONLY:
+            unmatched = APPLY_ONLY - {p[0] for p in plan}
+            if unmatched:
+                print('  WARNING: CLVR_APPLY_ONLY names not found in the generated '
+                      'plan: {}'.format(sorted(unmatched)))
+            not_writable = (APPLY_ONLY & {p[0] for p in plan}) - write_allowed
+            if not_writable:
+                statuses = {p[0]: p[1] for p in plan}
+                print('  NOTE: requested but not write-actioned: {}'.format(
+                    {n: statuses[n] for n in sorted(not_writable)}))
 
     def classify(st, live, _real_classify=classify):
         c = _real_classify(st, live)
@@ -289,10 +306,13 @@ def run():
         EnumDataType = gns['EnumDataType']
         import ghidra.program.model.data as _D
         live_enum = {}
+        live_enum_qualified = {}
         for d in dtm.getAllDataTypes():
             if isinstance(d, _D.Enum):
                 live_enum.setdefault(apply_plan.enum_parent_key(
                     d.getCategoryPath().getPath(), d.getName()), d)
+                if '::' in d.getName():
+                    live_enum_qualified.setdefault(d.getName(), d)
 
         def _register_enum(ename, ecat, dt):
             created[ename] = dt
@@ -305,6 +325,8 @@ def run():
         for en in ENUMS:
             ename, esize, ecat, evals = en
             ex = live_enum.get(apply_plan.enum_parent_key(ecat, ename))
+            if ex is None and '::' in ename:
+                ex = live_enum_qualified.get(ename)
             ex_size = ex.getLength() if ex is not None else None
             ex_names = list(ex.getNames()) if ex is not None else []
             action, add_vals = apply_plan.classify_enum(esize, evals, ex_size, ex_names)
@@ -594,11 +616,27 @@ def _safe_eol_comment(cu, text):
     clobbering an existing (possibly manual) comment."""
     if cu is None:
         return
-    existing = cu.getComment(0)
+    try:
+        from ghidra.program.model.listing import CommentType
+        eol_comment = CommentType.EOL
+    except ImportError:
+        eol_comment = 0
+    existing = cu.getComment(eol_comment)
     if not existing:
-        cu.setComment(0, text)
+        cu.setComment(eol_comment, text)
     elif text.split('\n')[0] not in existing:
-        cu.setComment(0, text + '\n' + existing)
+        cu.setComment(eol_comment, text + '\n' + existing)
+
+
+def _set_name_verified(f, name, source):
+    """f.setName(name, source) with read-back check for silent Ghidra mangling."""
+    f.setName(name, source)
+    actual = f.getName()
+    if actual != name:
+        print('WARNING: setName mismatch at {}: requested {!r}, got {!r}'.format(
+            f.getEntryPoint(), name, actual))
+        return False
+    return True
 
 
 def run_symbols():
@@ -618,6 +656,9 @@ def run_symbols():
         fallback symbol passes.
     """
     from ghidra.program.model.symbol import SourceType
+    SYMBOLS_ONLY = set(
+        n.strip() for n in os.environ.get('CLVR_SYMBOLS_ONLY', '').split(',')
+        if n.strip()) or None
     gns = _load_generated_ns()       # target preflight already passed
     dtm = gns['dtm']
     created = gns['created']
@@ -660,11 +701,21 @@ def run_symbols():
             return 'REL::ID(%d)' % ai
         return None
 
+    if SYMBOLS_ONLY:
+        matched_names = {s['n'] for s in SYMBOLS} & SYMBOLS_ONLY
+        unmatched = SYMBOLS_ONLY - matched_names
+        print('CLVR_SYMBOLS_ONLY: {} of {} requested names found in SYMBOLS'.format(
+            len(matched_names), len(SYMBOLS_ONLY)))
+        if unmatched:
+            print('  WARNING: not found in CommonLib SYMBOLS: {}'.format(sorted(unmatched)))
+
     tx = cp.startTransaction('CommonLibVR symbol/vtable improve')
     labeled = named = made = sigd = 0
     success = False
     try:
         for s in SYMBOLS:
+            if SYMBOLS_ONLY is not None and s['n'] not in SYMBOLS_ONLY:
+                continue
             off = s.get(vkey)
             if not off:
                 continue
@@ -692,7 +743,20 @@ def run_symbols():
                     continue
                 cur = f.getName()
                 if cur.startswith('FUN_') or cur.startswith('sub_'):
-                    f.setName(nm, SourceType.IMPORTED)
+                    parts = [p for p in nm.split('::') if p] if '::' in nm else []
+                    if len(parts) > 1 and hasattr(cp, 'getGlobalNamespace'):
+                        ns = cp.getGlobalNamespace()
+                        for part in parts[:-1]:
+                            existing_ns = stt.getNamespace(part, ns)
+                            ns = (existing_ns if existing_ns is not None else
+                                  stt.createNameSpace(ns, part, SourceType.IMPORTED))
+                        f.getSymbol().setNameAndNamespace(
+                            parts[-1], ns, SourceType.IMPORTED)
+                        if f.getName() != parts[-1]:
+                            print('WARNING: setName mismatch at {}: requested {!r}, got {!r}'.format(
+                                f.getEntryPoint(), parts[-1], f.getName()))
+                    else:
+                        _set_name_verified(f, nm, SourceType.IMPORTED)
                     named += 1
                 rc = relid(s)
                 if rc:
@@ -705,8 +769,11 @@ def run_symbols():
                     except Exception:
                         pass
         print('Symbols: labeled %d, named %d, created %d, signatures %d' % (labeled, named, made, sigd))
-        gns['_import_vtable_names']()       # enrich-safe: names vfuncs at vtable slots
-        gns['_import_fallback_symbols']()   # enrich-safe: FUN_/sub_ only
+        if not SYMBOLS_ONLY:
+            gns['_import_vtable_names']()       # enrich-safe: names vfuncs at vtable slots
+            gns['_import_fallback_symbols']()   # enrich-safe: FUN_/sub_ only
+        else:
+            print('CLVR_SYMBOLS_ONLY set: skipping bulk vtable-name + fallback-symbol passes.')
         success = True
     finally:
         cp.endTransaction(tx, success)
@@ -748,10 +815,14 @@ def _snapshot_sig(f):
 def _restore_sig(addr, snap, cp):
     from ghidra.app.cmd.function import (
         ApplyFunctionSignatureCmd, FunctionRenameOption)
+    from ghidra.program.model.data import DataTypeConflictHandler
     fdef, src = snap
-    ApplyFunctionSignatureCmd(
+    ok = ApplyFunctionSignatureCmd(
         addr, fdef, src, True, False, DataTypeConflictHandler.DEFAULT_HANDLER,
         FunctionRenameOption.RENAME_IF_DEFAULT).applyTo(cp)
+    if not ok:
+        raise RuntimeError(
+            'ApplyFunctionSignatureCmd failed while restoring signature at %s' % addr)
 
 
 def run_sigconflict():
@@ -858,7 +929,7 @@ def run_sigconflict():
         cp.endTransaction(tx, success)
         decomp.dispose()
 
-    with open(out_csv, 'w') as fh:
+    with open(out_csv, 'w', encoding='utf-8', newline='') as fh:
         w = csv.writer(fh)
         w.writerow(['address', 'name', 'incumbent_source',
                     'existing_score', 'candidate_score', 'winner', 'action'])
@@ -973,12 +1044,13 @@ def run_classes():
                 if target_ns is not global_ns:
                     f.setParentNamespace(target_ns)
                 try:
-                    f.setName(leaf, SourceType.ANALYSIS)
+                    _set_name_verified(f, leaf, SourceType.ANALYSIS)
                 except DuplicateNameException:
                     # leaf already taken in this namespace (overload/static) --
                     # disambiguate with the address, matching the vtable-walk style.
-                    f.setName('%s_%X' % (leaf, f.getEntryPoint().getOffset()),
-                              SourceType.ANALYSIS)
+                    _set_name_verified(
+                        f, '%s_%X' % (leaf, f.getEntryPoint().getOffset()),
+                        SourceType.ANALYSIS)
                 reparented += 1
             except Exception:
                 errors += 1
@@ -1032,7 +1104,8 @@ def run_classes():
             tn = c0.getDataType().getName()
             if '_vtbl' in tn:
                 continue   # already wired to ours
-            if not ('__VFTable' in tn or tn in ('void *', 'ulonglong', 'undefined8')):
+            if not ('__VFTable' in tn or tn.endswith('::VFTable')
+                    or tn in ('void *', 'ulonglong', 'undefined8')):
                 continue   # leave anything else alone
             if apply_go:
                 try:
@@ -1054,43 +1127,49 @@ def run_classes():
         print('   ' + s)
 
 
-def run_thiscall():
-    """Post-classes phase: normalize class members to proper `__thiscall` (delegates
-    to seed_this.py).
-
-    MUST run AFTER run_classes(): the GhidraClass<->struct association that pass
-    creates is what lets `__thiscall` auto-TYPE the `this` param. The symbols phase
-    deliberately leaves members as `__fastcall`-with-explicit-`this` (a typed `this`
-    helps the sigconflict decompile scoring, and at symbols time the class
-    association does not exist yet); this phase converts that explicit `this` to the
-    correct `__thiscall` convention and seeds a typed `this` on the non-id-bound
-    tail (vtable-walk-named / reparented functions).
-
-    Dry-run by default; set CLVR_SEED=go to apply (per seed_this.py). Decision logic
-    is in seed_plan.py (unit-tested). Reads the same CLVR_IMPORT / CLVR_SCRIPT_DIR.
-    """
-    path = os.path.join(SCRIPT_DIR, 'seed_this.py')
+def _exec_phase_script(filename):
+    path = os.path.join(SCRIPT_DIR, filename)
     g = dict(globals())
+    g.update(_ghidra_globals())
     g['__name__'] = '__main__'
-    with open(path) as fh:
+    with open(path, encoding='utf-8') as fh:
         code = fh.read()
     exec(compile(code, path, 'exec'), g)
 
 
+def run_thiscall():
+    """Post-classes phase: normalize class members to proper `__thiscall` (delegates
+    to seed_this.py)."""
+    _exec_phase_script('seed_this.py')
+
+
+def run_roles():
+    """Binary-only RTTI vtable role naming phase (delegates to apply_vtable_roles.py)."""
+    _exec_phase_script('apply_vtable_roles.py')
+
+
+def run_repair():
+    """Scrambled flat-struct repair phase (delegates to apply_struct_repair.py)."""
+    _exec_phase_script('apply_struct_repair.py')
+
+
+def run_rebase():
+    """VR flat-struct RTTI rebase phase (delegates to apply_vr_rebase.py)."""
+    _exec_phase_script('apply_vr_rebase.py')
+
+
 if __name__ == '__main__':
-    # Guards against the exact incident this comment documents: a plain
-    # `import apply_enrich` (e.g. for introspection, to reuse resolve_type/
-    # make_padding/_fill_struct) sets __name__ to the module name, not
-    # '__main__' -- so it no longer auto-executes a live run() even if a
-    # stale CLVR_APPLY=go happens to be sitting in os.environ from an
-    # earlier call in the same session. Direct execution (GUI Script
-    # Manager, `exec(open(path).read())`) still sets __name__ == '__main__'
-    # and runs normally.
     _PHASE = os.environ.get('CLVR_PHASE', 'types').lower()
     if _PHASE == 'symbols':
         run_symbols()
     elif _PHASE == 'sigconflict':
         run_sigconflict()
+    elif _PHASE == 'roles':
+        run_roles()
+    elif _PHASE == 'repair':
+        run_repair()
+    elif _PHASE == 'rebase':
+        run_rebase()
     elif _PHASE == 'classes':
         run_classes()
     elif _PHASE == 'thiscall':

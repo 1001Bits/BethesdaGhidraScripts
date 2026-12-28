@@ -144,7 +144,11 @@ def test_reviewed_legacy_filename_cannot_launder_changed_content(tmp_path):
 
 
 def test_this_typing_never_overwrites_integer_or_typed_pointer():
+    from apply_this import LEAD_RE
     assert is_safe_this_type('undefined4')
     assert is_safe_this_type('void *')
     assert not is_safe_this_type('int')
     assert not is_safe_this_type('hkWorld *')
+    assert LEAD_RE.match('hkpWorld::addEntity').group(1) == 'hkpWorld'
+    assert LEAD_RE.match('RE::bhkWorld::step').group(1) == 'bhkWorld'
+    assert LEAD_RE.match('addEntity') is None

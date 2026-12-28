@@ -91,6 +91,7 @@ def join_ids(
             stats["dropped_no_id"] += 1
             continue
         if sid in conflict_ids:
+            stats["dropped_conflict"] += 1
             continue
         prev = id_to_rva.get(sid)
         if prev is not None and prev != rva:

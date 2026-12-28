@@ -213,8 +213,18 @@ def _load_text_block(program):
 def _rename_in_program(program, ported: list[tuple[str, int]]) -> dict[str, int]:
     from ghidra.program.model.symbol import SourceType
     fm = program.getFunctionManager()
+    st = program.getSymbolTable()
     base = program.getImageBase()
     stats = {'renamed': 0, 'already_named': 0, 'no_func': 0, 'errored': 0}
+
+    def _ensure_ns(parts):
+        ns = program.getGlobalNamespace()
+        for part in parts:
+            existing = st.getNamespace(part, ns)
+            ns = existing if existing is not None else st.createNameSpace(
+                ns, part, SourceType.ANALYSIS)
+        return ns
+
     for name, rva in ported:
         try:
             addr = base.add(int(rva))
@@ -230,7 +240,13 @@ def _rename_in_program(program, ported: list[tuple[str, int]]) -> dict[str, int]
             if not (curr.startswith('FUN_') or curr.startswith('sub_')):
                 stats['already_named'] += 1
                 continue
-            f.setName(name, SourceType.ANALYSIS)
+            if '::' in name:
+                parts = [p for p in name.split('::') if p]
+                ns = _ensure_ns(parts[:-1])
+                f.getSymbol().setNameAndNamespace(
+                    parts[-1], ns, SourceType.ANALYSIS)
+            else:
+                f.setName(name, SourceType.ANALYSIS)
             stats['renamed'] += 1
         except Exception:
             # e.g. DuplicateNameException when the name exists elsewhere in
@@ -296,11 +312,8 @@ def _reconcile_pairs(pairs):
 
 
 def _section_for_rva(manifest, rva):
-    for section in manifest.get('sections', []):
-        start = int(section.get('rva', 0))
-        if start <= rva < start + int(section.get('size', 0)):
-            return section.get('name', '')
-    return ''
+    from bytesig_common import section_for_rva
+    return section_for_rva(manifest, rva)
 
 
 def _bound_script_manifest(script, program_manifest):
@@ -499,9 +512,8 @@ def main():
         print("  detached SkyrimSE PDB-public dump disabled (unbound evidence)")
     print(f"  Source name pool: {len(src_names):,} unique")
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

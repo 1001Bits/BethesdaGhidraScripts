@@ -1,0 +1,8 @@
+{
+  "address_coordinate": "NONE",
+  "evidence_sha256": "f50ba6fc597fd04c93d58e9676a82106d9625556ca61abb6269829d6790f0aeb",
+  "kind": "ctor_fields",
+  "program_name": "eso64.exe",
+  "schema": "bgs-enrichment-evidence-v2",
+  "target_sha256": "1fbfb3a3e736cd7c8bfebac56d487a817cb2570bf3900475617df3a214c45363"
+}

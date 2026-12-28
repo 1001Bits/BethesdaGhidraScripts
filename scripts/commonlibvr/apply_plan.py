@@ -27,7 +27,8 @@ ACTION = {
 }
 
 
-def select_write_targets(plan, exclude_names=None, max_writes=0, prioritize_category=None):
+def select_write_targets(plan, exclude_names=None, max_writes=0,
+                         prioritize_category=None, only_names=None):
     """Decide which write-actioned (CREATE/FILL/REPLACE) struct names should actually
     be applied this run, given a full computed `plan` (list of tuples whose first
     three elements are (name, status, action, ...) -- matches both apply_enrich.run's
@@ -45,24 +46,22 @@ def select_write_targets(plan, exclude_names=None, max_writes=0, prioritize_cate
     prioritize_category : if given (e.g. '/types.h'), write-actioned entries whose
                     existing_category (plan row index 5) equals this string are
                     selected before any others, preserving relative order within
-                    each group. A capped batch would otherwise spend its budget
-                    proportional to `plan`'s natural order -- and CommonLib's own
-                    std/fmt/REX namespaces generate a huge volume of low-value,
-                    deeply-nested template-instantiation noise (SFINAE helpers,
-                    allocator/iterator internals) that can dominate a batch and
-                    starve genuinely curated RE-relevant /types.h progress. This
-                    lets curated work drain first; low-value library-internal
-                    noise still gets applied, just after.
+                    each group.
+    only_names    : optional INCLUDE filter for single-struct spot-fixes -- still
+                    restricted to write-actioned, non-excluded entries.
 
     Returns a set of names whose action should actually be applied this call.
     """
     excluded = set(exclude_names or ())
+    only = set(only_names) if only_names else None
     eligible = []
     for entry in plan:
         name, _status, action = entry[0], entry[1], entry[2]
         if action not in ('CREATE', 'FILL', 'REPLACE'):
             continue
         if name in excluded:
+            continue
+        if only is not None and name not in only:
             continue
         eligible.append(entry)
 
@@ -246,3 +245,60 @@ def select_fill_targets(structs, classify_fn, live, create_struct, stage_struct,
         if register is not None:
             register(st, dt)
     return fill_list, staging
+
+
+def mangle_type_name(proper):
+    """Import-style mangling: drop ``RE::``, replace ``<>,:* &`` with ``_``."""
+    out = proper.replace('RE::', '')
+    for ch in '<>,:* &':
+        out = out.replace(ch, '_')
+    return out
+
+
+def build_mangle_map(proper_names):
+    """Map mangled name -> unique proper C++ spelling; drop ambiguous collisions."""
+    mmap = {}
+    ambiguous = set()
+    for proper in proper_names:
+        m = mangle_type_name(proper)
+        if m == proper:
+            continue
+        if m in ambiguous:
+            continue
+        if m in mmap and mmap[m] != proper:
+            mmap.pop(m, None)
+            ambiguous.add(m)
+        else:
+            mmap[m] = proper
+    return mmap
+
+
+def plan_demangle(mmap, existing_names):
+    """Split matched mangled types into ``(renames, merges)`` lists."""
+    existing = set(existing_names)
+    renames, merges = [], []
+    for name in sorted(existing):
+        proper = mmap.get(name)
+        if not proper or proper == name:
+            continue
+        if proper in existing:
+            merges.append((name, proper))
+        else:
+            renames.append((name, proper))
+    return renames, merges
+
+
+def split_merges_by_length(merges, lengths):
+    """Split ``(mangled, keeper)`` merge pairs into ``(same_length, different_length)``."""
+    same, different = [], []
+    for mangled, keeper in merges:
+        (same if lengths[mangled] == lengths[keeper] else different).append(
+            (mangled, keeper))
+    return same, different
+
+
+def plan_namespace_demangle(sibling_names):
+    """Merge plan for child namespaces of one parent: ``[(mangled, template)]``."""
+    names = set(sibling_names)
+    mmap = build_mangle_map({n for n in names if '<' in n})
+    return [(n, mmap[n]) for n in sorted(names) if '<' not in n and n in mmap]

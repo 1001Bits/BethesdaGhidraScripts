@@ -21,12 +21,12 @@ def walk(folder, prefix=""):
 
 
 def main():
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
 
     for arg in sys.argv[1:]:
-        project_dir, project_name = arg.rsplit("/", 1)
+        normalized = arg.replace("\\", "/").rstrip("/")
+        project_dir, project_name = normalized.rsplit("/", 1)
         print(f"\n=== {project_dir}/{project_name} ===")
         try:
             with open_user_project(project_dir, project_name) as project:

@@ -41,9 +41,8 @@ DEFAULT_MAX_SLOTS = 1000
 
 
 def main():
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
 
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang

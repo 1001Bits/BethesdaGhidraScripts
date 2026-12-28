@@ -37,7 +37,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "scripts" / "core"))
 from address_library import AddressLibrary  # noqa: E402
-from ghidra_project import (find_program, open_program,  # noqa: E402
+from ghidra_project import (default_projects_dir, find_program, open_program,  # noqa: E402
                             open_user_project)
 
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO / "tools" / "ghidra"))
@@ -74,7 +74,7 @@ def find_hits(source_db, target_db, source_names, target_names):
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--source-build", required=True, choices=sorted(_DBS))
     ap.add_argument("--source-program", required=True)
@@ -94,9 +94,8 @@ def main():
     source_db = getattr(library, _DBS[args.source_build])
     target_db = getattr(library, _DBS[args.target_build])
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

@@ -51,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from export_program_names import read_export  # noqa: E402
+from symbol_normalize import clean_ported_symbol_name  # noqa: E402
 from vtable_name_reconciler import split_qualified  # noqa: E402
 
 MAGIC = "# bgs-name-table v1"
@@ -58,6 +59,7 @@ PAIRS_MAGIC = "# bgs-function-pairs v1"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 TABLE_DIR = REPO / "build" / "name_tables"
 MIN_BODY_BYTES = 16
+CROSS_GAME_MIN_BODY_BYTES = 40
 PLACEHOLDER_RE = re.compile(
     r"^(?:FUN_|thunk_FUN_|sub_|thunk_sub_|LAB_|Unwind@|Catch@|Catch_All@|FID_conflict)")
 SLOT_RE = re.compile(r"^(?:Func\d+(?:_v\d+)?|Unk_(?:VR_)?[0-9A-Fa-f]+|vf[0-9A-Fa-f]{3}|vFunc_\d+"
@@ -78,13 +80,23 @@ class BodyIndex:
 
     def __init__(self, path):
         import capstone
-        import pefile
+        from binary_identity import inspect_pe
         from pe_unwind import extract_runtime_functions, is_function_start
         self.path = path
+        manifest = inspect_pe(path, include_sha256=True)
+        self.sha256 = str(manifest["sha256"]).lower()
         with open(path, "rb") as handle:
-            self.sha256 = hashlib.sha256(handle.read()).hexdigest()
-        pe = pefile.PE(path, fast_load=True)
-        image = pe.get_memory_mapped_image()
+            raw = handle.read()
+        image = bytearray(int(manifest["image_size"]))
+        for sec in manifest["sections"]:
+            rva = int(sec["rva"])
+            raw_off = int(sec["raw_offset"])
+            raw_sz = int(sec["raw_size"])
+            if raw_sz > 0 and raw_off < len(raw):
+                chunk = raw[raw_off:raw_off + raw_sz]
+                end = min(len(image), rva + len(chunk))
+                if end > rva:
+                    image[rva:end] = chunk[:end - rva]
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
         md.detail = True
         rip = capstone.x86.X86_REG_RIP
@@ -241,7 +253,8 @@ def port(pairs, source_names, target_names=None, source_fid=frozenset()):
     ported, such a name would lose the plate comment that marks it as one.
     """
     stats = collections.Counter()
-    owners = collections.Counter(name for name, _src, thunk in source_names.values()
+    owners = collections.Counter(clean_ported_symbol_name(name)
+                                 for name, _src, thunk in source_names.values()
                                  if not thunk)
     rows = []
     precision = collections.Counter()
@@ -250,8 +263,9 @@ def port(pairs, source_names, target_names=None, source_fid=frozenset()):
         if entry is None:
             stats["source-not-a-function"] += 1
             continue
-        name, source_type, thunk = entry
-        if thunk or source_type == "DEFAULT" or not portable_name(name):
+        raw_name, source_type, thunk = entry
+        name = clean_ported_symbol_name(raw_name)
+        if thunk or source_type == "DEFAULT" or not name or not portable_name(name):
             stats["source-unnamed"] += 1
             continue
         if owners[name] > 1:
@@ -341,10 +355,16 @@ def main(argv=None):
     ap.add_argument("--source-lineage", help="packed original of a Steamless --source-exe")
     ap.add_argument("--target-lineage", help="packed original of a Steamless --target-exe")
     ap.add_argument("--min-body-bytes", type=int, default=MIN_BODY_BYTES)
+    ap.add_argument("--cross-game", action="store_true",
+                    help="raise min-body-bytes to at least {} to avoid trivial "
+                         "global-getter collisions across different games".format(
+                             CROSS_GAME_MIN_BODY_BYTES))
     ap.add_argument("--out-dir", default=str(TABLE_DIR))
     ap.add_argument("--pairs-out", help="also write every matched pair (bgs-function-pairs "
                     "v1), seed anchors for port_names_fuzzy.py")
     args = ap.parse_args(argv)
+    if args.cross_game:
+        args.min_body_bytes = max(args.min_body_bytes, CROSS_GAME_MIN_BODY_BYTES)
 
     source, target = BodyIndex(args.source_exe), BodyIndex(args.target_exe)
     source_meta, source_names = read_export(args.source_names)

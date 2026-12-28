@@ -25,6 +25,7 @@ to the exact Fallout4VR.exe staged under exes/f4/vr/.
 """
 import importlib.util
 import os
+import shutil
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))    # scripts/commonlibf4vr
@@ -196,14 +197,19 @@ def _preflight_parse(parse_args):
     """Refuse to generate unless clang parses CommonLibF4VR cleanly."""
     import re
     import subprocess
-    from clang_types import find_clang_binary, require_pinned_clang
+    from clang_types import (
+        _clang_subprocess_env,
+        find_clang_binary,
+        require_pinned_clang,
+    )
 
     clang = find_clang_binary()
     require_pinned_clang(clang)
     result = subprocess.run(
         [clang] + list(parse_args) + ['-fsyntax-only', '-ferror-limit=0',
                                       base.FALLOUT_H.replace('\\', '/')],
-        capture_output=True, text=True, encoding='utf-8', errors='replace')
+        capture_output=True, text=True, encoding='utf-8', errors='replace',
+        env=_clang_subprocess_env())
     errors = [line for line in result.stderr.splitlines()
               if re.search(r': error: ', line)]
     if not errors:
@@ -245,6 +251,7 @@ def main():
         base.main()
     finally:
         clang_types._setup_include_paths = _setup_include_paths
+        shutil.rmtree(shim_root, ignore_errors=True)
 
 
 if __name__ == '__main__':

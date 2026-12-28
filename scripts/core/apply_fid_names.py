@@ -60,7 +60,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from apply_name_table import SLOT_PLACEHOLDER_RE, _namespace, evidence_path  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 from vtable_name_reconciler import split_qualified  # noqa: E402
 
@@ -279,9 +279,15 @@ def attach_databases(paths, language):
     from ghidra.feature.fid.db import FidFile, FidFileManager, FidQueryService
     from ghidra.program.model.lang import Language
 
-    file_ctor = FidFile.class_.getDeclaredConstructor(
-        FidFileManager.class_, java.io.File.class_, java.lang.Boolean.TYPE)
-    file_ctor.setAccessible(True)
+    try:
+        file_ctor = FidFile.class_.getDeclaredConstructor(
+            FidFileManager.class_, java.io.File.class_, java.lang.Boolean.TYPE)
+        file_ctor.setAccessible(True)
+    except Exception as exc:
+        raise RuntimeError(
+            "Unable to open FidFile constructor in this Ghidra/JDK build "
+            "(check Ghidra FID API changes or JDK JPMS reflection flags): {}".format(exc)
+        ) from exc
     files = java.util.LinkedHashSet()
     for path in paths:
         raw = FID_EXTENSIONS[Path(path).suffix.lower()]
@@ -290,10 +296,15 @@ def attach_databases(paths, language):
         if not fid_file.canProcessLanguage(language):
             raise SystemExit("{} holds no library for {}".format(path, language.getLanguageID()))
         files.add(fid_file)
-    query_ctor = FidQueryService.class_.getDeclaredConstructor(
-        java.util.Set.class_, Language.class_, java.lang.Boolean.TYPE)
-    query_ctor.setAccessible(True)
-    return query_ctor.newInstance(files, language, False)
+    try:
+        query_ctor = FidQueryService.class_.getDeclaredConstructor(
+            java.util.Set.class_, Language.class_, java.lang.Boolean.TYPE)
+        query_ctor.setAccessible(True)
+        return query_ctor.newInstance(files, language, False)
+    except Exception as exc:
+        raise RuntimeError(
+            "Unable to construct FidQueryService in this Ghidra/JDK build: {}".format(exc)
+        ) from exc
 
 
 def check_ghidra_constants(program):
@@ -364,7 +375,8 @@ class Names:
             if raw.startswith("?"):
                 from ghidra.app.util.demangler import DemanglerUtil
                 try:
-                    demangled = DemanglerUtil.demangle(self.program, raw)
+                    results = DemanglerUtil.demangle(self.program, raw, None)
+                    demangled = (results[0] if results else None) if isinstance(results, (list, tuple)) or hasattr(results, "__len__") else results
                 except Exception:  # noqa: BLE001 -- undemangleable: keep the symbol
                     demangled = None
                 if demangled is not None:
@@ -628,7 +640,7 @@ def main():
                     help="also rename when only the best-scoring candidates agree")
     ap.add_argument("--verify-seeker", action="store_true",
                     help="cross-check the scoring against Ghidra's FidProgramSeeker")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/fid")
     ap.add_argument("--max-heap", default="4g",
@@ -653,11 +665,8 @@ def main():
         for name, sha, _raw in ids:
             header.append("database {}: {} sha256={}".format(label, name, sha))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

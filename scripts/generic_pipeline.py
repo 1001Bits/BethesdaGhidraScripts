@@ -54,7 +54,7 @@ TABLE_DIR = REPO_DIR / "build" / "name_tables"
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / "ghidra"))
 
 sys.path.insert(0, str(CORE_DIR))
-from ghidra_project import PROJECT_LOCKED_EXIT, lock_files, lock_message  # noqa: E402
+from ghidra_project import default_projects_dir, PROJECT_LOCKED_EXIT, lock_files, lock_message  # noqa: E402
 from version_catalog import (  # noqa: E402
     GENERIC_RUNTIMES, entry_for_key, generic_runtime)
 
@@ -186,7 +186,9 @@ def plan(exe, sha256, program_path, project_dir, project_name, *, apply,
     for name in TABLE_STEPS:
         argv += ["--table", str(tables[name])]
     for table in sorted((Path(table_dir) / sha256[:12]).glob(LIBRARY_TABLES)):
-        argv += ["--table", str(table)]
+        # A byte-exact library match beats a name inferred from strings (an
+        # error report can name a callee inlined into the function).
+        argv += ["--table", str(table), "--prefer", table.stem]
     steps.append(Step("name-tables", LABELS["name-tables"],
                       argv + ["--target-pe", exe, *heap, *write], True))
 
@@ -281,7 +283,7 @@ def main(argv=None):
                     help="header-less catalog key")
     ap.add_argument("--exe", type=Path,
                     help="exact executable (default: the one staged under exes/)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--program-path",
                     help="program path in the project (default: the runtime's "

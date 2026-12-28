@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO_DIR   = Path(__file__).resolve().parent.parent.parent
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / "ghidra"))
-from ghidra_project import open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, open_program, open_user_project  # noqa: E402
 TYPE_MAX = 36
 
 
@@ -159,13 +159,12 @@ def probe(program):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--project-dir',  default="C:/GhidraProjects")
+    ap.add_argument('--project-dir',  default=str(default_projects_dir()))
     ap.add_argument('--project-name', default="Fallout/F4VR")
     ap.add_argument('--program-path', default="/FalloutNV.exe")
     args = ap.parse_args()
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

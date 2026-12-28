@@ -101,8 +101,7 @@ def _main_impl():
     _ACTIVE_DATABASE = database
     if not database.initialize():
         err = database.getLastError()
-        print(f"DB init failed: {err.message if err else '?'}")
-        return
+        raise RuntimeError(f"BSim DB init failed: {err.message if err else '?'}")
 
     def new_gensig():
         global _ACTIVE_GENSIG
@@ -326,7 +325,9 @@ def main():
                 pass
             _ACTIVE_DATABASE = None
         if transaction is not None:
-            currentProgram.endTransaction(transaction, commit)
+            committed = bool(currentProgram.endTransaction(transaction, commit))
+            if commit and not committed:
+                raise RuntimeError("BSim transaction did not commit")
 
 
 main()

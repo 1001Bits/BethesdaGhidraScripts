@@ -8,5 +8,6 @@ scripts/commonlibf4/refs/bytesig_ported_og.csv -text
 # Sidecar-bound / SHA-pinned evidence CSVs (*.identity.json or a pinned
 # digest in the consuming generator) need the same byte-for-byte checkout.
 scripts/core/refs/*.csv -text
+scripts/creationkit/refs/*.csv -text
 scripts/commonlibsf/**/sf116_named_from_combined_final.csv -text
 scripts/commonlibsf/refs/*.csv.gz -text

@@ -260,7 +260,8 @@ def main():
                         input_modules=[{'file': Path(d).name,
                                         'sha256': _sha256(d)}
                                        for d in args.dlls])
-    json.dump(doc, open(out, 'w'), indent=1)
+    with open(out, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, indent=1)
     withf = sum(1 for v in merged.values() if v['fields'])
     print("merged %d classes (%d with fields, ptr=%d) -> %s"
           % (len(merged), withf, ptrsz, out))

@@ -1,0 +1,9 @@
+# Baseline lint config. Default rule set (pyflakes F + pycodestyle E4/E7/E9)
+# catches real bugs (unused imports/vars, undefined names, bare excepts).
+# Compact one-statement-per-line style (E701/E702) is used deliberately across
+# the codebase and is not flagged.
+target-version = "py311"
+line-length = 120
+
+[lint]
+extend-ignore = ["E701", "E702"]

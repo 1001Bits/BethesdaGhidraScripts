@@ -165,7 +165,8 @@ def main():
                         pdbutil_sha256=_sha256(PDBUTIL),
                         inputs=[{'file': Path(p).name, 'sha256': _sha256(p)}
                                 for p in args.pdbs])
-    json.dump(doc, open(out, 'w'), indent=1)
+    with open(out, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, indent=1)
     print("merged %d classes -> %s" % (len(merged), out))
 
 

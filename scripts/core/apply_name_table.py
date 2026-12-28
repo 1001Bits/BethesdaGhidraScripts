@@ -18,7 +18,8 @@ refused).  A table computed from a Steamless-unpacked artifact is accepted
 for the program imported from the packed original only with
 ``--lineage-source <packed exe> --target-pe <unpacked exe>`` and a fresh
 lineage sidecar proving the pair (Steamless keeps every RVA).  Several tables are merged per address: rows that agree are
-combined, two different function names for one address are both refused.
+combined, two different function names for one address are both refused --
+unless exactly one comes from a ``--prefer`` source, which then wins.
 
 Existing names are never replaced unless they are placeholders --
 ``FUN_``/``sub_`` leaves, or a vtable-walk ``Class::FuncN`` slot whose class
@@ -56,8 +57,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
+from symbol_normalize import clean_ported_symbol_name  # noqa: E402
 from vtable_name_reconciler import split_qualified  # noqa: E402
 
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO / "tools" / "ghidra"))
@@ -117,7 +119,10 @@ def read_table(path):
         kind = (row.get("kind") or "").strip()
         # Ghidra symbol names cannot hold whitespace; its own demangler
         # writes ``unsigned int`` template arguments as ``unsigned_int``.
-        name = re.sub(r"\s+", "_", (row.get("name") or "").strip())
+        # Also clean harmless export/import artifacts (leading ``::``,
+        # XML ``&apos;``, duplicated ``Class::Class::Method`` prefixes).
+        name = clean_ported_symbol_name(
+            re.sub(r"\s+", "_", (row.get("name") or "").strip()))
         if kind not in ("func", "label") or not name:
             raise NameTableError("{}: bad row {}".format(path, row))
         rows.append((int(row["rva"], 16), name, kind, (row.get("evidence") or "").strip()))
@@ -135,25 +140,33 @@ def write_table(path, sha256, source, generator, rows):
         raise NameTableError("exe_sha256 is not a verified SHA-256 ({!r})".format(sha256))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    with open(temp, "w", newline="", encoding="utf-8") as handle:
-        handle.write("{}\n# exe_sha256={}\n# source={}\n# generator={}\n".format(
-            MAGIC, sha256, source, generator))
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(["rva", "name", "kind", "evidence"])
-        for rva, name, kind, evidence in sorted(rows):
-            writer.writerow(["0x{:08X}".format(rva), name, kind,
-                             str(evidence).replace("\r", "\\r").replace("\n", "\\n")])
-    os.replace(temp, path)
+    import tempfile
+    fd, temp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp",
+                                dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as handle:
+            handle.write("{}\n# exe_sha256={}\n# source={}\n# generator={}\n".format(
+                MAGIC, sha256, source, generator))
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(["rva", "name", "kind", "evidence"])
+            for rva, name, kind, evidence in sorted(rows):
+                writer.writerow(["0x{:08X}".format(rva), name, kind,
+                                 str(evidence).replace("\r", "\\r").replace("\n", "\\n")])
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
     return str(path)
 
 
-def merge_tables(tables, equivalent=None):
+def merge_tables(tables, equivalent=None, prefer=()):
     """Merge ``[(meta, rows)]`` into per-address entries.
 
     Returns ``(exe_sha256s, entries, refused)``: ``entries`` is a list of
     ``(rva, name, kind, sources, evidence)``; two different function names
-    for one address refuse that address (counted per reason in ``refused``).
+    for one address refuse that address (counted per reason in ``refused``),
+    unless exactly one of them comes from a ``prefer`` source (a byte-exact
+    library match outranks a name inferred from strings).
     Tables must all name one executable, or executables inside the proven
     ``equivalent`` set (a packed original and its Steamless artifact).
     """
@@ -172,8 +185,13 @@ def merge_tables(tables, equivalent=None):
     entries = []
     for rva, names in sorted(funcs.items()):
         if len(names) > 1:
-            refused["func-sources-disagree"] += 1
-            continue
+            preferred = [name for name, hits in names.items()
+                         if any(source in prefer for source, _e in hits)]
+            if len(preferred) != 1:
+                refused["func-sources-disagree"] += 1
+                continue
+            refused["func-overruled-by-preferred"] += len(names) - 1
+            names = {preferred[0]: names[preferred[0]]}
         (name, hits), = names.items()
         entries.append((rva, name, "func", "+".join(sorted({s for s, _e in hits})),
                         hits[0][1]))
@@ -370,10 +388,13 @@ def apply(program, decisions, monitor):
     table = program.getSymbolTable()
     done = collections.Counter()
     errors = []
-    # Listed entries are created last and from the top down: x86 has no extents,
-    # so a function created first must not flow over the next listed entry.
-    ordered = [d for d in decisions if d[5] != "create-listed"] + sorted(
-        (d for d in decisions if d[5] == "create-listed"), key=lambda d: -d[0])
+    # Create functions from the top down so a lower function's flow cannot
+    # swallow an adjacent higher entry before it exists.
+    ordered = (
+        [d for d in decisions if d[5] not in ("create", "create-listed")]
+        + sorted((d for d in decisions if d[5] == "create"), key=lambda d: -d[0])
+        + sorted((d for d in decisions if d[5] == "create-listed"), key=lambda d: -d[0])
+    )
     for rva, name, kind, _sources, _evidence, action, _current, _source, target in ordered:
         if action not in WRITE_ACTIONS:
             continue
@@ -437,6 +458,9 @@ def main():
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--table", action="append", required=True,
                     help="name table CSV (repeatable; all must name the same exe)")
+    ap.add_argument("--prefer", action="append", default=[], metavar="SOURCE",
+                    help="when tables disagree on a function, the name from this table source "
+                         "wins (repeatable; e.g. byte-exact library matches)")
     ap.add_argument("--target-pe", help="exact target PE: required to create functions "
                     "at its .pdata starts; its SHA-256 must match the tables")
     ap.add_argument("--lineage-source", help="packed original the program was imported "
@@ -449,7 +473,7 @@ def main():
                          "when the row's evidence ends in expect=<its exact current name>")
     ap.add_argument("--upgrade-user-defined", action="store_true",
                     help="owner-approved: also replace USER_DEFINED placeholder names")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/name_tables")
     ap.add_argument("--revert", action="store_true",
@@ -474,7 +498,7 @@ def main():
         lineage = (inspect_pe(args.lineage_source)["sha256"].lower(),
                    inspect_pe(args.target_pe)["sha256"].lower())
     tables = [read_table(path) for path in args.table]
-    exe_shas, entries, refused = merge_tables(tables, lineage)
+    exe_shas, entries, refused = merge_tables(tables, lineage, args.prefer)
     accepted = set(exe_shas) | set(lineage)
     print("tables: {} rows for exe {} (refused: {})".format(
         len(entries), "/".join(sorted(sha[:12] for sha in exe_shas)), dict(refused)))
@@ -485,11 +509,8 @@ def main():
             raise SystemExit("--target-pe is not the executable the tables name")
         pdata_starts = pdata_function_starts(args.target_pe)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

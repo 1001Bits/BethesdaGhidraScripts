@@ -28,8 +28,13 @@ Knobs (env):
   BGS_TARGET_PE              launcher-verified backing executable
 """
 import os
+import sys
 
-from review_queue import (GLOBALS, ReviewQueueError, load_reviewed_rows,
+_CORE_DIR = os.path.dirname(os.path.abspath(__file__))
+if _CORE_DIR not in sys.path:
+    sys.path.insert(0, _CORE_DIR)
+
+from review_queue import (GLOBALS, ReviewQueueError, load_reviewed_rows,  # noqa: E402
                           queue_paths)
 
 APPLY = os.environ.get('BGS_ENRICH_APPLY', 'dry').lower() == 'go'
@@ -37,15 +42,28 @@ MIN_CONF = os.environ.get('BGS_GLOBALS_MIN_CONF', 'high').lower()
 _CONF_RANK = {'high': 2, 'medium': 1, 'low': 0}
 
 
-def _resolve_struct(dtm, name):
-    """Resolve an exact/unique StructureDB; never pick a colliding leaf."""
-    matches = []
+def _index_structs(dtm):
+    """Build one-pass StructureDB indexes keyed by full path and leaf name."""
+    by_path = {}
+    by_name = {}
     for dt in dtm.getAllDataTypes():
-        if (dt.getClass().getSimpleName() == 'StructureDB'
-                and (dt.getName() == name or str(dt.getPathName()) == name)):
-            matches.append(dt)
-    unique = {str(dt.getPathName()): dt for dt in matches}
-    return next(iter(unique.values())) if len(unique) == 1 else None
+        if dt.getClass().getSimpleName() != 'StructureDB':
+            continue
+        path = str(dt.getPathName())
+        by_path[path] = dt
+        by_name.setdefault(dt.getName(), {})[path] = dt
+    return by_path, by_name
+
+
+def _resolve_struct(dtm, name, index=None):
+    """Resolve an exact/unique StructureDB; never pick a colliding leaf."""
+    if index is None:
+        index = _index_structs(dtm)
+    by_path, by_name = index
+    if name in by_path:
+        return by_path[name]
+    hits = by_name.get(name)
+    return next(iter(hits.values())) if hits and len(hits) == 1 else None
 
 
 def inline_struct_width(struct):
@@ -136,6 +154,7 @@ def run():
         return
     print('globals-apply: %d evidence rows from %s, %d reviewer decision(s) '
           'from %s' % (len(rows), evidence_csv, n_decisions, decisions_csv))
+    struct_index = _index_structs(dtm) if rows else None
     typed = renamed = skipped = missing = inline = 0
     had_parent_transaction = (
         APPLY and cp.getCurrentTransactionInfo() is not None)
@@ -168,7 +187,7 @@ def run():
             if block is None or not block.isInitialized() or block.isExecute():
                 skipped += 1
                 continue
-            struct = _resolve_struct(dtm, cls)
+            struct = _resolve_struct(dtm, cls, struct_index)
             if struct is None:
                 missing += 1
                 continue

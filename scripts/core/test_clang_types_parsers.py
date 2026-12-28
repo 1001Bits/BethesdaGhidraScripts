@@ -868,3 +868,24 @@ def test_enumset_fields_are_typed_as_their_enum_at_storage_width():
         {'H': {'fields': [{'type': 'enum:RE::FormType:1'}]}}) == {'RE::FormType'}
     assert clang_types._resolve_aliases_in_descriptor(
         'enum:RE::Alias:1', {'RE::Alias': 'RE::Real'}) == 'enum:RE::Real:1'
+
+
+def test_clang_23_linkage_annotations_are_stripped():
+    depth, content = clang_types._parse_line(
+        "  `-CXXRecordDecl 0x10 <RE/Actor.h:5:1, line:20:1> line:5:7 class Actor definition external-linkage")
+    assert depth == 2
+    assert content.endswith("class Actor definition")
+    for kind in ("external", "internal", "module", "unique-external", "no"):
+        _d, parsed = clang_types._parse_line(
+            f"|-EnumDecl 0x20 <RE/a.h:1:1, col:20> col:6 Foo 'int' {kind}-linkage")
+        assert f"{kind}-linkage" not in parsed
+    # Full AST parse with Clang 23 linkage suffixes preserves exact class/enum names
+    ast_clang23 = AST_GLOBAL_X86.replace(
+        "struct Base definition", "struct Base definition external-linkage").replace(
+        "class E1 'int'", "class E1 'int' external-linkage")
+    enums, classes, _aliases = clang_types._parse_ast_dump(
+        ast_clang23, 'game', root_ns=None, category_prefix='/T')
+    assert 'Base' in classes
+    assert 'E1' in enums
+    assert 'external-linkage' not in classes
+    assert 'external-linkage' not in enums

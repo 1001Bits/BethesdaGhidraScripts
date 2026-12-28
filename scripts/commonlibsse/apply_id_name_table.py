@@ -60,7 +60,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "scripts" / "core"))
 sys.path.insert(0, str(HERE))
 from address_library import AddressLibrary  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 import vtable_label_check as vlc  # noqa: E402
 
@@ -442,7 +442,7 @@ def main():
     ap.add_argument("--create-leaf", action="store_true",
                     help="also create referenced leaf functions outside .pdata "
                     "(needs --target-pe)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence", help="CSV path (default build/evidence/...)")
     ap.add_argument("--apply", action="store_true")
@@ -471,11 +471,8 @@ def main():
     elif args.create_leaf:
         raise SystemExit("--create-leaf needs --target-pe")
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx4g")
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap='4g')
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     from binary_identity import inspect_pe, verify_ghidra_program
@@ -495,8 +492,19 @@ def main():
         consumer = java.lang.Object()
         program = open_program(domain_file, consumer, monitor, write=args.apply)
         try:
+            if args.apply and not args.target_pe:
+                raise SystemExit(
+                    "--apply requires --target-pe to verify the program build "
+                    "matches --build {!r}".format(args.build))
             if args.target_pe:
-                verify_ghidra_program(program, [inspect_pe(args.target_pe)])
+                target_manifest = inspect_pe(args.target_pe)
+                verify_ghidra_program(program, [target_manifest])
+                expected_ver = BUILDS[args.build][1]
+                actual_ver = tuple(target_manifest.get("file_version") or ())
+                if actual_ver and actual_ver != expected_ver:
+                    raise SystemExit(
+                        "--target-pe version {} does not match --build {} ({})".format(
+                            actual_ver, args.build, expected_ver))
             decisions = plan(program, resolved, _program_image(program), pdata_starts,
                              args.include_unverified_data, args.create_leaf,
                              args.upgrade_user_defined)

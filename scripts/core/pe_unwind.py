@@ -228,6 +228,42 @@ def is_function_start(row: Dict[str, Any]) -> bool:
     return not (row.get("unwind") or {}).get("chained")
 
 
+def collect_split_function_chunks(runtime_functions: Iterable[Dict[str, Any]]) -> Dict[int, List[Dict[str, Any]]]:
+    """Group chained ``.pdata`` cold/EH chunks under their root primary function RVA.
+
+    Follows multi-hop ``UNW_FLAG_CHAININFO`` chains (guarding against cycles)
+    and returns ``{root_begin_rva: [chunk_row, ...]}`` for every primary
+    function that has at least one split/chained fragment.  Useful for
+    confirming function extents and preventing chained chunks from being
+    treated as standalone functions.
+    """
+    by_begin = {int(row["begin_rva"]): row for row in runtime_functions}
+    chunks: Dict[int, List[Dict[str, Any]]] = {}
+    for row in runtime_functions:
+        chained = (row.get("unwind") or {}).get("chained")
+        if not chained:
+            continue
+        seen = {int(row["begin_rva"])}
+        cur_parent = int(chained["begin_rva"])
+        root = None
+        while cur_parent not in seen:
+            seen.add(cur_parent)
+            parent_row = by_begin.get(cur_parent)
+            if parent_row is None:
+                root = cur_parent
+                break
+            next_chain = (parent_row.get("unwind") or {}).get("chained")
+            if not next_chain:
+                root = cur_parent
+                break
+            cur_parent = int(next_chain["begin_rva"])
+        if root is not None:
+            chunks.setdefault(root, []).append(row)
+    for rows in chunks.values():
+        rows.sort(key=lambda r: int(r["begin_rva"]))
+    return chunks
+
+
 def extract_runtime_functions(path: str) -> Dict[str, Any]:
     manifest = inspect_pe(path)
     if int(manifest["machine"]) != 0x8664:
@@ -240,6 +276,7 @@ def extract_runtime_functions(path: str) -> Dict[str, Any]:
         return {"schema": 1, "target": manifest, "runtime_functions": [],
                 "rejected": [], "note": "no PE exception directory"}
     blob = Path(path).read_bytes()
+    blob_view = memoryview(blob)
     directory_rva = int(exception["rva"])
     size = int(exception["size"])
     try:
@@ -277,7 +314,7 @@ def extract_runtime_functions(path: str) -> Dict[str, Any]:
                     raise ValueError("unwind info is not in non-executable data")
                 section_end = (int(unwind_section["raw_offset"]) +
                                int(unwind_section["raw_size"]))
-                unwind = parse_unwind_info(blob[uoff:section_end])
+                unwind = parse_unwind_info(blob_view[uoff:section_end])
                 if "handler_rva" in unwind:
                     handler = section_for_rva(manifest, unwind["handler_rva"])
                     if handler is None or not handler["executable"]:

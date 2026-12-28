@@ -116,7 +116,11 @@ def _read_f4_221_pdb_publics(source_sha256: str) -> dict[str, int]:
     if exes_root.is_dir():
         import hashlib
         for path in sorted(exes_root.glob('*.exe')):
-            if hashlib.sha256(path.read_bytes()).hexdigest() == source_sha256:
+            digest = hashlib.sha256()
+            with path.open('rb') as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            if digest.hexdigest() == source_sha256:
                 candidates.append(path)
     if len(candidates) != 1:
         print('  detached F4 221 PDB dump disabled: no single exact local '
@@ -180,13 +184,8 @@ def _find_program(root, hints: list[str], stem: str = "Fallout4",
 
 
 def _section_for_rva(manifest, rva):
-    for section in manifest.get('sections', []):
-        start = int(section.get('rva', 0))
-        end = start + max(int(section.get('virtual_size', 0)),
-                          int(section.get('raw_size', 0)))
-        if start <= rva < end:
-            return section.get('name', '')
-    return ''
+    from bytesig_common import section_for_rva
+    return section_for_rva(manifest, rva)
 
 
 def _bound_script_manifest(script, program_manifest):
@@ -333,7 +332,17 @@ def _rename_in_program(program, ported: list[tuple[str, int]]) -> dict[str, int]
     from ghidra.program.model.symbol import SourceType
     fm = program.getFunctionManager()
     base = program.getImageBase()
+    st = program.getSymbolTable()
     stats = {'renamed': 0, 'already_named': 0, 'no_func': 0, 'errored': 0}
+
+    def _ensure_ns(parts):
+        ns = program.getGlobalNamespace()
+        for part in parts:
+            existing = st.getNamespace(part, ns)
+            ns = existing if existing is not None else st.createNameSpace(
+                ns, part, SourceType.ANALYSIS)
+        return ns
+
     for name, rva in ported:
         try:
             addr = base.add(int(rva))
@@ -349,7 +358,13 @@ def _rename_in_program(program, ported: list[tuple[str, int]]) -> dict[str, int]
             if not (curr.startswith('FUN_') or curr.startswith('sub_')):
                 stats['already_named'] += 1
                 continue
-            f.setName(name, SourceType.ANALYSIS)
+            if '::' in name:
+                parts = [p for p in name.split('::') if p]
+                ns = _ensure_ns(parts[:-1])
+                f.getSymbol().setNameAndNamespace(
+                    parts[-1], ns, SourceType.ANALYSIS)
+            else:
+                f.setName(name, SourceType.ANALYSIS)
             stats['renamed'] += 1
         except Exception:
             # e.g. DuplicateNameException when the name exists elsewhere in
@@ -507,9 +522,8 @@ def main():
     print(f"  CommonLibImport_F4_{args.source.upper()}.py SYMBOLS: {len(src_names):,}")
     print(f"  Initial source name pool: {len(src_names):,} unique")
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()
@@ -539,6 +553,16 @@ def main():
                 for name, rva in pdb.items():
                     src_names.setdefault(name, rva)
                 print(f"  + identity-validated 1.11.221 PDB publics: "
+                      f"{len(pdb):,} ({new_pdb} new)")
+            elif args.source == '240':
+                from pdb_publics_f4_240 import load_publics as _load_240
+                rows = _load_240(None, source_manifest['sha256'])
+                pdb = {r['n']: int(r['240']) for r in rows
+                       if r.get('t') == 'func' and r.get('n') and r.get('240')}
+                new_pdb = sum(1 for name in pdb if name not in src_names)
+                for name, rva in pdb.items():
+                    src_names.setdefault(name, rva)
+                print(f"  + identity-validated 1.11.240 PDB publics: "
                       f"{len(pdb):,} ({new_pdb} new)")
             source_pairs = _filter_function_entries(
                 src_prog, list(src_names.items()))

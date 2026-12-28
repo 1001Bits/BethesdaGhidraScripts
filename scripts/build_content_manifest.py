@@ -26,7 +26,7 @@ def write_manifest(root: Path, output: Path) -> int:
 
     files = []
     for path in root.rglob("*"):
-        if not path.is_file():
+        if path.is_symlink() or not path.is_file():
             continue
         resolved = path.resolve()
         if resolved == output:

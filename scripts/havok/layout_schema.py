@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 SCHEMA = 'havok-layouts-v2'
@@ -100,9 +101,14 @@ def load_document(path):
 def _program_names(program):
     names = {str(program.getName()).lower()}
     try:
-        names.add(Path(str(program.getExecutablePath())).name.lower())
+        from binary_identity import _program_executable_path
+        exe = _program_executable_path(program)
     except Exception:
-        pass
+        exe = str(program.getExecutablePath() or '')
+    if exe:
+        base = os.path.basename(exe.replace('\\', '/'))
+        if base:
+            names.add(base.lower())
     return names
 
 

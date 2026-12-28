@@ -89,8 +89,8 @@ def _plan_next_discover_dirty(sig_changed):
 def _concrete(typename):
     """True if a type names real RE (struct/class/enum), not a size-only generic."""
     t = (typename or '').replace(' ', '')
-    while t.endswith('*') or t.endswith('64'):
-        t = t[:-2] if t.endswith('64') else t[:-1]
+    while t.endswith('*') or t.endswith('*64') or t.endswith('*32'):
+        t = t[:-3] if (t.endswith('*64') or t.endswith('*32')) else t[:-1]
     if not t:
         return False
     low = t.lower()
@@ -140,6 +140,7 @@ def measure_coverage(cp):
 
 def _run_stage(name, env, cp, monitor):
     """exec a sub-stage script with its apply env set, sharing this program."""
+    saved = {k: os.environ.get(k) for k in env}
     for k, v in env.items():
         os.environ[k] = v
     path = os.path.join(SCRIPT_DIR, name)
@@ -147,10 +148,17 @@ def _run_stage(name, env, cp, monitor):
     g['__name__'] = '__main__'
     g['currentProgram'] = cp
     g['monitor'] = monitor
-    with open(path) as fh:
+    with open(path, encoding='utf-8') as fh:
         code = fh.read()
     print('\n----- stage: %s -----' % name)
-    exec(compile(code, path, 'exec'), g)
+    try:
+        exec(compile(code, path, 'exec'), g)
+    finally:
+        for k, prev in saved.items():
+            if prev is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = prev
 
 
 def run():
@@ -251,4 +259,12 @@ def run():
         print('  (coverage CSV write failed: %s)' % e)
 
 
-run()
+import importlib.util as _ilu_pr, os as _os_pr
+_pr_path = _os_pr.path.join(_os_pr.path.dirname(_os_pr.path.dirname(_os_pr.path.abspath(__file__))), 'core', 'pyghidra_result.py')
+_pr_spec = _ilu_pr.spec_from_file_location('_bgs_pyghidra_result', _pr_path)
+_pr_mod = _ilu_pr.module_from_spec(_pr_spec)
+_pr_spec.loader.exec_module(_pr_mod)
+_completion_line, _script_program = _pr_mod.completion_line, _pr_mod.script_program
+if _script_program(globals()) is not None:
+    run()
+    print(_completion_line('clvr_populate_cycle'))

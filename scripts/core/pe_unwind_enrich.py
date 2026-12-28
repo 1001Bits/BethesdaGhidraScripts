@@ -26,8 +26,8 @@ def _require_command_success(result, operation):
 
 
 def _append_comment(listing, address, text):
-    from ghidra.program.model.listing import CodeUnit
-    old = listing.getComment(CodeUnit.PLATE_COMMENT, address) or ""
+    from ghidra.program.model.listing import CommentType
+    old = listing.getComment(CommentType.PLATE, address) or ""
     kept = [line for line in old.splitlines() if not line.startswith(MARKER)]
     kept.append(text)
     new = "\n".join(line for line in kept if line)
@@ -35,7 +35,7 @@ def _append_comment(listing, address, text):
         # Idempotent: rewriting an identical comment is still a program
         # change, which kept the sequencer from ever reaching a fixed point.
         return False
-    listing.setComment(address, CodeUnit.PLATE_COMMENT, new)
+    listing.setComment(address, CommentType.PLATE, new)
     return True
 
 
@@ -64,9 +64,9 @@ def run():
     if cp.getDefaultPointerSize() != 8:
         print("pe-unwind: AMD64 runtime-function format does not apply to " + cp.getName())
         return
-    from binary_identity import PEIdentityError, verify_ghidra_program
+    from binary_identity import PEIdentityError, TargetManifest, verify_ghidra_program
     from pe_unwind import extract_runtime_functions
-    from target_pe import driver_target_path
+    from target_pe import ENV_TARGET_PE, driver_target_path
 
     # Ghidra records Windows paths in URI-like form (for example
     # ``/C:/Games/...``).  Use the central normalizer so the identity guard
@@ -81,7 +81,10 @@ def run():
                 executable_path or "<no path recorded>"))
     try:
         extracted = extract_runtime_functions(executable_path)
-        verify_ghidra_program(cp, [extracted["target"]])
+        target = extracted["target"]
+        if (os.environ.get(ENV_TARGET_PE) or "").strip():
+            target = TargetManifest(target, executable_path)
+        verify_ghidra_program(cp, [target])
     except (OSError, ValueError, PEIdentityError) as exc:
         raise RuntimeError("pe-unwind target verification failed: {}".format(exc))
 

@@ -117,10 +117,12 @@ def run_driver(ghidra_script, project, program, driver, *, applying, monitor,
 
 
 def main():
+    from ghidra_project import default_projects_dir
+    from runtime_guard import start_pyghidra
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--driver', required=True, choices=sorted(DRIVERS),
                     help="Which core improvement driver to run")
-    ap.add_argument('--project-dir',  default="C:/GhidraProjects")
+    ap.add_argument('--project-dir',  default=str(default_projects_dir()))
     ap.add_argument('--project-name', default="Combined")
     ap.add_argument('--program-path', required=True,
                     help="Exact program path inside the project, e.g. "
@@ -139,9 +141,7 @@ def main():
         print(f"ERROR: driver {driver_path} not found")
         sys.exit(1)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    start_pyghidra(GHIDRA_DIR)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()
@@ -160,8 +160,11 @@ def main():
         # merge after it and a later applier all touch the same two files.
         os.environ.update(queue_environment(str(domain_file.getPathname())))
 
+        prev_apply_env = os.environ.get('BGS_ENRICH_APPLY')
         applying = (not args.read_only and args.driver in MUTATING and
-                    os.environ.get('BGS_ENRICH_APPLY', '').lower() == 'go')
+                    (prev_apply_env or '').lower() == 'go')
+        if not applying:
+            os.environ.pop('BGS_ENRICH_APPLY', None)
         consumer = java.lang.Object()
         # Refuses while unsaved crash-recovery data exists; only a run that
         # will really apply gets a writable program.
@@ -169,6 +172,8 @@ def main():
             program = open_program(domain_file, consumer, monitor,
                                    write=applying)
         except UnsavedRecoveryError as exc:
+            if prev_apply_env is not None:
+                os.environ['BGS_ENRICH_APPLY'] = prev_apply_env
             print(f"ERROR: {exc}")
             sys.exit(1)
         ok = False
@@ -190,6 +195,8 @@ def main():
             print("Done." if ok else "FAILED.")
         finally:
             os.environ.pop(ENV_TARGET_PE, None)
+            if prev_apply_env is not None:
+                os.environ['BGS_ENRICH_APPLY'] = prev_apply_env
             program.release(consumer)
         if not ok:
             sys.exit(1)

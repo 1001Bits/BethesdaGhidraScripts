@@ -101,6 +101,23 @@ def test_types_structs_filters_typesh_structuredb():
     assert got == ['A']
 
 
+def test_param0_class_name_preserves_trailing_digits():
+    class _Param:
+        def __init__(self, name):
+            self._name = name
+        def getDataType(self):
+            return FakeDT(self._name)
+    class _Func:
+        def __init__(self, name):
+            self._p = [_Param(name)]
+        def getParameters(self):
+            return self._p
+    assert gu.param0_class_name(_Func('Actor *64')) == 'Actor'
+    assert gu.param0_class_name(_Func('Vector4 *')) == 'Vector4'
+    assert gu.param0_class_name(_Func('Matrix44 *64')) == 'Matrix44'
+    assert gu.param0_class_name(_Func('uint64')) == 'uint64'
+
+
 if __name__ == '__main__':
     import traceback
     fns = [v for k, v in sorted(globals().items())

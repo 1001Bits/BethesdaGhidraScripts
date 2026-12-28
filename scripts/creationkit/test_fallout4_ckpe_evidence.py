@@ -263,8 +263,8 @@ def test_remapped_rows_are_verified_and_annotated_in_the_246_namespace(
         "ghidra.program.model.symbol", "ghidra.program.model.listing")}
     ghidra["ghidra.program.model.symbol"].SourceType = types.SimpleNamespace(
         IMPORTED="IMPORTED")
-    ghidra["ghidra.program.model.listing"].CodeUnit = types.SimpleNamespace(
-        PLATE_COMMENT="PLATE")
+    ghidra["ghidra.program.model.listing"].CommentType = types.SimpleNamespace(
+        PLATE="PLATE")
     for name, module in ghidra.items():
         monkeypatch.setitem(sys.modules, name, module)
 

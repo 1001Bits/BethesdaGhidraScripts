@@ -26,7 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 
 GHIDRA_DIR = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO / "tools" / "ghidra"))
 FIELDS = ["rva", "name", "source", "thunk", "fid"]
@@ -61,15 +61,12 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--program-path", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     args = ap.parse_args()
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx3g")
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap='3g')
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     from reset_fid_false_names import _bookmark_names, _source, fid_origin
@@ -83,8 +80,9 @@ def main():
         consumer = java.lang.Object()
         program = open_program(domain_file, consumer, monitor, write=False)
         try:
+            from binary_identity import _program_executable_path
             sha = str(program.getExecutableSHA256() or "").lower()
-            executable = str(program.getExecutablePath() or "")
+            executable = _program_executable_path(program)
             base = program.getImageBase().getOffset()
             for function in program.getFunctionManager().getFunctions(True):
                 if function.isExternal():

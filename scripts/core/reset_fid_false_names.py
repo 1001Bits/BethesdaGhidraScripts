@@ -64,7 +64,7 @@ from apply_fid_names import (  # noqa: E402
     attach_databases, check_ghidra_constants, database_identity, library_file, norm_name,
     score_record)
 from apply_name_table import evidence_path  # noqa: E402
-from ghidra_project import find_program, open_program, open_user_project  # noqa: E402
+from ghidra_project import default_projects_dir, find_program, open_program, open_user_project  # noqa: E402
 from pyghidra_result import end_outer_transaction  # noqa: E402
 from vtable_name_reconciler import split_qualified  # noqa: E402
 
@@ -232,9 +232,11 @@ def decide(row, enabled, include_conflicts=False):
 
 
 # --------------------------------------------------------------- Ghidra side
-def bundled_databases(ghidra_dir=GHIDRA_DIR):
-    """Ghidra's own x64 FID databases: what the import-time pass matched with."""
-    return sorted(str(p) for p in (Path(ghidra_dir) / FID_DATA_DIR).glob("*_x64.fidbf"))
+def bundled_databases(ghidra_dir=GHIDRA_DIR, arch="x64"):
+    """Ghidra's own FID databases for *arch* (``x64`` or ``x86``)."""
+    suffix = "x86" if str(arch).lower() in ("x86", "32", "4") else "x64"
+    return sorted(str(p) for p in (Path(ghidra_dir) / FID_DATA_DIR).glob(
+        "*_{}.fidbf".format(suffix)))
 
 
 def _source(symbol):
@@ -548,7 +550,7 @@ def main():
                     help="holders that make a FID name generic (default %(default)s)")
     ap.add_argument("--include-conflicts", action="store_true",
                     help="also reset FID_conflict: names the criteria refute")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
     ap.add_argument("--evidence-dir", help="default build/evidence/fid")
     ap.add_argument("--max-heap", default="4g",
@@ -572,11 +574,8 @@ def main():
     header += ["database {} sha256={}".format(name, sha)
                for name, sha, _raw in (database_identity(p) for p in databases)]
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
 

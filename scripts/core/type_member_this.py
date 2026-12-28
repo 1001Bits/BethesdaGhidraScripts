@@ -953,18 +953,30 @@ def apply(program, decisions, strict=True, deadline=NO_DEADLINE):
 
     # 1. Opt-in: a literal global ``C::Method`` moves into namespace ``C`` under
     #    its leaf name, keeping its symbol source; the full name is unchanged.
+    sym_table = program.getSymbolTable()
     for decision in writes:
         if not decision.split:
             continue
         function = functions.getFunctionAt(base.add(decision.rva))
         parts = split_qualified(decision.split)
         symbol = function.getSymbol()
-        symbol.setNameAndNamespace(parts[-1], ensure_namespace(program, parts[:-1]),
-                                   symbol.getSource())
-        if str(function.getName(True)) != decision.split:
-            raise RuntimeError("re-homed {} reads {}; nothing is kept".format(
-                decision.split, function.getName(True)))
-        done["literal-name-rehomed"] += 1
+        target_ns = ensure_namespace(program, parts[:-1])
+        try:
+            # Drop a non-USER_DEFINED twin label at the entry that would block
+            # moving the function into the same namespace.
+            for existing in list(sym_table.getSymbols(function.getEntryPoint())):
+                if (existing.getSymbolType() == SymbolType.LABEL
+                        and existing.getName() == parts[-1]
+                        and existing.getParentNamespace().equals(target_ns)
+                        and str(existing.getSource()) != "USER_DEFINED"):
+                    existing.delete()
+            symbol.setNameAndNamespace(parts[-1], target_ns, symbol.getSource())
+            if str(function.getName(True)) != decision.split:
+                raise RuntimeError("re-homed {} reads {}; nothing is kept".format(
+                    decision.split, function.getName(True)))
+            done["literal-name-rehomed"] += 1
+        except Exception as exc:  # noqa: BLE001
+            errors.append("rehome 0x{:X} {}: {}".format(decision.rva, decision.split, exc))
 
     # 2. Namespaces -> classes (namespace symbol source preserved).
     converted = {}
@@ -1213,8 +1225,11 @@ def main():
     ap.add_argument("--lineage-source", help="packed original the program was imported from, "
                     "when the binary_roles table names its Steamless artifact --target-pe")
     ap.add_argument("--target-pe", help="the Steamless-unpacked artifact (with --lineage-source)")
-    ap.add_argument("--project-dir", default="C:/GhidraProjects")
+    from ghidra_project import default_projects_dir
+    ap.add_argument("--project-dir", default=str(default_projects_dir()))
     ap.add_argument("--project-name", default="Combined")
+    ap.add_argument("--max-heap", default="4g",
+                    help="JVM max heap size (default 4g; pass e.g. 12g for Starfield/ESO)")
     ap.add_argument("--evidence-dir", help="default build/evidence/this_types")
     ap.add_argument("--decompile-samples", type=int, default=15)
     ap.add_argument("--no-verify", action="store_true",
@@ -1234,11 +1249,8 @@ def main():
     args = ap.parse_args()
     deadline = Deadline(args.time_limit, args.stop_file)
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx4g")
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
 
     monitor = ConsoleTaskMonitor()
@@ -1256,7 +1268,7 @@ def main():
 def run_program(args, deadline, monitor, evidence, decompile_file):
     """Plan, verify (or apply) and decompile inside the project and program
     contexts; returns ``(decisions, stats, samples)`` with results attached."""
-    from ghidra_project import find_program, open_program, open_user_project
+    from ghidra_project import default_projects_dir, find_program, open_program, open_user_project
     from pyghidra_result import end_outer_transaction
     import java.lang
     mode = "apply" if args.apply else "dry-run"

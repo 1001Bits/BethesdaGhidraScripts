@@ -229,8 +229,7 @@ def _parse_omap(data: bytes) -> Tuple[tuple[int, int], ...]:
 def _map_from_source(rva: int, omap: Sequence[tuple[int, int]]) -> Optional[int]:
     if not omap:
         return rva
-    starts = [row[0] for row in omap]
-    index = bisect.bisect_right(starts, rva) - 1
+    index = bisect.bisect_right(omap, (rva, 0xFFFFFFFF)) - 1
     if index < 0 or omap[index][1] == 0:
         return None
     return omap[index][1] + rva - omap[index][0]

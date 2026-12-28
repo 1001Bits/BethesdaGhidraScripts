@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'core'))
 from binary_identity import verify_ghidra_program
-from ghidra_project import (UnsavedRecoveryError, find_program,
+from ghidra_project import (default_projects_dir, UnsavedRecoveryError, find_program,
                             open_program, open_user_project)
 from review_queue import (GLOBALS, MINER_SPECS, merge_review_queue,
                           program_tag, queue_paths)
@@ -176,6 +176,7 @@ DEFAULT_PROGRAMS = [
     '/Fallout4/Fallout4_1_11_240.exe',
     '/Fallout4/Fallout4VR_1_2_72.exe',
     '/FalloutNV/FalloutNV_1_4_0_525.exe',
+    '/Starfield/Starfield 1.16.244',
     '/Starfield/Starfield 1.16.236',
     '/Fallout76/Project76Profile.exe',
     '/ESO/eso64_12_1_7.exe',
@@ -286,7 +287,7 @@ def _run_driver(ghidra_script, project, program, driver, *, apply, pass_no,
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--project-dir',  default="C:/GhidraProjects")
+    ap.add_argument('--project-dir',  default=str(default_projects_dir()))
     ap.add_argument('--project-name', default="Combined")
     ap.add_argument('--drivers', nargs='+', default=DEFAULT_DRIVERS,
                     choices=list(DRIVER_PATHS))
@@ -355,12 +356,8 @@ def main():
     print("Programs: {}".format(', '.join(args.programs)))
     print("JVM heap: {}".format(args.max_heap))
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    from pyghidra.launcher import HeadlessPyGhidraLauncher
-    launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-    launcher.add_vmargs("-Xmx" + args.max_heap)
-    launcher.start()
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
     monitor = ConsoleTaskMonitor()

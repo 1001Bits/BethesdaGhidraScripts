@@ -401,13 +401,13 @@ def build_shift_map(ref: BinaryLayout, tgt: BinaryLayout,
     tgt_tables = tgt.vtables or {
         vt.vtable_id or class_name: vt for class_name, vt in tgt.classes.items()
     }
+    tgt_by_key = {}
+    for table in tgt_tables.values():
+        key = (table.class_name, table.is_primary, table.subobject_offset)
+        tgt_by_key.setdefault(key, []).append(table)
     for identity, ref_vt in sorted(ref_tables.items()):
-        semantic_candidates = [
-            table for table in tgt_tables.values()
-            if (table.class_name == ref_vt.class_name and
-                table.is_primary == ref_vt.is_primary and
-                table.subobject_offset == ref_vt.subobject_offset)
-        ]
+        key = (ref_vt.class_name, ref_vt.is_primary, ref_vt.subobject_offset)
+        semantic_candidates = tgt_by_key.get(key, ())
         exact = [table for table in semantic_candidates
                  if table.vtable_id == ref_vt.vtable_id]
         candidates = exact or semantic_candidates
@@ -439,18 +439,27 @@ def save_json(sm: ShiftMap, path: str) -> None:
     writes the identical document through gzip (~3 MB); every other path is
     unchanged, so the maps other games already ship keep their format.
     """
-    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-    if path.endswith('.gz'):
-        import gzip
-        payload = json.dumps(sm.to_json(), indent=2, sort_keys=True).encode('utf-8')
-        with open(path, 'wb') as raw:
-            # mtime=0: the artifact is hashed, so it must not differ run to run.
-            with gzip.GzipFile(filename='', mode='wb', fileobj=raw,
-                               mtime=0) as compressed:
-                compressed.write(payload)
-        return
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(sm.to_json(), f, indent=2, sort_keys=True)
+    import tempfile
+    parent = os.path.dirname(os.path.abspath(path)) or '.'
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + '.',
+                               suffix='.tmp', dir=parent)
+    try:
+        if path.endswith('.gz'):
+            import gzip
+            payload = json.dumps(sm.to_json(), indent=2, sort_keys=True).encode('utf-8')
+            with os.fdopen(fd, 'wb') as raw:
+                # mtime=0: the artifact is hashed, so it must not differ run to run.
+                with gzip.GzipFile(filename='', mode='wb', fileobj=raw,
+                                   mtime=0) as compressed:
+                    compressed.write(payload)
+        else:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                json.dump(sm.to_json(), f, indent=2, sort_keys=True)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def load_json(path: str) -> Optional[dict]:

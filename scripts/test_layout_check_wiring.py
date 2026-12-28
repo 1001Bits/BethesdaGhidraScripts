@@ -37,6 +37,7 @@ def staged(tmp_path, monkeypatch):
     importer = scripts / "CommonLibImport_SF.py"
     importer.write_text(_importer(0x10), encoding="utf-8")
     monkeypatch.setattr(run, "REPO_DIR", tmp_path)
+    monkeypatch.setattr(run, "EXES_ROOT", tmp_path / "exes")
     monkeypatch.setattr(run, "GHIDRA_SCRIPTS_DIR", scripts)
     monkeypatch.setattr(run, "_assert_submodules_clean", lambda: None)
     monkeypatch.setattr(run, "_prepare_binary_artifacts", lambda _games: None)

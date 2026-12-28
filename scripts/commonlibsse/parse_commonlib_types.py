@@ -398,8 +398,8 @@ def _enrich_symbols_with_sigs(symbols_json, structs):
 
 def run_version(version, symbols_json, fallback_symbols_json='[]',
                 address_lib_map=None, pdb_structs=None, pdb_enums=None,
-                gog_variants=None, target_manifest=None):
-    from clang_types import collect_types, _setup_include_paths
+                gog_variants=None, target_manifest=None, only_types=None):
+    from clang_types import collect_types, require_flagship_struct, _setup_include_paths
 
     cfg = VERSIONS[version]
     output_path = cfg['output']
@@ -421,6 +421,7 @@ def run_version(version, symbols_json, fallback_symbols_json='[]',
         extra_scope_paths=[COMMONLIB_INCLUDE],
     )
     print('Found {} enums, {} structs/classes'.format(len(enums), len(structs)))
+    require_flagship_struct(structs, 'Actor', 'RE::Actor')
 
     # Merge SkyrimSE.pdb-derived enums (AST wins on name collision).
     if pdb_enums:
@@ -504,6 +505,17 @@ def run_version(version, symbols_json, fallback_symbols_json='[]',
             raise RuntimeError(
                 'required vtable anchors are missing: {}'.format(anchors_csv))
         _verify_anchors_or_exit(version, vtable_structs, anchors_csv)
+
+    if only_types:
+        from ghidra_import_gen import select_types
+        structs, enums, vtable_structs = select_types(
+            structs, enums, vtable_structs, only_types)
+        output_path = output_path.replace('.py', '_only.py')
+        symbols_json = fallback_symbols_json = '[]'
+        address_lib_map = None
+        gog_variants = None
+        print('--only-types {}: {} structs, {} enums, {} vtables'.format(
+            ', '.join(only_types), len(structs), len(enums), len(vtable_structs)))
 
     print('Generating Ghidra script...')
     if target_manifest is None:
@@ -779,7 +791,12 @@ def main():
     ap.add_argument('--only', action='append', metavar='VERSION',
                     help='generate just this runtime (se, ae, 16640, 17104, svr/vr; '
                          'repeatable).  Default: every Skyrim runtime.')
+    ap.add_argument('--only-types', metavar='A,B',
+                    help='emit a minimal *_only.py script with just these structs '
+                         'and their transitive by-value dependencies (no symbols)')
     cli = ap.parse_args()
+    only_types = ([n.strip() for n in cli.only_types.split(',') if n.strip()]
+                  if cli.only_types else None)
     selected = None
     if cli.only:
         alias = {'vr': 'svr'}
@@ -1216,7 +1233,8 @@ def main():
         run_version(version, symbols_json, fb_for[version],
                     pdb_structs=pdb_structs, pdb_enums=pdb_enums,
                     gog_variants=gog_variants if version == 'ae' else None,
-                    target_manifest=binding)
+                    target_manifest=binding,
+                    only_types=only_types)
 
 
 if __name__ == '__main__':

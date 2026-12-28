@@ -24,7 +24,8 @@ PROJECT_NAME = "BethesdaGhidraScripts"
 SCRIPT_PATH  = REPO_DIR / "scripts" / "commonlibsf" / "bsim_query_apply.py"
 DB_URL       = "file:/" + str(REPO_DIR / "bsim" / "SF_BSim").replace("\\", "/")
 sys.path.insert(0, str(REPO_DIR / "scripts" / "core"))
-from ghidra_project import open_program, open_user_project  # noqa: E402
+from ghidra_project import (find_program_by_name, open_program,  # noqa: E402
+                            open_user_project)
 from pyghidra_result import (end_outer_transaction, ghidra_script,
                              require_script_success)
 from binary_identity import verify_ghidra_program
@@ -38,9 +39,8 @@ def main():
     program_name = sys.argv[1]
     extra_args = sys.argv[2:]
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
 
     from ghidra.util.task import ConsoleTaskMonitor
     import java.lang
@@ -54,27 +54,17 @@ def main():
     print(f"Project:        {project_path}/{PROJECT_NAME}")
     print(f"Script:         {SCRIPT_PATH}")
 
+    dry = "--dry" in extra_args
     with open_user_project(project_path, PROJECT_NAME) as project:
         root = project.getProjectData().getRootFolder()
-
-        def find(folder):
-            for f in folder.getFiles():
-                if f.getName() == program_name:
-                    return f
-            for sub in folder.getFolders():
-                r = find(sub)
-                if r is not None:
-                    return r
-            return None
-
-        domain_file = find(root)
+        domain_file = find_program_by_name(root, program_name)
         if domain_file is None:
             print(f"ERROR: program {program_name!r} not found in project")
-            sys.exit(2)
+            sys.exit(1)
         print(f"Found program: {domain_file.getPathname()}")
 
         consumer = java.lang.Object()
-        program = open_program(domain_file, consumer, monitor, write=True)
+        program = open_program(domain_file, consumer, monitor, write=not dry)
         try:
             # Ghidra records Windows paths as /C:/...; select_target_pe
             # canonicalises that form (a raw path reads as C:\C:\...) and
@@ -85,20 +75,28 @@ def main():
             script_args = ([DB_URL] + extra_args +
                            ['--target-sha256=' + target_manifest['sha256']])
             print(f"Script args: {script_args}")
-            tx = program.startTransaction("Atomic BSim name port")
-            commit = False
-            try:
+            if dry:
                 stdout, stderr = ghidra_script(
                     SCRIPT_PATH, project, program,
                     script_args=script_args,
                     echo_stdout=True, echo_stderr=True)
                 require_script_success(stderr, SCRIPT_PATH.name)
-                commit = True
-            finally:
-                end_outer_transaction(program, tx, commit, SCRIPT_PATH.name)
-            print("Saving program...")
-            program.save("BSim cross-corpus name port", monitor)
-            print("Done.")
+                print("Dry run complete (program not modified).")
+            else:
+                tx = program.startTransaction("Atomic BSim name port")
+                commit = False
+                try:
+                    stdout, stderr = ghidra_script(
+                        SCRIPT_PATH, project, program,
+                        script_args=script_args,
+                        echo_stdout=True, echo_stderr=True)
+                    require_script_success(stderr, SCRIPT_PATH.name)
+                    commit = True
+                finally:
+                    end_outer_transaction(program, tx, commit, SCRIPT_PATH.name)
+                print("Saving program...")
+                program.save("BSim cross-corpus name port", monitor)
+                print("Done.")
         finally:
             program.release(consumer)
 

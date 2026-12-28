@@ -11,13 +11,15 @@ HARVESTER = os.path.join(HERE, 'globals_harvest.py')
 
 
 def _load_without_driver_call():
-    """Exec the Ghidra driver minus its trailing top-level ``run()``."""
+    """Exec the Ghidra driver without running its top-level entry point."""
     with open(HARVESTER, encoding='utf-8') as fh:
         tree = ast.parse(fh.read(), HARVESTER)
     last = tree.body[-1]
-    assert (isinstance(last, ast.Expr) and isinstance(last.value, ast.Call) and
-            getattr(last.value.func, 'id', None) == 'run')
-    tree.body.pop()
+    if (isinstance(last, ast.Expr) and isinstance(last.value, ast.Call) and
+            getattr(last.value.func, 'id', None) == 'run'):
+        tree.body.pop()
+    else:
+        assert isinstance(last, ast.If), 'expected guarded top-level driver entry'
     namespace = {'__name__': 'clvr_globals_harvest_under_test', '__file__': HARVESTER}
     exec(compile(tree, HARVESTER, 'exec'), namespace)
     return namespace

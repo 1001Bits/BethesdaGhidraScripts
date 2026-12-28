@@ -202,7 +202,8 @@ def _merge_debug_symbol_types(enums, structs):
         for p in pdb_enums_paths:
             if not os.path.isfile(p):
                 continue
-            pdb_enums = _j.loads(open(p, encoding='utf-8').read())
+            with open(p, encoding='utf-8') as fh:
+                pdb_enums = _j.load(fh)
             for cls, en in pdb_enums.items():
                 if cls in enums:
                     continue
@@ -220,8 +221,6 @@ def _merge_debug_symbol_types(enums, structs):
     # Debug build wins on collisions (most fields, best layouts); the
     # other builds add structs Debug didn't surface (different inlining
     # may expose types that were optimized away in Debug).
-    pdb_merge_count = 0  # noqa: F841
-
     pdb_types_json = str(artifact('Fallout_Debug_types.json'))
     pdb_extra_types = [str(artifact(f'{n}_types.json')) for n in (
         'Fallout', 'Fallout_Release_Beta', 'Fallout_Release_MemDebug')]
@@ -369,25 +368,37 @@ def main(argv=None):
           'xNVSE constants)'.format(len(symbols), n_func, n_label,
                                     len(promoted)))
 
-    # 3b. PDB-derived fallback symbols (NVSE-known + Xbox dev-kit PDB).
-    # Primary xNVSE wins on address collision; fallbacks only fill gaps.
+    # 3b. PDB-derived fallback symbols (NVSE-known + Xbox dev-kit PDB) plus
+    # CC0-1.0 fnv_decomp additions (D8; lowest priority, never overwrites).
     primary_addrs = {s['fnv'] for s in symbols if s.get('fnv')}
     fallback_symbols = [s for s in fb_all if s['a'] not in primary_addrs]
+    try:
+        from audit_fnv_decomp import load_fnv_decomp_extra
+        fb_addrs = primary_addrs | {s['a'] for s in fallback_symbols if s.get('a')}
+        extra_fnv = [
+            dict(e, a=e['fnv']) for e in load_fnv_decomp_extra(REFS_DIR)
+            if e['fnv'] not in fb_addrs
+        ]
+        if extra_fnv:
+            fallback_symbols.extend(extra_fnv)
+            print('  + CC0 fnv_decomp additions: {} ({} funcs, {} labels)'.format(
+                len(extra_fnv),
+                sum(1 for x in extra_fnv if x['t'] == 'func'),
+                sum(1 for x in extra_fnv if x['t'] == 'label')))
+    except Exception as _fnvd_exc:
+        print('  WARNING: fnv_decomp extra merge skipped: {}'.format(_fnvd_exc))
     n_fb_func  = sum(1 for s in fallback_symbols if s['t'] == 'func')
     n_fb_label = sum(1 for s in fallback_symbols if s['t'] == 'label')
-    print('Fallback symbols (PDB / NVSE-known, new only): {} total ({} funcs, {} labels)'.format(
+    print('Fallback symbols (PDB / NVSE-known / fnv_decomp, new only): {} total ({} funcs, {} labels)'.format(
         len(fallback_symbols), n_fb_func, n_fb_label))
     fallback_symbols_json = _json.dumps(fallback_symbols, separators=(',', ':'))
 
     # 4. Vtable anchor verification (only if we successfully parsed
-    # vtables -- labels-only run skips this).
+    # vtables -- labels-only run skips this).  Fail closed if anchors disagree.
     if vtable_structs:
-        try:
-            from anchor_verifier import verify_or_exit as _verify
-            _verify('fnv', vtable_structs,
-                    os.path.join(SCRIPT_DIR, 'anchors', 'fnv.csv'))
-        except Exception as e:
-            print('  anchor verification skipped: {}'.format(e))
+        from anchor_verifier import verify_or_exit as _verify
+        _verify('fnv', vtable_structs,
+                os.path.join(SCRIPT_DIR, 'anchors', 'fnv.csv'))
     else:
         print('Skipping vtable anchor verification: no vtable_structs '
               '(labels-only run).')

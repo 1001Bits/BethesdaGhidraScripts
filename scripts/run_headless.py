@@ -41,7 +41,9 @@ import sys
 from pathlib import Path
 
 REPO_DIR       = Path(__file__).parent.parent
-GHIDRA_DIR     = Path(os.environ.get("GHIDRA_INSTALL_DIR") or (REPO_DIR / "tools" / "ghidra"))
+sys.path.insert(0, str(REPO_DIR / "scripts" / "core"))
+from runtime_guard import resolve_ghidra_dir  # noqa: E402
+GHIDRA_DIR     = resolve_ghidra_dir()
 EXES_ROOT      = REPO_DIR / "exes"
 SCRIPTS_DIR    = REPO_DIR / "ghidrascripts"
 PROJECTS_DIR   = REPO_DIR / "ghidraprojects"
@@ -533,17 +535,30 @@ def _run_one(project, game, version, binary, script_path, monitor,
     newly_imported = domain_file is None
     if newly_imported:
         print(f"Importing {binary} ...")
+        from ghidra.app.util.importer import ProgramLoader
+        from ghidra.app.util.opinion import PeLoader
         msg_log         = MessageLog()
         jfile           = java.io.File(str(binary))
-        import_consumer = java.lang.Object()
-        load_results = ghidra.app.util.importer.AutoImporter.importByUsingBestGuess(
-            jfile, project, folder_path, import_consumer, msg_log, monitor
+        load_results = (
+            ProgramLoader.builder()
+            .source(jfile)
+            .project(project)
+            .projectFolderPath(folder_path)
+            .name(binary.name)
+            .loaders(PeLoader.class_)
+            .log(msg_log)
+            .monitor(monitor)
+            .load()
         )
-        if not load_results:
-            raise RuntimeError("Import returned no results.")
+        if not load_results or load_results.size() < 1:
+            if load_results:
+                load_results.close()
+            raise RuntimeError(f"Import returned no results: {msg_log}")
         print(f"Import complete. Loaded {load_results.size()} program(s).")
-        load_results.save(monitor)
-        load_results.close()
+        try:
+            load_results.save(monitor)
+        finally:
+            load_results.close()
         for cand in (binary.name, binary.stem, project_name):
             domain_file = folder.getFile(cand)
             if domain_file is not None:
@@ -701,16 +716,9 @@ def main():
         print(f"No targets found in {EXES_ROOT}")
         sys.exit(1)
 
-    require_tested_jpype()
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR, max_heap=args.max_heap)
     import pyghidra
-    if args.max_heap:
-        from pyghidra.launcher import HeadlessPyGhidraLauncher
-        launcher = HeadlessPyGhidraLauncher(install_dir=GHIDRA_DIR)
-        launcher.add_vmargs("-Xmx" + args.max_heap)
-        launcher.start()
-    else:
-        pyghidra.start(install_dir=GHIDRA_DIR)
 
     from ghidra.util.task import ConsoleTaskMonitor
     monitor = ConsoleTaskMonitor()

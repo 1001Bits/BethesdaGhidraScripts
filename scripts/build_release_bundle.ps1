@@ -112,15 +112,20 @@ try {
     Write-Host 'Step 1/6: staging source tree...'
     if ($UseGitArchive) {
         $tarPath = Join-Path $env:TEMP "bgs-stage-$shortRevision.tar"
-        git -C $RepoRoot archive --format=tar -o $tarPath HEAD
-        if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
-        tar -xf $tarPath -C $stagePath
-        if ($LASTEXITCODE -ne 0) { throw 'source archive extraction failed' }
-        Remove-Item -LiteralPath $tarPath -Force
+        try {
+            git -C $RepoRoot archive --format=tar -o $tarPath HEAD
+            if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
+            tar -xf $tarPath -C $stagePath
+            if ($LASTEXITCODE -ne 0) { throw 'source archive extraction failed' }
+        } finally {
+            if (Test-Path -LiteralPath $tarPath) {
+                Remove-Item -LiteralPath $tarPath -Force
+            }
+        }
     } else {
         $topLevelExcludes = @(
             '.git', '.agents', '.codex', '.claude', '.release_validation',
-            '.pytest_cache', '.audit', '.tmp', '__pycache__', 'bsim', 'exes',
+            '.pytest_cache', '.audit', '.tmp', '__pycache__', 'bsim', 'build', 'exes',
             'ghidraprojects', 'ghidrascripts', 'scripts_tmp', 'symbols', 'tools',
             'release'
         )
@@ -177,15 +182,24 @@ try {
             }
             $sourceTar = Join-Path $env:TEMP (
                 "bgs-source-{0}.tar" -f $source.Sha.Substring(0,12))
-            git -C $sourcePath archive --format=tar -o $sourceTar HEAD
-            if ($LASTEXITCODE -ne 0) {
-                throw "Could not archive locked source: $($source.Path)"
+            try {
+                $archiveArgs = @('-C', $sourcePath, 'archive', '--format=tar', '-o', $sourceTar, 'HEAD')
+                if ($source.Path -eq 'extern/CommonLibVR/extern/openvr') {
+                    $archiveArgs += @('--', 'headers', 'LICENSE')
+                }
+                & git @archiveArgs
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Could not archive locked source: $($source.Path)"
+                }
+                tar -xf $sourceTar -C $stagedSource
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Could not extract locked source: $($source.Path)"
+                }
+            } finally {
+                if (Test-Path -LiteralPath $sourceTar) {
+                    Remove-Item -LiteralPath $sourceTar -Force
+                }
             }
-            tar -xf $sourceTar -C $stagedSource
-            if ($LASTEXITCODE -ne 0) {
-                throw "Could not extract locked source: $($source.Path)"
-            }
-            Remove-Item -LiteralPath $sourceTar -Force
         } elseif (-not (Test-Path -LiteralPath $stagedSource -PathType Container)) {
             throw "Expanded locked source tree was not staged: $($source.Path)"
         }
@@ -194,7 +208,7 @@ try {
     Write-Host 'Step 3/6: scrubbing local and game-derived artifacts...'
     $scrubDirectoryNames = @(
         '.git', '.audit', '.pytest_cache', '.release_validation', '.tmp', '__pycache__',
-        'bsim', 'ghidraprojects', 'ghidrascripts', 'scripts_tmp', 'exes',
+        'bsim', 'build', 'ghidraprojects', 'ghidrascripts', 'scripts_tmp', 'exes',
         'symbols', 'tools', 'release'
     )
     $directories = @(Get-ChildItem -LiteralPath $stagePath -Recurse -Directory -Force |
@@ -238,6 +252,25 @@ try {
     if (Test-Path -LiteralPath $gitmodules) {
         Remove-Item -LiteralPath $gitmodules -Force
     }
+
+    # OpenVR supplies headers + LICENSE only; strip prebuilt binaries/samples in Expanded mode too.
+    $stagedOpenVr = Join-Path $stagePath 'extern\CommonLibVR\extern\openvr'
+    if (Test-Path -LiteralPath $stagedOpenVr -PathType Container) {
+        Get-ChildItem -LiteralPath $stagedOpenVr -Force | Where-Object {
+            $_.Name -notin @('headers', 'LICENSE')
+        } | ForEach-Object {
+            if ($_.PSIsContainer) {
+                Remove-StagedDirectory $stagePath $_.FullName
+            } else {
+                Remove-Item -LiteralPath $_.FullName -Force
+            }
+        }
+    }
+
+    # Drop POSIX symlinks (e.g. submodule AI-helper links) so manifest + ZipFile stay Windows-safe.
+    Get-ChildItem -LiteralPath $stagePath -Recurse -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 
     Write-Host 'Step 4/6: writing source provenance...'
     $sourceLines = @(

@@ -212,9 +212,8 @@ def main():
     if not labels:
         raise SystemExit("ERROR: no resolvable CommonLibSF vtables found")
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
 
     import java.lang
     from ghidra.util.task import ConsoleTaskMonitor

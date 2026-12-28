@@ -1,9 +1,269 @@
 {
   "artifact": "bytesig_ported_og.csv",
-  "artifact_sha256": "1f8fe5e38dda9367d680d61353740a7d6296e9418f0d24b3910e487261f7c141",
-  "row_count": 2238,
+  "artifact_sha256": "356805b89fb87b8ed1c9fdb014bbf5100cd21881a601b58f1333aa57446fa6f9",
+  "row_count": 4521,
   "schema_version": 1,
   "sources": {
+    "44bad7d287d5ec95d2b0bef11db4e51aaea087d64e24248e29ca0f013ad4aaca": {
+      "anchors": [
+        {
+          "bytes": "8b02448b018901448902c3cc8b02f30f",
+          "rva": 4096,
+          "section": ".text"
+        },
+        {
+          "bytes": "4963f003fe8bea85ff7e778bd7e874fe",
+          "rva": 12657658,
+          "section": ".text"
+        },
+        {
+          "bytes": "bc24800000004c8bbcfad02d0000c744",
+          "rva": 25311221,
+          "section": ".text"
+        },
+        {
+          "bytes": "488bc444894018555356574154415541",
+          "rva": 37965824,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "4c8b542440440f284dc0eb3f4885c074",
+          "rva": 37980154,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "24504c8b46080f1006c1eb080fb6c38b",
+          "rva": 37994485,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "3d39495d525a493b203f2c3b564c5c49",
+          "rva": 69337088,
+          "section": ".bind"
+        },
+        {
+          "bytes": "a123521f8b71a10e384c7b5457350bbc",
+          "rva": 69415101,
+          "section": ".bind"
+        }
+      ],
+      "data_directories": [
+        {
+          "index": 0,
+          "name": "export",
+          "rva": 49089344,
+          "size": 1248
+        },
+        {
+          "index": 1,
+          "name": "import",
+          "rva": 49090592,
+          "size": 720
+        },
+        {
+          "index": 2,
+          "name": "resource",
+          "rva": 68116480,
+          "size": 681888
+        },
+        {
+          "index": 3,
+          "name": "exception",
+          "rva": 65495040,
+          "size": 2617224
+        },
+        {
+          "index": 4,
+          "name": "security",
+          "rva": 55332424,
+          "size": 10592
+        },
+        {
+          "index": 5,
+          "name": "basereloc",
+          "rva": 68800512,
+          "size": 533140
+        },
+        {
+          "index": 6,
+          "name": "debug",
+          "rva": 43183120,
+          "size": 84
+        },
+        {
+          "index": 7,
+          "name": "architecture",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 8,
+          "name": "globalptr",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 9,
+          "name": "tls",
+          "rva": 43183472,
+          "size": 40
+        },
+        {
+          "index": 10,
+          "name": "load_config",
+          "rva": 43183216,
+          "size": 256
+        },
+        {
+          "index": 11,
+          "name": "bound_import",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 12,
+          "name": "iat",
+          "rva": 38010880,
+          "size": 6480
+        },
+        {
+          "index": 13,
+          "name": "delay_import",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 14,
+          "name": "clr",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 15,
+          "name": "reserved",
+          "rva": 0,
+          "size": 0
+        }
+      ],
+      "file_name": "Fallout4.exe.unpacked.exe",
+      "file_size": 55343456,
+      "file_version": [
+        1,
+        11,
+        240,
+        0
+      ],
+      "image_base": 5368709120,
+      "image_size": 69574656,
+      "machine": 34404,
+      "machine_name": "amd64",
+      "pointer_size": 8,
+      "schema": 1,
+      "sections": [
+        {
+          "characteristics": 1610612768,
+          "executable": true,
+          "name": ".text",
+          "raw_offset": 1024,
+          "raw_size": 37960704,
+          "readable": true,
+          "rva": 4096,
+          "virtual_size": 37960428,
+          "writable": false
+        },
+        {
+          "characteristics": 1610612768,
+          "executable": true,
+          "name": ".interpr",
+          "raw_offset": 37961728,
+          "raw_size": 43008,
+          "readable": true,
+          "rva": 37965824,
+          "virtual_size": 42704,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".rdata",
+          "raw_offset": 38004736,
+          "raw_size": 11105280,
+          "readable": true,
+          "rva": 38010880,
+          "virtual_size": 11105122,
+          "writable": false
+        },
+        {
+          "characteristics": 3221225536,
+          "executable": false,
+          "name": ".data",
+          "raw_offset": 49110016,
+          "raw_size": 2151424,
+          "readable": true,
+          "rva": 49119232,
+          "virtual_size": 16375024,
+          "writable": true
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".pdata",
+          "raw_offset": 51261440,
+          "raw_size": 2617344,
+          "readable": true,
+          "rva": 65495040,
+          "virtual_size": 2617224,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": "_RDATA",
+          "raw_offset": 53878784,
+          "raw_size": 4096,
+          "readable": true,
+          "rva": 68112384,
+          "virtual_size": 3616,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".rsrc",
+          "raw_offset": 53882880,
+          "raw_size": 681984,
+          "readable": true,
+          "rva": 68116480,
+          "virtual_size": 681888,
+          "writable": false
+        },
+        {
+          "characteristics": 1107296320,
+          "executable": false,
+          "name": ".reloc",
+          "raw_offset": 54564864,
+          "raw_size": 533504,
+          "readable": true,
+          "rva": 68800512,
+          "virtual_size": 533140,
+          "writable": false
+        },
+        {
+          "characteristics": 1610612736,
+          "executable": true,
+          "name": ".bind",
+          "raw_offset": 55098368,
+          "raw_size": 234056,
+          "readable": true,
+          "rva": 69337088,
+          "virtual_size": 234056,
+          "writable": false
+        }
+      ],
+      "sha256": "44bad7d287d5ec95d2b0bef11db4e51aaea087d64e24248e29ca0f013ad4aaca",
+      "timestamp": 1785888716,
+      "version_string": "1.11.240.0"
+    },
     "488015e2010308bfa164d3720cb618deea7e1c098b1d61af530d258a6f17d27b": {
       "anchors": [
         {
@@ -263,6 +523,255 @@
       "sha256": "488015e2010308bfa164d3720cb618deea7e1c098b1d61af530d258a6f17d27b",
       "timestamp": 1776461636,
       "version_string": "1.11.221.0"
+    },
+    "6c54e6152b69cc976c3f2aa7bae2b99b86c056c596cbabce09ab8d60974bb537": {
+      "anchors": [
+        {
+          "bytes": "8b02448b018901448902c3cc8b02f30f",
+          "rva": 4096,
+          "section": ".text"
+        },
+        {
+          "bytes": "02020202020202020002020202020202",
+          "rva": 11978064,
+          "section": ".text"
+        },
+        {
+          "bytes": "1300004c8d4de0488bcf4c8d45c0488d",
+          "rva": 23952032,
+          "section": ".text"
+        },
+        {
+          "bytes": "488bc444894018555356574154415541",
+          "rva": 35926016,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "4c8b542440440f284dc0eb3f4885c074",
+          "rva": 35940346,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "24504c8b46080f1006c1eb080fb6c38b",
+          "rva": 35954677,
+          "section": ".interpr"
+        },
+        {
+          "bytes": "a020c602000000000c2bc60200000000",
+          "rva": 35971072,
+          "section": ".rdata"
+        },
+        {
+          "bytes": "38000200240000003800000000000101",
+          "rva": 39499258,
+          "section": ".rdata"
+        }
+      ],
+      "data_directories": [
+        {
+          "index": 0,
+          "name": "export",
+          "rva": 46531408,
+          "size": 1248
+        },
+        {
+          "index": 1,
+          "name": "import",
+          "rva": 46532656,
+          "size": 660
+        },
+        {
+          "index": 2,
+          "name": "resource",
+          "rva": 66187264,
+          "size": 681888
+        },
+        {
+          "index": 3,
+          "name": "exception",
+          "rva": 63676416,
+          "size": 2504820
+        },
+        {
+          "index": 4,
+          "name": "security",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 5,
+          "name": "basereloc",
+          "rva": 66871296,
+          "size": 525156
+        },
+        {
+          "index": 6,
+          "name": "debug",
+          "rva": 40933568,
+          "size": 84
+        },
+        {
+          "index": 7,
+          "name": "architecture",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 8,
+          "name": "globalptr",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 9,
+          "name": "tls",
+          "rva": 40933920,
+          "size": 40
+        },
+        {
+          "index": 10,
+          "name": "load_config",
+          "rva": 40933664,
+          "size": 256
+        },
+        {
+          "index": 11,
+          "name": "bound_import",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 12,
+          "name": "iat",
+          "rva": 35971072,
+          "size": 5592
+        },
+        {
+          "index": 13,
+          "name": "delay_import",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 14,
+          "name": "clr",
+          "rva": 0,
+          "size": 0
+        },
+        {
+          "index": 15,
+          "name": "reserved",
+          "rva": 0,
+          "size": 0
+        }
+      ],
+      "file_name": "Fallout4.exe",
+      "file_size": 52346368,
+      "file_version": [
+        1,
+        10,
+        984,
+        0
+      ],
+      "image_base": 5368709120,
+      "image_size": 67399680,
+      "machine": 34404,
+      "machine_name": "amd64",
+      "pointer_size": 8,
+      "schema": 1,
+      "sections": [
+        {
+          "characteristics": 1610612768,
+          "executable": true,
+          "name": ".text",
+          "raw_offset": 1024,
+          "raw_size": 35921920,
+          "readable": true,
+          "rva": 4096,
+          "virtual_size": 35921772,
+          "writable": false
+        },
+        {
+          "characteristics": 1610612768,
+          "executable": true,
+          "name": ".interpr",
+          "raw_offset": 35922944,
+          "raw_size": 43008,
+          "readable": true,
+          "rva": 35926016,
+          "virtual_size": 42704,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".rdata",
+          "raw_offset": 35965952,
+          "raw_size": 10584576,
+          "readable": true,
+          "rva": 35971072,
+          "virtual_size": 10584070,
+          "writable": false
+        },
+        {
+          "characteristics": 3221225536,
+          "executable": false,
+          "name": ".data",
+          "raw_offset": 46550528,
+          "raw_size": 2079232,
+          "readable": true,
+          "rva": 46559232,
+          "virtual_size": 17113448,
+          "writable": true
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".pdata",
+          "raw_offset": 48629760,
+          "raw_size": 2505216,
+          "readable": true,
+          "rva": 63676416,
+          "virtual_size": 2504820,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": "_RDATA",
+          "raw_offset": 51134976,
+          "raw_size": 4096,
+          "readable": true,
+          "rva": 66183168,
+          "virtual_size": 3616,
+          "writable": false
+        },
+        {
+          "characteristics": 1073741888,
+          "executable": false,
+          "name": ".rsrc",
+          "raw_offset": 51139072,
+          "raw_size": 681984,
+          "readable": true,
+          "rva": 66187264,
+          "virtual_size": 681888,
+          "writable": false
+        },
+        {
+          "characteristics": 1107296320,
+          "executable": false,
+          "name": ".reloc",
+          "raw_offset": 51821056,
+          "raw_size": 525312,
+          "readable": true,
+          "rva": 66871296,
+          "virtual_size": 525156,
+          "writable": false
+        }
+      ],
+      "sha256": "6c54e6152b69cc976c3f2aa7bae2b99b86c056c596cbabce09ab8d60974bb537",
+      "timestamp": 1714611651,
+      "version_string": "1.10.984.0"
     },
     "e555c6c0e7aba3e9e4801c2e5e11e3a76b42ce080683b4b9c1cf074c2030b737": {
       "anchors": [

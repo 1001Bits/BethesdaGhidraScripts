@@ -71,9 +71,8 @@ def main():
     if binding.get('address_coordinate') != 'VA':
         raise RuntimeError('target_va CSV evidence must use VA coordinates')
 
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", str(GHIDRA_DIR))
-    import pyghidra
-    pyghidra.start(install_dir=GHIDRA_DIR)
+    from runtime_guard import start_pyghidra
+    start_pyghidra(GHIDRA_DIR)
 
     from ghidra.util.task import ConsoleTaskMonitor
     from ghidra.program.model.symbol import SourceType

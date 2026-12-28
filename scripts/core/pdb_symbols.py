@@ -25,8 +25,8 @@ from pdb_msf import PDBMSFError, read_pdb_publics
 def undecorate(name: str) -> str:
     """Demangle an MSVC-mangled symbol name using dbghelp.UnDecorateSymbolName."""
     try:
-        buf = ctypes.create_string_buffer(512)
-        if ctypes.windll.dbghelp.UnDecorateSymbolName(name.encode(), buf, 512, 0x1000):
+        buf = ctypes.create_string_buffer(4096)
+        if ctypes.windll.dbghelp.UnDecorateSymbolName(name.encode(), buf, 4096, 0x1000):
             return buf.value.decode('ascii', errors='replace')
     except Exception:
         pass

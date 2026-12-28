@@ -419,6 +419,10 @@ def test_library_match_tables_are_applied_with_the_others(tmp_path):
     assert [Path(t).name for t in tables] == [
         "self_naming.csv", "binary_roles.csv", "err_func.csv", "lua_reg.csv", "xor_names.csv",
         "lib_havok.csv", "lib_openssl.csv"]
+    # Library matches win a disagreement with the inferred names.
+    prefer = [by["name-tables"].argv[i + 1] for i, part in enumerate(by["name-tables"].argv)
+              if part == "--prefer"]
+    assert prefer == ["lib_havok", "lib_openssl"]
     assert by["err-func"].argv[1].endswith("err_func_names.py")
     assert by["lua-reg"].argv[1].endswith("lua_reg_names.py")
 

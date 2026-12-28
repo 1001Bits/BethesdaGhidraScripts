@@ -187,7 +187,15 @@ def apply():
         print('  set CLVR_XVER_APPLY=go to write.')
 
 
-if MODE == 'apply':
-    apply()
-else:
-    export()
+import importlib.util as _ilu_pr, os as _os_pr
+_pr_path = _os_pr.path.join(_os_pr.path.dirname(_os_pr.path.dirname(_os_pr.path.abspath(__file__))), 'core', 'pyghidra_result.py')
+_pr_spec = _ilu_pr.spec_from_file_location('_bgs_pyghidra_result', _pr_path)
+_pr_mod = _ilu_pr.module_from_spec(_pr_spec)
+_pr_spec.loader.exec_module(_pr_mod)
+_completion_line, _script_program = _pr_mod.completion_line, _pr_mod.script_program
+if _script_program(globals()) is not None:
+    if MODE == 'apply':
+        apply()
+    else:
+        export()
+    print(_completion_line('clvr_crossver'))
