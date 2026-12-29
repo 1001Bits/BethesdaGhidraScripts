@@ -17,22 +17,22 @@ cd BethesdaGhidraScripts
 2. Drop your game executables into the matching folders (any combination):
 
 ```
-exes/skyrim/se/SkyrimSE.exe       Skyrim SE    (1.5.97)
-exes/skyrim/ae/SkyrimSE.exe       Skyrim AE    (1.6.1170)
-exes/skyrim/16640/SkyrimSE.exe    Skyrim AE    (1.6.640)   — pre-1.6.1130 layouts, see below
-exes/skyrim/17104/SkyrimSE.exe    Skyrim AE    (1.7.104)
-exes/skyrim/vr/SkyrimVR.exe       Skyrim VR    (1.4.15)
-exes/f4/og/Fallout4.exe           Fallout 4 OG (1.10.163) — types only
-exes/f4/ng/Fallout4.exe           Fallout 4 NG (1.10.984)
-exes/f4/ae/Fallout4.exe           Fallout 4 AE (1.11.191)
-exes/f4/221/Fallout4.exe          Fallout 4 AE (1.11.221)
-exes/f4/240/Fallout4.exe          Fallout 4 AE (1.11.240)
-exes/f4/vr/Fallout4VR.exe         Fallout 4 VR (1.2.72)   — types only
-exes/starfield/244/Starfield.exe  Starfield    (1.16.244, default) — labels + vtables
-exes/starfield/sf/Starfield.exe   Starfield    (1.16.236, older build) — labels + vtables
-exes/fnv/og/FalloutNV.exe         Fallout NV   (1.4.0.525, x86) — xNVSE-sourced
-exes/fo76/profile/Project76Profile.exe  Fallout 76   (0.1.1065 Project76Profile dev build) — no headers, generic pipeline
-exes/eso/live/eso64.exe           Elder Scrolls Online (12.1.7, build 3318083) — no headers, generic pipeline
+exes/skyrim/se/SkyrimSE.exe             Skyrim SE            (1.5.97)
+exes/skyrim/ae/SkyrimSE.exe             Skyrim AE            (1.6.1170)
+exes/skyrim/16640/SkyrimSE.exe          Skyrim AE            (1.6.640) — pre-1.6.1130 layouts, see below
+exes/skyrim/17104/SkyrimSE.exe          Skyrim AE            (1.7.104)
+exes/skyrim/vr/SkyrimVR.exe             Skyrim VR            (1.4.15) — true VR layouts via CommonLibVR
+exes/f4/og/Fallout4.exe                 Fallout 4 OG         (1.10.163) — types + decomp/byte-sig names
+exes/f4/ng/Fallout4.exe                 Fallout 4 NG         (1.10.984)
+exes/f4/ae/Fallout4.exe                 Fallout 4 AE         (1.11.191)
+exes/f4/221/Fallout4.exe                Fallout 4 AE         (1.11.221)
+exes/f4/240/Fallout4.exe                Fallout 4 AE         (1.11.240)
+exes/f4/vr/Fallout4VR.exe               Fallout 4 VR         (1.2.72) — true VR layouts + byte-sig names
+exes/starfield/244/Starfield.exe        Starfield            (1.16.244, default) — labels + vtables
+exes/starfield/sf/Starfield.exe         Starfield            (1.16.236, older build) — labels + vtables
+exes/fnv/og/FalloutNV.exe               Fallout NV           (1.4.0.525, x86) — xNVSE + fnv_decomp
+exes/fo76/profile/Project76Profile.exe  Fallout 76           (0.1.1065 dev build) — no headers, generic pipeline
+exes/eso/live/eso64.exe                 Elder Scrolls Online (12.1.7, build 3318083) — no headers, generic pipeline
 ```
 
 Fallout New Vegas now flows through the same pipeline as the other versions
@@ -211,13 +211,13 @@ Windows when the source contains a SteamStub `.bind` section.
 | Skyrim AE      | `exes/skyrim/ae`    | `1-6-1170-0`       | `powerof3/CommonLibSSE`                           |
 | Skyrim AE 1.6.640 | `exes/skyrim/16640` | `1-6-640-0`     | `powerof3/CommonLibSSE`                           |
 | Skyrim AE 1.7.104 | `exes/skyrim/17104` | `1-7-104-0` (V5) | `powerof3/CommonLibSSE`                          |
-| Skyrim VR      | `exes/skyrim/vr`    | `1-4-15-0` (csv)   | `powerof3/CommonLibSSE`                           |
-| Fallout 4 OG   | `exes/f4/og`        | `1-10-163-0`       | `libxse/commonlibf4`                              |
+| Skyrim VR      | `exes/skyrim/vr`    | `1-4-15-0` (csv)   | `powerof3/CommonLibSSE` + `alandtse/CommonLibVR`  |
+| Fallout 4 OG   | `exes/f4/og`        | `1-10-163-0`       | `libxse/commonlibf4` (+ `f4_decomp` / byte-sig)   |
 | Fallout 4 NG   | `exes/f4/ng`        | `1-10-984-0`       | `libxse/commonlibf4`                              |
 | Fallout 4 AE   | `exes/f4/ae`, `exes/f4/221`, `exes/f4/240` | `1-11-191-0` / `1-11-221-0` / `1-11-240-0` | `libxse/commonlibf4` (+ 1.11.221 PDB publics) |
-| Fallout 4 VR   | `exes/f4/vr`        | `1-2-72-0` (csv)   | `libxse/commonlibf4`                              |
+| Fallout 4 VR   | `exes/f4/vr`        | `1-2-72-0` (csv)   | `libxse/commonlibf4` + `ArthurHub/CommonLibF4VR`  |
 | Starfield      | `exes/starfield/244` (1.16.244), `exes/starfield/sf` (1.16.236) | `1-16-244-0` / `1-16-236-0` (V5, auto) | `Starfield-Reverse-Engineering/CommonLibSF`       |
-| Fallout NV     | `exes/fnv/og`       | n/a — xNVSE hardcoded VAs | `xNVSE/NVSE` (x86) + optional `refs/fnv_names.csv` |
+| Fallout NV     | `exes/fnv/og`       | n/a — xNVSE hardcoded VAs | `xNVSE/NVSE` (x86) + `fnv_decomp` / optional Xbox debug symbols & `refs/fnv_names.csv` |
 | Fallout 76     | `exes/fo76/profile` | n/a — none exists  | none: RTTI, PE-only name tables, Function ID and discovery drivers (`scripts/generic_pipeline.py`) |
 | Elder Scrolls Online | `exes/eso/live` | n/a — none exists | none: the same generic pipeline |
 
@@ -257,8 +257,10 @@ the match.  Matched (name, target_rva) pairs are merged back into the
 generated `CommonLibImport_F4_OG.py` / `_VR.py` scripts so they apply
 function names alongside the types when the script runs.
 
-The byte-sig port only runs when both AE (or NG) and the target binary are
-present in `exes/f4/`; without them, OG/VR fall back to types-only coverage.
+The byte-sig port runs when both the source (AE/NG/OG) and target binaries are
+present in `exes/f4/`; OG also consumes the bundled `f4_decomp` CC0 corpus for
+function names and structured prototypes, and `scripts/commonlibf4vr/` builds
+true Fallout 4 VR struct and vtable layouts.
 
 For 1.11.221, the checked-in community PDB corpus contains 41,645 exact-RVA
 public records from the latest supplied snapshot (1,418 more than its strict
@@ -278,18 +280,22 @@ The raw ZIP, extracted scripts, normalized maps, and generated importers that
 embed those names are deliberately excluded from release bundles; see
 `scripts/commonlibf4/IDA_NAME_ARCHIVE.md`.
 
-### Skyrim Creation Kit analysis
+### Creation Kit analysis
 
-`scripts/creationkit/` provides an exact-target workflow for Skyrim Creation
-Kit 1.6.1378.1 (SHA-256
-`3e8f7215303a82d8991f87fbc42eb84ef2672d5d8ab038212447faecfdf37b23`).
-It combines PE unwind recovery, Ghidra's MSVC RTTI class recovery, an
+`scripts/creationkit/` provides exact-target workflows for:
+
+- **Skyrim Creation Kit 1.6.1378.1** (SHA-256
+  `3e8f7215303a82d8991f87fbc42eb84ef2672d5d8ab038212447faecfdf37b23`)
+- **Fallout 4 Creation Kit 1.11.246.0** (SHA-256
+  `88abbb8dd6cb9e3f81df62e25b7878463ccf22b2d56a656d92074dda20127e1a`, plus legacy `1.11.137.0`)
+
+Each combines PE unwind recovery, Ghidra's MSVC RTTI class recovery, an
 independent vtable audit, identity-locked CKPE relocation annotations, and
-reciprocal-unique byte-signature naming from analyzed Skyrim SE/AE programs.
+reciprocal-unique byte-signature naming from analyzed game runtimes.
 Every mutating evidence pass is fail-closed on executable identity and
 preserves existing meaningful names. CKPE source is not vendored, and reports
 derived from local game/editor binaries are excluded from release bundles.
-See `scripts/creationkit/README.md` for the pinned CKPE commit and commands.
+See `scripts/creationkit/README.md` for the pinned CKPE commits and commands.
 
 Starfield uses the `Starfield-Reverse-Engineering/CommonLibSF` headers and
 meh321's **V5** address-library binary format (flat `uint32[id]` array
@@ -330,7 +336,7 @@ Starfield importer, `run.py` invokes
    same build, so a second build is not required.
 
 If you're on a build that doesn't have a pre-shipped shift map (e.g.
-1.16.242 / 1.16.244 today), please share the dumped
+1.16.242 or a newer patch), please share the dumped
 `scripts/commonlibsf/refs/sf_<version>_vtables.csv.gz` in a GitHub
 issue so the next release can ship a pre-built shift map for everyone
 else on that version.
@@ -560,10 +566,15 @@ Symbols are applied in priority order. Higher-priority sources take precedence:
 ├── exes/                            Game executables (you provide these)
 ├── scripts/                         Pipeline source code
 │   ├── run_headless.py              Headless Ghidra runner
-│   ├── core/                        Shared: clang parser, script emitter
-│   ├── commonlibsse/                Skyrim SE/AE pipeline
-│   ├── commonlibf4/                 Fallout 4 AE pipeline
-│   └── creationkit/                 Exact Skyrim Creation Kit workflow
+│   ├── core/                        Shared: clang parser, script emitter, porting, drivers
+│   ├── commonlibsse/                Skyrim SE / AE / VR pipeline
+│   ├── commonlibvr/                 True Skyrim VR layouts & improvement pipeline
+│   ├── commonlibf4/                 Fallout 4 OG / NG / AE / 1.11.221 / 1.11.240 / VR pipeline
+│   ├── commonlibf4vr/               True Fallout 4 VR layouts
+│   ├── commonlibsf/                 Starfield pipeline & reflection layouts
+│   ├── commonlibnvse/               Fallout New Vegas (x86) pipeline
+│   ├── creationkit/                 Exact Skyrim & Fallout 4 Creation Kit workflows
+│   └── havok/                       Havok struct & this-pointer recovery
 ├── ghidrascripts/                   Generated import scripts (output)
 ├── ghidraprojects/                  Ghidra project (output)
 └── tools/                           Ghidra, Steamless, LLVM, FakePDB (auto-downloaded)
