@@ -1,5 +1,7 @@
 # Bethesda Ghidra Scripts
 
+[![Contributors](https://img.shields.io/github/contributors/1001Bits/BethesdaGhidraScripts)](https://github.com/1001Bits/BethesdaGhidraScripts/graphs/contributors)
+
 Automatically imports CommonLib type definitions, vtable layouts, function
 signatures, and address-library symbols into Ghidra for Bethesda game binaries.
 
@@ -567,3 +569,7 @@ Symbols are applied in priority order. Higher-priority sources take precedence:
 ```
 
 ---
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=1001Bits/BethesdaGhidraScripts)](https://github.com/1001Bits/BethesdaGhidraScripts/graphs/contributors)
