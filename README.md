@@ -26,6 +26,7 @@ exes/f4/og/Fallout4.exe           Fallout 4 OG (1.10.163) — types only
 exes/f4/ng/Fallout4.exe           Fallout 4 NG (1.10.984)
 exes/f4/ae/Fallout4.exe           Fallout 4 AE (1.11.191)
 exes/f4/221/Fallout4.exe          Fallout 4 AE (1.11.221)
+exes/f4/240/Fallout4.exe          Fallout 4 AE (1.11.240)
 exes/f4/vr/Fallout4VR.exe         Fallout 4 VR (1.2.72)   — types only
 exes/starfield/244/Starfield.exe  Starfield    (1.16.244, default) — labels + vtables
 exes/starfield/sf/Starfield.exe   Starfield    (1.16.236, older build) — labels + vtables
@@ -213,7 +214,7 @@ Windows when the source contains a SteamStub `.bind` section.
 | Skyrim VR      | `exes/skyrim/vr`    | `1-4-15-0` (csv)   | `powerof3/CommonLibSSE`                           |
 | Fallout 4 OG   | `exes/f4/og`        | `1-10-163-0`       | `libxse/commonlibf4`                              |
 | Fallout 4 NG   | `exes/f4/ng`        | `1-10-984-0`       | `libxse/commonlibf4`                              |
-| Fallout 4 AE   | `exes/f4/ae`, `exes/f4/221` | `1-11-191-0` / `1-11-221-0` | `libxse/commonlibf4` (+ 1.11.221 PDB publics) |
+| Fallout 4 AE   | `exes/f4/ae`, `exes/f4/221`, `exes/f4/240` | `1-11-191-0` / `1-11-221-0` / `1-11-240-0` | `libxse/commonlibf4` (+ 1.11.221 PDB publics) |
 | Fallout 4 VR   | `exes/f4/vr`        | `1-2-72-0` (csv)   | `libxse/commonlibf4`                              |
 | Starfield      | `exes/starfield/244` (1.16.244), `exes/starfield/sf` (1.16.236) | `1-16-244-0` / `1-16-236-0` (V5, auto) | `Starfield-Reverse-Engineering/CommonLibSF`       |
 | Fallout NV     | `exes/fnv/og`       | n/a — xNVSE hardcoded VAs | `xNVSE/NVSE` (x86) + optional `refs/fnv_names.csv` |
